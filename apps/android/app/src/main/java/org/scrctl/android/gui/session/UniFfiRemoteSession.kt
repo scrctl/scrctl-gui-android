@@ -45,7 +45,6 @@ import uniffi.rfb_ffi.SessionConfig
 import uniffi.rfb_ffi.SessionFailure
 import uniffi.rfb_ffi.SessionFailureKind
 import uniffi.rfb_ffi.SshAuthConfig
-import uniffi.rfb_ffi.DisplayScreen as NativeDisplayScreen
 import uniffi.rfb_ffi.SessionEvent as NativeEvent
 import uniffi.rfb_ffi.RemoteSession as NativeSession
 import uniffi.rfb_ffi.TransferEntry as NativeTransferEntry
@@ -104,6 +103,8 @@ internal class UniFfiRemoteSession(
     // Serializes viewport reallocation against frame rendering: the UI may
     // change the crop while the poller is painting the previous buffer.
     private val frameMutex = Mutex()
+    private val displaySubscriptionMutex = Mutex()
+    private var subscriptionLayout: SessionEvent.DesktopLayout? = null
 
     private var pollJob: Job? = null
 
@@ -127,6 +128,8 @@ internal class UniFfiRemoteSession(
     // False while the UI still knows the previous crop; the new geometry is
     // published together with the first frame that fills it.
     private var viewportEmitted = true
+    private var frameSequence = 0L
+    private var cachedFrameGeneration: Int? = null
 
     private val previewDisplayGeneration = AtomicInteger()
     @Volatile private var previewSwitchingDisplay = false
@@ -249,6 +252,8 @@ internal class UniFfiRemoteSession(
             val scale = initialDisplayScale(width, height)
             previewCoverage = null
             previewLayout = null
+            subscriptionLayout = null
+            cachedFrameGeneration = null
             previewSelectedDisplay = null
             previewDirty = false
             previewCapturedAt = null
@@ -549,16 +554,29 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun selectDisplay(displayId: Int?) {
-        val current = checkNotNull(session)
-        previewSwitchingDisplay = true
-        previewDisplayGeneration.incrementAndGet()
-        try {
-            current.selectDisplay(displayId?.toUInt())
-            check(session === current && !disposed.get())
-            previewSelectedDisplay = displayId
-        } finally {
-            previewSwitchingDisplay = false
+        displaySubscriptionMutex.withLock {
+            val current = checkNotNull(session)
+            previewSwitchingDisplay = true
+            previewDisplayGeneration.incrementAndGet()
+            try {
+                current.selectDisplay(displayId?.toUInt())
+                check(session === current && !disposed.get())
+                previewSelectedDisplay = displayId
+                refreshDisplaySubscription(current)
+            } finally {
+                previewSwitchingDisplay = false
+            }
         }
+    }
+
+    private fun selectedScreen(layout: SessionEvent.DesktopLayout?) =
+        layout?.screens?.firstOrNull { it.id == previewSelectedDisplay }
+
+    private suspend fun refreshDisplaySubscription(current: NativeSession) {
+        // Apple rebases the selected screen; Core translates pointer input back
+        // to the desktop coordinates when its input encoding requires it.
+        val screen = selectedScreen(subscriptionLayout)
+        current.setViewport(0u, 0u, screen?.width?.toUShort() ?: 0u, screen?.height?.toUShort() ?: 0u)
     }
 
     override suspend fun copyRegion(x: Int, y: Int, width: Int, height: Int): ByteArray {
@@ -589,38 +607,38 @@ internal class UniFfiRemoteSession(
         screenPixelWidth: Int,
     ) {
         val current = session ?: return
-        if (serverWidth <= 0 || serverHeight <= 0) return
-
-        val left = x.coerceIn(0, serverWidth - 1)
-        val top = y.coerceIn(0, serverHeight - 1)
-        val right = (x + width.coerceAtLeast(1)).coerceIn(left + 1, serverWidth)
-        val bottom = (y + height.coerceAtLeast(1)).coerceIn(top + 1, serverHeight)
-        val visibleWidth = right - left
-        val visibleHeight = bottom - top
-        // One stored pixel per screen pixel keeps zoomed content sharp; the
-        // budget guard coarsens only when a single viewport would be too large.
-        var scale = (visibleWidth / screenPixelWidth.coerceAtLeast(1)).coerceAtLeast(1)
-        // Keep a little slack around the visible area for panning, then align
-        // outward to the sampling grid so server rectangles map without gaps.
-        val margin = maxOf(64, visibleWidth / 12)
-        val expandedLeft = (left - margin).coerceAtLeast(0)
-        val expandedTop = (top - margin).coerceAtLeast(0)
-        val expandedRight = (right + margin).coerceAtMost(serverWidth)
-        val expandedBottom = (bottom + margin).coerceAtMost(serverHeight)
-        while (scale < MAX_DISPLAY_SCALE &&
-            ceilDiv(expandedRight - expandedLeft, scale).toLong() *
-            ceilDiv(expandedBottom - expandedTop, scale) > MAX_VIEWPORT_PIXELS
-        ) {
-            scale++
-        }
-        val alignedLeft = (expandedLeft / scale) * scale
-        val alignedTop = (expandedTop / scale) * scale
-        val alignedRight = minOf(serverWidth, ceilDiv(expandedRight, scale) * scale)
-        val alignedBottom = minOf(serverHeight, ceilDiv(expandedBottom, scale) * scale)
-        val alignedWidth = alignedRight - alignedLeft
-        val alignedHeight = alignedBottom - alignedTop
-
         frameMutex.withLock {
+            if (session !== current || disposed.get() || serverWidth <= 0 || serverHeight <= 0) return
+
+            val left = x.coerceIn(0, serverWidth - 1)
+            val top = y.coerceIn(0, serverHeight - 1)
+            val right = (x + width.coerceAtLeast(1)).coerceIn(left + 1, serverWidth)
+            val bottom = (y + height.coerceAtLeast(1)).coerceIn(top + 1, serverHeight)
+            val visibleWidth = right - left
+            val visibleHeight = bottom - top
+            // One stored pixel per screen pixel keeps zoomed content sharp; the
+            // budget guard coarsens only when a single viewport would be too large.
+            var scale = (visibleWidth / screenPixelWidth.coerceAtLeast(1)).coerceAtLeast(1)
+            // Keep a little slack around the visible area for panning, then align
+            // outward to the sampling grid so server rectangles map without gaps.
+            val margin = maxOf(64, visibleWidth / 12)
+            val expandedLeft = (left - margin).coerceAtLeast(0)
+            val expandedTop = (top - margin).coerceAtLeast(0)
+            val expandedRight = (right + margin).coerceAtMost(serverWidth)
+            val expandedBottom = (bottom + margin).coerceAtMost(serverHeight)
+            while (scale < MAX_DISPLAY_SCALE &&
+                ceilDiv(expandedRight - expandedLeft, scale).toLong() *
+                ceilDiv(expandedBottom - expandedTop, scale) > MAX_VIEWPORT_PIXELS
+            ) {
+                scale++
+            }
+            val alignedLeft = (expandedLeft / scale) * scale
+            val alignedTop = (expandedTop / scale) * scale
+            val alignedRight = minOf(serverWidth, ceilDiv(expandedRight, scale) * scale)
+            val alignedBottom = minOf(serverHeight, ceilDiv(expandedBottom, scale) * scale)
+            val alignedWidth = alignedRight - alignedLeft
+            val alignedHeight = alignedBottom - alignedTop
+
             val unchanged = alignedLeft == viewportX && alignedTop == viewportY &&
                 alignedWidth == viewportWidth && alignedHeight == viewportHeight &&
                 scale == displayScale && front != null
@@ -648,11 +666,12 @@ internal class UniFfiRemoteSession(
                 "viewport ${alignedLeft},${alignedTop} ${alignedWidth}x$alignedHeight " +
                     "sampling 1/$scale",
             )
+            if (!previewSwitchingDisplay && cachedFrameGeneration == previewDisplayGeneration.get()) {
+                withContext(Dispatchers.Default) {
+                    renderFrameLocked(current, emptyList())
+                }
+            }
         }
-
-        // Refresh the local crop while keeping incremental requests full-desktop.
-        runCatching { current.setViewport(0u, 0u, 0u, 0u) }
-            .onFailure { Log.w(TAG, "setViewport failed", it) }
     }
 
     private suspend fun poll(connected: NativeSession) {
@@ -662,7 +681,10 @@ internal class UniFfiRemoteSession(
         val refresh = scope.launch {
             delay(FIRST_FRAME_REFRESH_MS)
             try {
-                connected.requestRefresh()
+                displaySubscriptionMutex.withLock {
+                    if (previewSelectedDisplay == null) connected.requestRefresh()
+                    else refreshDisplaySubscription(connected)
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Log.w(TAG, "initial framebuffer refresh failed", error)
@@ -718,6 +740,22 @@ internal class UniFfiRemoteSession(
                             if (previewLayout != layout) {
                                 previewLayout = layout
                                 applyPreviewLayout()
+                            }
+                        }
+                        displaySubscriptionMutex.withLock {
+                            val previous = subscriptionLayout
+                            val previousScreen = selectedScreen(previous)
+                            subscriptionLayout = layout
+                            val screen = selectedScreen(layout)
+                            // Core refreshes new layouts. Reapply a single-screen
+                            // subscription only if its former dimensions clipped it.
+                            if (screen != null && (screen != previousScreen ||
+                                    (previous != null && (
+                                        minOf(screen.width, layout.width) > minOf(screen.width, previous.width) ||
+                                            minOf(screen.height, layout.height) > minOf(screen.height, previous.height)
+                                        )))
+                            ) {
+                                refreshDisplaySubscription(connected)
                             }
                         }
                         _events.emit(layout)
@@ -829,6 +867,7 @@ internal class UniFfiRemoteSession(
             return
         }
         // The UI resets its crop to the whole framebuffer on resize.
+        cachedFrameGeneration = null
         viewportEmitted = true
         _events.emit(SessionEvent.Resized(width, height))
     }
@@ -870,7 +909,14 @@ internal class UniFfiRemoteSession(
             if (!previewSwitchingDisplay && previewFrameGeneration != previewDisplayGeneration.get()) {
                 resetPreviewCoverage()
             }
-            renderFrameLocked(connected, event)
+            if (event.rects.isEmpty()) return@withLock false
+            val generation = previewDisplayGeneration.get()
+            val switching = previewSwitchingDisplay
+            val rendered = renderFrameLocked(connected, event.rects)
+            if (rendered && !switching && generation == previewDisplayGeneration.get()) {
+                cachedFrameGeneration = generation
+            }
+            rendered
         }
 
     private fun resetPreviewCoverage() {
@@ -925,19 +971,18 @@ internal class UniFfiRemoteSession(
         previewCapturedAt = now
     }
 
-    private suspend fun renderFrameLocked(connected: NativeSession, event: NativeEvent.Frame): Boolean {
+    private suspend fun renderFrameLocked(connected: NativeSession, damage: List<Rect>): Boolean {
         val target = back ?: front ?: return false
         val scale = displayScale.coerceAtLeast(1)
         // The poller rotates buffers, so the target starts as the previous frame;
         // otherwise incremental updates would be painted on a stale (often black)
         // bitmap. An update that covers the whole viewport, or the first paint of
         // a new viewport, skips the copy.
-        if (event.rects.isEmpty()) return false
         val needsBaseline = !viewportEmitted
         val rectangles = if (needsBaseline) {
             listOf(rect(viewportX, viewportY, viewportWidth, viewportHeight))
         } else {
-            event.rects
+            damage
         }
         val coversViewport = rectangles.any { rect ->
             rect.x.toInt() <= viewportX && rect.y.toInt() <= viewportY &&
@@ -1014,7 +1059,7 @@ internal class UniFfiRemoteSession(
         back = previous ?: target
         _events.emit(
             SessionEvent.Frame(
-                event.sequence.toLong(),
+                ++frameSequence,
                 target,
                 SessionEvent.Viewport(viewportX, viewportY, viewportWidth, viewportHeight, scale),
             ),

@@ -56,9 +56,8 @@ interface RemoteSession {
     suspend fun setQuality(quality: QualityPreset)
 
     /**
-     * Restricts server updates to the visible framebuffer region (server
-     * pixels) and sizes the stored bitmap for an on-screen width of
-     * [screenPixelWidth] pixels.
+     * Crops the local bitmap to the visible framebuffer region and samples
+     * it for an on-screen width of [screenPixelWidth] pixels.
      */
     suspend fun setViewport(x: Int, y: Int, width: Int, height: Int, screenPixelWidth: Int)
 
