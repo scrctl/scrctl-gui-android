@@ -79,6 +79,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsStore.save(_settings.value)
     }
 
+    fun setShowRemoteCursor(enabled: Boolean) {
+        _settings.update { it.copy(showRemoteCursor = enabled) }
+        settingsStore.save(_settings.value)
+    }
+
     fun setShowSessionPreviews(enabled: Boolean) {
         previews.setEnabled(enabled)
         _settings.update { it.copy(showSessionPreviews = enabled) }

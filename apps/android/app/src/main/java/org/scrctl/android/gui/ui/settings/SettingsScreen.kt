@@ -83,6 +83,7 @@ fun SettingsScreen(
     onToolbarItemsChange: (List<SessionToolbarItem>) -> Unit,
     onDiscoverNearbyChange: (Boolean) -> Unit,
     onShowSessionPreviewsChange: (Boolean) -> Unit,
+    onShowRemoteCursorChange: (Boolean) -> Unit,
     updateChannel: UpdateChannel,
     onUpdateChannelChange: (UpdateChannel) -> Unit,
     onManageSshKeys: () -> Unit,
@@ -193,10 +194,30 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(4.dp))
-            SectionHeader(stringResource(R.string.settings_session_toolbar))
+            SectionHeader(stringResource(R.string.settings_remote_session))
             SettingsCard {
                 TextButton(onClick = { editingToolbar = true }) {
                     Text(stringResource(R.string.settings_customize_session_toolbar))
+                }
+                HorizontalDivider(Modifier.padding(start = 16.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = settings.showRemoteCursor,
+                            role = Role.Switch,
+                            onValueChange = onShowRemoteCursorChange,
+                        )
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_show_remote_cursor),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = settings.showRemoteCursor, onCheckedChange = null)
                 }
             }
 

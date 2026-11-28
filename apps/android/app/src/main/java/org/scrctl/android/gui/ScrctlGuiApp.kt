@@ -116,6 +116,7 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
                     onToolbarItemsChange = viewModel::setToolbarItems,
                     onDiscoverNearbyChange = viewModel::setDiscoverNearby,
                     onShowSessionPreviewsChange = viewModel::setShowSessionPreviews,
+                    onShowRemoteCursorChange = viewModel::setShowRemoteCursor,
                     updateChannel = settings.updateChannel,
                     onUpdateChannelChange = viewModel::setUpdateChannel,
                     onManageSshKeys = { viewModel.navigate(Route.SshKeys) },

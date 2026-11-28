@@ -13,12 +13,18 @@ class SettingsStore(context: Context) {
 
     private fun toolbarItems() = SessionToolbarItem.decode(preferences.getString("toolbarItems", null))
 
-    fun observeToolbarItems() = callbackFlow {
+    fun showRemoteCursor(): Boolean = preferences.getBoolean("showRemoteCursor", true)
+
+    fun observeToolbarItems() = observePreference("toolbarItems", ::toolbarItems)
+
+    fun observeShowRemoteCursor() = observePreference("showRemoteCursor", ::showRemoteCursor)
+
+    private fun <T> observePreference(preference: String, read: () -> T) = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "toolbarItems" || key == null) trySend(toolbarItems())
+            if (key == preference || key == null) trySend(read())
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
-        trySend(toolbarItems())
+        trySend(read())
         awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
@@ -34,6 +40,7 @@ class SettingsStore(context: Context) {
         ),
         discoverNearby = preferences.getBoolean("discoverNearby", true),
         showSessionPreviews = preferences.getBoolean("showSessionPreviews", true),
+        showRemoteCursor = showRemoteCursor(),
         toolbarItems = toolbarItems(),
     )
 
@@ -44,6 +51,7 @@ class SettingsStore(context: Context) {
             .putString("librarySort", settings.librarySort.name)
             .putBoolean("discoverNearby", settings.discoverNearby)
             .putBoolean("showSessionPreviews", settings.showSessionPreviews)
+            .putBoolean("showRemoteCursor", settings.showRemoteCursor)
             .putString("toolbarItems", settings.toolbarItems.joinToString(",") { it.id })
             .apply()
     }

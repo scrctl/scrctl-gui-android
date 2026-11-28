@@ -168,6 +168,8 @@ fun SessionScreen(
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
     val toolbarUpdates = remember(settings) { settings.observeToolbarItems() }
     val toolbarItems by toolbarUpdates.collectAsStateWithLifecycle(initialValue = settings.load().toolbarItems)
+    val cursorUpdates = remember(settings) { settings.observeShowRemoteCursor() }
+    val showRemoteCursor by cursorUpdates.collectAsStateWithLifecycle(initialValue = settings.showRemoteCursor())
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -1012,7 +1014,7 @@ fun SessionScreen(
                 remoteWidth = remoteWidth,
                 remoteHeight = remoteHeight,
                 zoomed = zoomed,
-                observing = observing,
+                showRemoteCursor = showRemoteCursor && !observing,
                 centeredTrackpad = centeredTrackpad,
                 cursorPosition = { cursorPosition },
                 cursorShape = { cursorShape },

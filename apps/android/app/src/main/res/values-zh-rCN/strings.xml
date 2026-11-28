@@ -356,6 +356,8 @@
     <string name="iphone_pin">在 iPhone 上输入此验证码：%1$s</string>
     <string name="library_nearby_screen_mirroring">屏幕镜像</string>
     <string name="iphone_prepare">准备开发者磁盘映像</string>
+    <string name="settings_remote_session">远程会话</string>
+    <string name="settings_show_remote_cursor">显示远程光标</string>
     <string name="settings_session_toolbar">会话工具栏</string>
     <string name="settings_customize_session_toolbar">自定义会话工具栏</string>
     <string name="session_toolbar_preview">预览</string>

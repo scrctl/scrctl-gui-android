@@ -37,7 +37,7 @@ internal fun BoxScope.RemoteSessionCanvas(
     remoteWidth: Int,
     remoteHeight: Int,
     zoomed: Boolean,
-    observing: Boolean,
+    showRemoteCursor: Boolean,
     centeredTrackpad: Boolean,
     cursorPosition: () -> IntOffset?,
     cursorShape: () -> SessionEvent.Cursor?,
@@ -84,7 +84,7 @@ internal fun BoxScope.RemoteSessionCanvas(
         }
         // Without a separate cursor shape, the framebuffer is authoritative.
         // Some servers already draw their pointer there.
-        if (!observing) {
+        if (showRemoteCursor) {
             val shape = cursorShape() ?: return@Canvas
             val bitmap = shape.bitmap ?: return@Canvas
             val position = cursorPosition()
