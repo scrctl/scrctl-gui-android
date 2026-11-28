@@ -866,6 +866,11 @@ internal class PointerMemory {
         y = remoteY
     }
 
+    fun reset() {
+        x = -1
+        y = -1
+    }
+
     fun resolve(remoteWidth: Int, remoteHeight: Int): Pair<Int, Int> {
         val maxX = (remoteWidth - 1).coerceAtLeast(0)
         val maxY = (remoteHeight - 1).coerceAtLeast(0)

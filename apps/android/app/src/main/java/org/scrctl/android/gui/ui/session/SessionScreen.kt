@@ -394,10 +394,20 @@ fun SessionScreen(
     // The canvas stays dark in both app themes, so system bar icons stay light.
     SystemBarIconAppearance(darkIcons = false)
 
+    fun resetDisplayPointer() {
+        viewport.stopRecentering()
+        taps.cancel()
+        twoFingerTaps.cancel()
+        pointerMemory.reset()
+        cursorPosition = null
+        trackpadPosition = Offset(0.5f, 0.5f)
+    }
+
     suspend fun selectDisplay(id: Int?, userInitiated: Boolean) {
         try {
             if (!userInitiated || id != selectedDisplayId) {
                 session.selectDisplay(id)
+                resetDisplayPointer()
             }
             selectedDisplayId = id
             if (userInitiated) {
@@ -482,22 +492,21 @@ fun SessionScreen(
                     onConnected()
                 }
                 is SessionEvent.Resized -> {
+                    if (remoteWidth != event.width || remoteHeight != event.height) {
+                        frame = null
+                        resetDisplayPointer()
+                    }
                     remoteWidth = event.width
                     remoteHeight = event.height
-                    // Frame and viewport stay paired: keep the previous crop so the
-                    // stale bitmap is drawn at its real geometry instead of being
-                    // stretched over the whole framebuffer.
-                    if (!viewportFits(frame?.viewport, event.width, event.height)) {
-                        frame = null
-                    }
                 }
                 is SessionEvent.DesktopLayout -> {
+                    if (remoteWidth != event.width || remoteHeight != event.height) {
+                        frame = null
+                        resetDisplayPointer()
+                    }
                     remoteWidth = event.width
                     remoteHeight = event.height
                     desktopScreens = event.screens
-                    if (!viewportFits(frame?.viewport, event.width, event.height)) {
-                        frame = null
-                    }
                     displaySwitch.withLock {
                         if (status == SessionStatus.Connected) {
                             val selected = selectedDisplayId
@@ -886,8 +895,8 @@ fun SessionScreen(
         val layoutDirection = LocalLayoutDirection.current
 
         // Keep a local crop around the visible region, and ask for a
-        // sampling density that matches the current zoom. Debounced so a pinch
-        // or pan settles before the region is re-requested.
+        // sampling density that matches the current zoom. Debounce resampling
+        // while a pinch or pan is still in progress.
         val canvasPixelWidth = with(density) { canvasWidth.toPx() }
         val canvasPixelHeight = canvasPixelWidth / aspect
         val screenPixelWidth = with(density) { availableWidth.toPx() }
@@ -988,7 +997,7 @@ fun SessionScreen(
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
                     session, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
-                    observing, isAppleRemote, desktopScreens, selectedDisplayId,
+                    observing || frame == null, isAppleRemote, desktopScreens, selectedDisplayId,
                     screenSizePx, bandSizePx, minimumZoom, maximumZoom,
                     scope, pointerMemory, taps, twoFingerTaps, trackPointer,
                     onWheelPosition = { cursorPosition = it },
@@ -1315,13 +1324,6 @@ fun SessionScreen(
             },
         )
     }
-}
-
-/** True when a stored crop still lies inside a framebuffer of [width] × [height]. */
-private fun viewportFits(viewport: SessionEvent.Viewport?, width: Int, height: Int): Boolean {
-    if (viewport == null) return false
-    if (viewport.width <= 0 || viewport.height <= 0) return false
-    return viewport.x + viewport.width <= width && viewport.y + viewport.height <= height
 }
 
 @Composable

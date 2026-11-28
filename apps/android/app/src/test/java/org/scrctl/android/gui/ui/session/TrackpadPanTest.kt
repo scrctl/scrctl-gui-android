@@ -33,6 +33,16 @@ class TrackpadPanTest {
     }
 
     @Test
+    fun displaySwitchClearsPreviousPointerCoordinates() {
+        val pointer = PointerMemory()
+        pointer.remember(3300, 2200)
+
+        pointer.reset()
+
+        assertEquals(959 to 539, pointer.resolve(1920, 1080))
+    }
+
+    @Test
     fun followsPointerUntilEachDesktopEdge() {
         val band = IntSize(400, 300)
         val screen = IntSize(400, 400)
