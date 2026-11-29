@@ -82,6 +82,7 @@ import org.scrctl.android.gui.data.DisconnectAction
 import org.scrctl.android.gui.data.RemotePlatform
 import org.scrctl.android.gui.data.ConnectionAccent
 import org.scrctl.android.gui.data.ConnectionGroup
+import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.SshAuthMode
 import org.scrctl.android.gui.ui.common.label
@@ -122,6 +123,9 @@ fun ConnectionEditorScreen(
     }
     var quality by rememberSaveable(editorKey) {
         mutableStateOf(seed?.quality ?: QualityPreset.Balanced)
+    }
+    var frameUpdatePolicy by rememberSaveable(editorKey) {
+        mutableStateOf(seed?.frameUpdatePolicy ?: FrameUpdatePolicy.Auto)
     }
     var startInObserveMode by rememberSaveable(editorKey) {
         mutableStateOf(seed?.startInObserveMode ?: false)
@@ -321,6 +325,7 @@ fun ConnectionEditorScreen(
                 username = username.trim(),
                 vncPassword = vncPassword,
                 quality = quality,
+                frameUpdatePolicy = frameUpdatePolicy,
                 rememberSelectedDisplay = rememberSelectedDisplay,
                 zoomEnabled = zoomEnabled,
                 remoteScalePercent = remoteScalePercent,
@@ -589,6 +594,33 @@ fun ConnectionEditorScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.frame_update_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = stringResource(R.string.frame_update_mac_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FrameUpdatePolicy.entries.forEach { policy ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = frameUpdatePolicy == policy,
+                                role = Role.RadioButton,
+                                onClick = { frameUpdatePolicy = policy },
+                            )
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = frameUpdatePolicy == policy, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(policy.label(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
 

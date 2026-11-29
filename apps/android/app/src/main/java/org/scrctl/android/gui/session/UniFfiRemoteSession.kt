@@ -11,6 +11,8 @@ import android.util.Log
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.ConnectionPreviewStore
+import org.scrctl.android.gui.data.FrameUpdateMode
+import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.SshAuthMode
 import org.scrctl.android.gui.data.SshKey
@@ -96,6 +98,7 @@ internal class UniFfiRemoteSession(
     private var session: NativeSession? = null
 
     @Volatile private var clipboardSharing = connection.sharedClipboard
+    @Volatile private var frameUpdatePolicy = connection.frameUpdatePolicy
     private val disposed = AtomicBoolean(false)
     private val openMutex = Mutex()
     private val attemptLock = Any()
@@ -215,9 +218,15 @@ internal class UniFfiRemoteSession(
             macSessionChoice == MacSessionChoice.Share -> MacSessionTarget.SHARED
             else -> null
         }
+        val frameUpdateMode = frameUpdatePolicy.initialMode
         val attempt = synchronized(attemptLock) {
             if (disposed.get()) return
-            ConnectionAttempt().also { pendingAttempt = it }
+            val candidate = if (frameUpdateMode == FrameUpdateMode.OnDemand) {
+                ConnectionAttempt.withOnDemandUpdates()
+            } else {
+                ConnectionAttempt()
+            }
+            candidate.also { pendingAttempt = it }
         }
         val connected = try {
             attempt.connect(config, target)
@@ -280,6 +289,7 @@ internal class UniFfiRemoteSession(
                 SessionEvent.Connected(
                     width, height, connected.supportsCurtainMode(),
                     connected.isAppleRemote(), connected.supportsFileUpload(), connected.supportsFileDownload(),
+                    frameUpdateMode.takeIf { connected.isAppleRemote() },
                 ),
             )
             Log.i(
@@ -590,6 +600,15 @@ internal class UniFfiRemoteSession(
         val current = checkNotNull(session)
         current.setQuality(quality.jpegLevel)
         this.quality = quality
+    }
+
+    override suspend fun setFrameUpdatePolicy(policy: FrameUpdatePolicy): FrameUpdateMode = openMutex.withLock {
+        val current = checkNotNull(session)
+        val mode = policy.initialMode
+        current.setOnDemandUpdates(mode == FrameUpdateMode.OnDemand)
+        check(session === current && !disposed.get())
+        frameUpdatePolicy = policy
+        mode
     }
 
     private val QualityPreset.jpegLevel: UByte

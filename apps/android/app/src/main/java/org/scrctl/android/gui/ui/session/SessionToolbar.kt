@@ -55,6 +55,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.R
+import org.scrctl.android.gui.data.FrameUpdateMode
+import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.SessionPointerMode
 import org.scrctl.android.gui.data.SessionToolbarItem
@@ -85,6 +87,7 @@ private data class SessionAction(
     val submenu: List<SessionAction> = emptyList(),
     val sectionHeader: Boolean = false,
     val dividerBefore: Boolean = false,
+    val inlineStatus: String? = null,
     val onClick: () -> Unit = {},
 )
 
@@ -109,6 +112,10 @@ internal fun SessionToolbar(
     quality: QualityPreset,
     changingQuality: Boolean,
     onQualitySelected: (QualityPreset) -> Unit,
+    frameUpdatePolicy: FrameUpdatePolicy,
+    frameUpdateMode: FrameUpdateMode?,
+    changingFrameMode: Boolean,
+    onFrameUpdatePolicySelected: (FrameUpdatePolicy) -> Unit,
     isFullscreen: Boolean,
     onKeyboard: () -> Unit,
     connected: Boolean,
@@ -239,6 +246,23 @@ internal fun SessionToolbar(
                 addAll(QualityPreset.entries.map { preset ->
                     SessionAction(preset.label(), enabled = connected && !changingQuality, checked = preset == quality, onClick = { onQualitySelected(preset) })
                 })
+                if (frameUpdateMode != null) {
+                    add(SessionAction(stringResource(R.string.frame_update_title), sectionHeader = true))
+                    addAll(FrameUpdatePolicy.entries.map { policy ->
+                        SessionAction(
+                            policy.label(),
+                            enabled = connected && !changingFrameMode,
+                            checked = policy == frameUpdatePolicy,
+                            inlineStatus = if (policy == FrameUpdatePolicy.Auto && policy == frameUpdatePolicy) {
+                                stringResource(when (frameUpdateMode) {
+                                    FrameUpdateMode.Live -> R.string.frame_update_current_live
+                                    FrameUpdateMode.OnDemand -> R.string.frame_update_current_on_demand
+                                })
+                            } else null,
+                            onClick = { onFrameUpdatePolicySelected(policy) },
+                        )
+                    })
+                }
             },
         ))
         if (macTarget && !observing) {
@@ -447,7 +471,19 @@ private fun SessionActionMenu(root: SessionAction, onDismiss: () -> Unit) {
                 { Icon(icon, contentDescription = null) }
             }
             DropdownMenuItem(
-                text = { Text(item.label) },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.label)
+                        item.inlineStatus?.let { status ->
+                            Text(
+                                status,
+                                modifier = Modifier.padding(start = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
                 leadingIcon = leadingIcon,
                 enabled = item.enabled,
                 modifier = item.checked?.let { checked -> Modifier.semantics { selected = checked } } ?: Modifier,

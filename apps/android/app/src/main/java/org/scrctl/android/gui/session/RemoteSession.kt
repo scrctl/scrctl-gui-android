@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.ConnectionStore
+import org.scrctl.android.gui.data.FrameUpdateMode
+import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.SshKey
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +56,8 @@ interface RemoteSession {
     suspend fun copyRegion(x: Int, y: Int, width: Int, height: Int): ByteArray
 
     suspend fun setQuality(quality: QualityPreset)
+
+    suspend fun setFrameUpdatePolicy(policy: FrameUpdatePolicy): FrameUpdateMode
 
     /**
      * Crops the local bitmap to the visible framebuffer region and samples
@@ -132,6 +136,7 @@ sealed interface SessionEvent {
         val appleRemote: Boolean,
         val fileUpload: Boolean,
         val fileDownload: Boolean,
+        val frameUpdateMode: FrameUpdateMode? = null,
     ) : SessionEvent
     data class Resized(val width: Int, val height: Int) : SessionEvent
 

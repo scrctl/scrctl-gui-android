@@ -113,6 +113,8 @@ import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.SettingsStore
 import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.DisconnectAction
+import org.scrctl.android.gui.data.FrameUpdateMode
+import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.RemotePlatform
 import org.scrctl.android.gui.data.SessionPointerMode
@@ -155,6 +157,7 @@ fun SessionScreen(
     sshKey: SshKey?,
     quality: QualityPreset,
     onQualityChange: (QualityPreset) -> Unit,
+    onFrameUpdatePolicyChange: (FrameUpdatePolicy) -> Unit,
     onRemember: (Connection) -> Boolean,
     onPreferredDisplayChange: (Int?) -> Unit,
     onConnected: () -> Unit,
@@ -179,9 +182,11 @@ fun SessionScreen(
     var observing by rememberSaveable(connection.id, observeOnly) {
         mutableStateOf(observeOnly || connection.startInObserveMode)
     }
+    var frameUpdatePolicy by rememberSaveable(connection.id) { mutableStateOf(connection.frameUpdatePolicy) }
     val login = remember(connection.id) { SessionLogin(connection, asGuest) }
     val session: RemoteSession = remember(connection.id, observeOnly, login.generation) {
-        SessionProvider.create(context, login.attempt.copy(sharedClipboard = clipboardSharing), quality, sshKey, startInObserveMode = observing)
+        val attempt = login.attempt.copy(sharedClipboard = clipboardSharing, frameUpdatePolicy = frameUpdatePolicy)
+        SessionProvider.create(context, attempt, quality, sshKey, startInObserveMode = observing)
     }
 
     val recovery = remember(session) { SessionRecovery() }
@@ -233,6 +238,8 @@ fun SessionScreen(
     var supportsFileUpload by remember(session) { mutableStateOf(false) }
     var supportsFileDownload by remember(session) { mutableStateOf(false) }
     var changingQuality by remember(session) { mutableStateOf(false) }
+    var changingFrameMode by remember(session) { mutableStateOf(false) }
+    var frameUpdateMode by remember(session) { mutableStateOf<FrameUpdateMode?>(null) }
     var selectedDisplayId by remember(session) { mutableStateOf<Int?>(null) }
     var pendingDisplayRestore by remember(session) {
         mutableStateOf(connection.preferredDisplayId.takeIf { connection.rememberSelectedDisplay })
@@ -477,6 +484,7 @@ fun SessionScreen(
                 is SessionEvent.Connected -> {
                     supportsCurtainMode = event.supportsCurtainMode
                     isAppleRemote = event.appleRemote
+                    frameUpdateMode = event.frameUpdateMode
                     supportsFileUpload = event.fileUpload
                     supportsFileDownload = event.fileDownload
                     status = SessionStatus.Connected
@@ -486,7 +494,7 @@ fun SessionScreen(
                     // emits the new crop with its first complete frame.
                     frame = null
                     login.accepted()?.let { accepted ->
-                        if (!onRemember(accepted)) {
+                        if (!onRemember(accepted.copy(frameUpdatePolicy = frameUpdatePolicy))) {
                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_remember_failed)) }
                         }
                     }
@@ -858,6 +866,24 @@ fun SessionScreen(
         }
     }
 
+    val selectFrameUpdatePolicy: (FrameUpdatePolicy) -> Unit = { policy ->
+        if (policy != frameUpdatePolicy && status == SessionStatus.Connected && !changingFrameMode) {
+            changingFrameMode = true
+            scope.launch {
+                try {
+                    frameUpdateMode = session.setFrameUpdatePolicy(policy)
+                    frameUpdatePolicy = policy
+                    onFrameUpdatePolicyChange(policy)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    snackbarHostState.showSnackbar(context.getString(R.string.frame_update_failed))
+                } finally {
+                    changingFrameMode = false
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -1098,6 +1124,10 @@ fun SessionScreen(
                 quality = quality,
                 changingQuality = changingQuality,
                 onQualitySelected = selectQuality,
+                frameUpdatePolicy = frameUpdatePolicy,
+                frameUpdateMode = frameUpdateMode.takeIf { isAppleRemote },
+                changingFrameMode = changingFrameMode,
+                onFrameUpdatePolicySelected = selectFrameUpdatePolicy,
                 isFullscreen = isFullscreen,
                 pointerMode = pointerMode,
                 onPointerModeSelected = selectPointerMode,

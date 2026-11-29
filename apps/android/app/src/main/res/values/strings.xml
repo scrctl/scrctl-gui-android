@@ -377,4 +377,12 @@
     <string name="session_mac_permission_approve">Approve the screen sharing request on the Mac.</string>
     <string name="session_mac_guest_rejected">The Mac did not grant screen sharing permission.</string>
     <string name="library_mac_connect_as_guest">Ask to Share as Guest (Mac)</string>
+    <string name="frame_update_title">Frame Update Mode</string>
+    <string name="frame_update_auto">Automatic</string>
+    <string name="frame_update_live">Live streaming</string>
+    <string name="frame_update_on_demand">On-demand frames</string>
+    <string name="frame_update_current_live">(currently live)</string>
+    <string name="frame_update_current_on_demand">(currently on demand)</string>
+    <string name="frame_update_mac_only">Applies to Mac Screen Sharing connections.</string>
+    <string name="frame_update_failed">Could not change frame update mode.</string>
 </resources>

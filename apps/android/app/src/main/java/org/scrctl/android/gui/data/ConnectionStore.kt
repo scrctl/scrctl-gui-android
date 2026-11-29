@@ -104,6 +104,10 @@ class ConnectionStore(
         updateConnection(id) { it.copy(quality = quality) }
     }
 
+    fun setFrameUpdatePolicy(id: String, policy: FrameUpdatePolicy) {
+        updateConnection(id) { it.copy(frameUpdatePolicy = policy) }
+    }
+
     @Synchronized
     fun cursorMode(connection: Connection): SessionPointerMode =
         cursorModes[connection.cursorModeKey()] ?: SessionPointerMode.Hybrid
@@ -223,6 +227,7 @@ class ConnectionStore(
                 .put("username", connection.username)
                 .put("vncPassword", connection.vncPassword)
                 .put("quality", connection.quality.name)
+                .put("frameUpdatePolicy", connection.frameUpdatePolicy.name)
                 .put("zoomEnabled", connection.zoomEnabled)
                 .put("remoteScalePercent", connection.remoteScalePercent)
                 .put("keepScreenAwake", connection.keepScreenAwake)
@@ -305,6 +310,7 @@ class ConnectionStore(
                                 item.optString("quality", QualityPreset.Balanced.name),
                             )
                         }.getOrDefault(QualityPreset.Balanced),
+                        frameUpdatePolicy = FrameUpdatePolicy.fromStored(item.optString("frameUpdatePolicy")),
                         disconnectAction = DisconnectAction.fromStored(item.optString("disconnectAction")),
                         platform = RemotePlatform.entries.firstOrNull { it.name == item.optString("platform") }
                             ?: RemotePlatform.Other,

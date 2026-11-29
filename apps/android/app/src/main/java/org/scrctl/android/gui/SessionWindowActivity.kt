@@ -58,6 +58,7 @@ class SessionWindowActivity : ComponentActivity() {
                         onPointerModeChanged = { connectionStore.setCursorMode(current, it) },
                         onQualityChange = { connectionStore.setQuality(current.id, it) },
                         onPreferredDisplayChange = { connectionStore.setPreferredDisplay(current.id, it) },
+                        onFrameUpdatePolicyChange = { connectionStore.setFrameUpdatePolicy(current.id, it) },
                         onRemember = connectionStore::rememberLogin,
                         onConnected = { connectionStore.markConnected(connection.id) },
                         onExit = { finish() },

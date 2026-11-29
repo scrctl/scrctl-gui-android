@@ -11,6 +11,7 @@ import org.scrctl.android.gui.data.LibrarySortOrder
 import org.scrctl.android.gui.data.NearbyDevice
 import org.scrctl.android.gui.data.NearbyDiscovery
 import org.scrctl.android.gui.data.NearbyServer
+import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.UpdateChannel
 import org.scrctl.android.gui.data.SettingsStore
@@ -158,6 +159,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setConnectionQuality(id: String, quality: QualityPreset) {
         connectionStore.setQuality(id, quality)
+    }
+
+    fun setConnectionFrameUpdatePolicy(id: String, policy: FrameUpdatePolicy) {
+        connectionStore.setFrameUpdatePolicy(id, policy)
     }
 
     fun cursorMode(connection: Connection): SessionPointerMode = connectionStore.cursorMode(connection)

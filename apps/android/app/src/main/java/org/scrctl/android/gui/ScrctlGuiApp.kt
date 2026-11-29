@@ -165,6 +165,7 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
                                 quality = it
                                 viewModel.setConnectionQuality(connection.id, it)
                             },
+                            onFrameUpdatePolicyChange = { viewModel.setConnectionFrameUpdatePolicy(connection.id, it) },
                             onRemember = viewModel::rememberLogin,
                             onPreferredDisplayChange = { viewModel.setPreferredDisplay(connection.id, it) },
                             onConnected = { viewModel.markConnected(connection.id) },

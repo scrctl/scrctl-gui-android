@@ -375,4 +375,12 @@
     <string name="session_mac_permission_approve">请在 Mac 上批准屏幕共享请求。</string>
     <string name="session_mac_guest_rejected">Mac 未允许屏幕共享请求。</string>
     <string name="library_mac_connect_as_guest">以访客身份请求共享（Mac）</string>
+    <string name="frame_update_title">画面更新方式</string>
+    <string name="frame_update_auto">自动</string>
+    <string name="frame_update_live">实时推流</string>
+    <string name="frame_update_on_demand">按需取帧</string>
+    <string name="frame_update_current_live">（当前实时）</string>
+    <string name="frame_update_current_on_demand">（当前按需）</string>
+    <string name="frame_update_mac_only">用于 Mac 屏幕共享连接。</string>
+    <string name="frame_update_failed">无法切换画面更新方式。</string>
 </resources>

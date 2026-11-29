@@ -29,6 +29,7 @@ data class Connection(
     val openVpnConfig: String? = null,
     /** Streaming quality for this device. */
     val quality: QualityPreset = QualityPreset.Balanced,
+    val frameUpdatePolicy: FrameUpdatePolicy = FrameUpdatePolicy.Auto,
     /** Two-finger pinch magnifies the remote image; off reserves two fingers for scrolling. */
     val zoomEnabled: Boolean = true,
     val remoteScalePercent: Int = 100,
