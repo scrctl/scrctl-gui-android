@@ -235,16 +235,15 @@ internal fun SessionToolbar(
                     add(SessionAction(stringResource(R.string.session_enable_curtain), onClick = { onCurtainRequest(true) }))
                     add(SessionAction(stringResource(R.string.session_disable_curtain), onClick = { onCurtainRequest(false) }))
                 }
+                add(SessionAction(
+                    stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
+                    if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                    onClick = onToggleFullscreen,
+                ))
                 add(SessionAction(stringResource(R.string.session_scaling), sectionHeader = true))
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
                 add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))
                 onActualSize?.let { add(SessionAction(stringResource(R.string.session_actual_size), onClick = it)) }
-                add(SessionAction(
-                    stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
-                    if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                    dividerBefore = true,
-                    onClick = onToggleFullscreen,
-                ))
                 add(SessionAction(stringResource(R.string.session_quality), sectionHeader = true))
                 addAll(QualityPreset.entries.map { preset ->
                     SessionAction(preset.label(), enabled = connected && !changingQuality, checked = preset == quality, onClick = { onQualitySelected(preset) })
