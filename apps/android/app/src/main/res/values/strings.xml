@@ -333,7 +333,7 @@
     <string name="session_mac_share">Join the current desktop</string>
     <string name="session_pointer_hybrid">Hybrid Mode</string>
     <string name="session_reset_zoom">Reset Zoom</string>
-    <string name="session_display_options">Display Options</string>
+    <string name="session_display_options">Display Settings</string>
     <string name="session_pointer_mode">Cursor Mode</string>
     <string name="session_hot_corners">Hot Corners</string>
     <string name="session_top_left">Top Left</string>

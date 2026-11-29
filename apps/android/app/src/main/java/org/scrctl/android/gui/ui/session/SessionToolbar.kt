@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.Mouse
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -51,8 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.FrameUpdateMode
@@ -88,6 +89,7 @@ private data class SessionAction(
     val sectionHeader: Boolean = false,
     val dividerBefore: Boolean = false,
     val inlineStatus: String? = null,
+    val accessibilityState: String? = null,
     val onClick: () -> Unit = {},
 )
 
@@ -162,6 +164,7 @@ internal fun SessionToolbar(
             put(SessionToolbarItem.Pointer, SessionAction(
                 stringResource(R.string.session_pointer_mode),
                 pointerMode.icon,
+                accessibilityState = stringResource(pointerMode.label),
                 submenu = SessionPointerMode.entries.map { mode ->
                     SessionAction(
                         stringResource(mode.label),
@@ -226,7 +229,7 @@ internal fun SessionToolbar(
         }
         put(SessionToolbarItem.DisplayOptions, SessionAction(
             stringResource(R.string.session_display_options),
-            Icons.Outlined.Tune,
+            Icons.Outlined.Monitor,
             submenu = buildList {
                 if (supportsCurtainMode && !observing) {
                     add(SessionAction(stringResource(R.string.session_enable_curtain), onClick = { onCurtainRequest(true) }))
@@ -389,7 +392,7 @@ internal val SessionToolbarItem.icon: ImageVector
         SessionToolbarItem.Keyboard -> Icons.Outlined.Keyboard
         SessionToolbarItem.Clipboard -> Icons.Outlined.ContentPaste
         SessionToolbarItem.FileTransfers -> Icons.Outlined.SwapVert
-        SessionToolbarItem.DisplayOptions -> Icons.Outlined.Tune
+        SessionToolbarItem.DisplayOptions -> Icons.Outlined.Monitor
         SessionToolbarItem.HotCorners -> Icons.Outlined.GridView
         SessionToolbarItem.Commands -> Icons.Outlined.KeyboardCommandKey
         SessionToolbarItem.Observe -> Icons.Outlined.Visibility
@@ -406,12 +409,20 @@ private val SessionPointerMode.label: Int
     }
 
 private val SessionPointerMode.icon: ImageVector
-    get() = if (this == SessionPointerMode.Hybrid) Icons.Outlined.Mouse else Icons.Outlined.TouchApp
+    @Composable get() = when (this) {
+        SessionPointerMode.Direct -> Icons.Outlined.TouchApp
+        SessionPointerMode.Trackpad -> ImageVector.vectorResource(R.drawable.ic_cursor_trackpad)
+        SessionPointerMode.Hybrid -> Icons.Outlined.Mouse
+    }
 
 @Composable
 private fun SessionActionButton(action: SessionAction) {
     val icon = requireNotNull(action.icon)
-    val size = Modifier.size(ActionSize)
+    val size = Modifier.size(ActionSize).then(
+        action.accessibilityState?.let { description ->
+            Modifier.semantics { stateDescription = description }
+        } ?: Modifier
+    )
     if (action.checked != null) {
         IconToggleButton(
             checked = action.checked,

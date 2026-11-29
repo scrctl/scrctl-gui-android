@@ -331,7 +331,7 @@
     <string name="session_mac_share">加入当前桌面</string>
     <string name="session_pointer_hybrid">混合模式</string>
     <string name="session_reset_zoom">重置缩放</string>
-    <string name="session_display_options">显示选项</string>
+    <string name="session_display_options">画面设置</string>
     <string name="session_pointer_mode">指针模式</string>
     <string name="session_hot_corners">触发角</string>
     <string name="session_top_left">左上角</string>
