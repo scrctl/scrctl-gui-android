@@ -208,7 +208,6 @@ fun SessionScreen(
     var remoteWidth by remember { mutableIntStateOf(0) }
     var remoteHeight by remember { mutableIntStateOf(0) }
     var frame by remember { mutableStateOf<SessionEvent.Frame?>(null) }
-    var scaling by rememberSaveable { mutableStateOf(SessionScaling.Fit) }
     val viewport = remember(scope) { SessionViewport(scope) }
     var zoom by viewport::zoom
     var pan by viewport::pan
@@ -886,13 +885,14 @@ fun SessionScreen(
         val canvasHeight = maxHeight - bottomInset
         val availableWidth = maxWidth - sideInset
         val fitWidth = min(availableWidth.value, canvasHeight.value * aspect)
-        val canvasWidth = when (scaling) {
-            SessionScaling.Fit -> fitWidth
-            SessionScaling.Fill -> max(availableWidth.value, canvasHeight.value * aspect)
-        }.dp
-        val (minimumZoom, actualSizeZoom, maximumZoom) = sessionZoomBounds(
-            canvasWidth.value, fitWidth, remoteWidth, connection.remoteScalePercent,
+        // One fitted canvas is the basis for gestures and all three zoom actions.
+        val canvasWidth = fitWidth.dp
+        val fillWidth = max(availableWidth.value, canvasHeight.value * aspect)
+        val fillZoom = if (fitWidth > 0f) fillWidth / fitWidth else 1f
+        val (minimumZoom, actualSizeZoom, zoomLimit) = sessionZoomBounds(
+            fitWidth, fitWidth, remoteWidth, connection.remoteScalePercent,
         )
+        val maximumZoom = max(zoomLimit, fillZoom)
         val safeDrawing = WindowInsets.safeDrawing
         val layoutDirection = LocalLayoutDirection.current
 
@@ -921,6 +921,11 @@ fun SessionScreen(
                 safeDrawing.getBottom(density),
         )
         val centeredTrackpad = trackpadMode && !observing
+        val applyZoom: (Float) -> Unit = { target ->
+            viewport.stopRecentering()
+            zoom = target.coerceIn(minimumZoom, maximumZoom)
+            if (centeredTrackpad) viewport.startRecentering(bandSizePx, screenSizePx) else pan = Offset.Zero
+        }
 
         LaunchedEffect(bandSizePx, screenSizePx, centeredTrackpad, minimumZoom, maximumZoom, remoteWidth, remoteHeight) {
             viewport.stopRecentering()
@@ -1097,16 +1102,9 @@ fun SessionScreen(
                 pointerMode = pointerMode,
                 onPointerModeSelected = selectPointerMode,
                 vertical = verticalToolbar,
-                onResetZoom = {
-                    viewport.stopRecentering()
-                    zoom = minimumZoom
-                    if (centeredTrackpad) viewport.startRecentering(bandSizePx, screenSizePx) else pan = Offset.Zero
-                },
-                onActualSize = if (remoteWidth > 0) {{
-                    viewport.stopRecentering()
-                    zoom = actualSizeZoom.coerceIn(minimumZoom, maximumZoom)
-                    if (centeredTrackpad) viewport.startRecentering(bandSizePx, screenSizePx) else pan = Offset.Zero
-                }} else null,
+                onFit = { applyZoom(minimumZoom) },
+                onFill = { applyZoom(fillZoom) },
+                onActualSize = if (remoteWidth > 0) {{ applyZoom(actualSizeZoom) }} else null,
                 displays = desktopScreens,
                 supportsCurtainMode = status == SessionStatus.Connected && supportsCurtainMode,
                 onCurtainRequest = { enabled ->
@@ -1139,13 +1137,6 @@ fun SessionScreen(
                     clipboardFetchRequested = true
                 },
                 onComposeClipboardText = { showClipboardDialog = true },
-                scaling = scaling,
-                onScalingSelected = {
-                    viewport.stopRecentering()
-                    scaling = it
-                    zoom = 1f
-                    if (centeredTrackpad) viewport.startRecentering(bandSizePx, screenSizePx) else pan = Offset.Zero
-                },
                 macTarget = isAppleRemote || connection.platform == RemotePlatform.MacOS,
                 onHotCorner = { x, y ->
                     if (!observing && status == SessionStatus.Connected && remoteWidth > 0 && remoteHeight > 0) {

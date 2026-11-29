@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -83,6 +84,7 @@ private data class SessionAction(
     val checked: Boolean? = null,
     val submenu: List<SessionAction> = emptyList(),
     val sectionHeader: Boolean = false,
+    val dividerBefore: Boolean = false,
     val onClick: () -> Unit = {},
 )
 
@@ -95,7 +97,8 @@ internal fun SessionToolbar(
     onObserveModeChange: (Boolean) -> Unit,
     pointerMode: SessionPointerMode,
     onPointerModeSelected: (SessionPointerMode) -> Unit,
-    onResetZoom: (() -> Unit)?,
+    onFit: () -> Unit,
+    onFill: () -> Unit,
     onActualSize: (() -> Unit)?,
     vertical: Boolean,
     displays: List<DisplayScreen>,
@@ -114,8 +117,6 @@ internal fun SessionToolbar(
     onSendClipboard: () -> Unit,
     onCopyClipboard: () -> Unit,
     onComposeClipboardText: () -> Unit,
-    scaling: SessionScaling,
-    onScalingSelected: (SessionScaling) -> Unit,
     macTarget: Boolean,
     onHotCorner: (Float, Float) -> Unit,
     supportsFileUpload: Boolean,
@@ -225,16 +226,15 @@ internal fun SessionToolbar(
                     add(SessionAction(stringResource(R.string.session_disable_curtain), onClick = { onCurtainRequest(false) }))
                 }
                 add(SessionAction(stringResource(R.string.session_scaling), sectionHeader = true))
-                addAll(SessionScaling.entries.map { mode ->
-                    SessionAction(stringResource(mode.label), checked = mode == scaling, onClick = { onScalingSelected(mode) })
-                })
+                add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
+                add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))
+                onActualSize?.let { add(SessionAction(stringResource(R.string.session_actual_size), onClick = it)) }
                 add(SessionAction(
                     stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
                     if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                    dividerBefore = true,
                     onClick = onToggleFullscreen,
                 ))
-                onActualSize?.let { add(SessionAction(stringResource(R.string.session_actual_size), onClick = it)) }
-                onResetZoom?.let { add(SessionAction(stringResource(R.string.session_fit_desktop), onClick = it)) }
                 add(SessionAction(stringResource(R.string.session_quality), sectionHeader = true))
                 addAll(QualityPreset.entries.map { preset ->
                     SessionAction(preset.label(), enabled = connected && !changingQuality, checked = preset == quality, onClick = { onQualitySelected(preset) })
@@ -374,11 +374,6 @@ internal val SessionToolbarItem.icon: ImageVector
         SessionToolbarItem.Disconnect -> Icons.AutoMirrored.Outlined.ExitToApp
     }
 
-internal enum class SessionScaling(val label: Int) {
-    Fit(R.string.session_scale_fit),
-    Fill(R.string.session_scale_fill),
-}
-
 private val SessionPointerMode.label: Int
     get() = when (this) {
         SessionPointerMode.Direct -> R.string.session_pointer_direct
@@ -438,6 +433,7 @@ private fun SessionActionMenu(root: SessionAction, onDismiss: () -> Unit) {
             )
         }
         items.forEach { item ->
+            if (item.dividerBefore) HorizontalDivider(Modifier.padding(vertical = 4.dp))
             if (item.sectionHeader) {
                 Text(
                     text = item.label,

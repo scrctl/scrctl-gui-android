@@ -349,7 +349,6 @@
     <string name="session_scaling">Scaling</string>
     <string name="editor_remote_system_scale">Remote System Scale</string>
     <string name="session_actual_size">Actual Size (1:1)</string>
-    <string name="session_fit_desktop">Fit Entire Desktop</string>
     <string name="editor_scale_percent">%1$d%%</string>
     <string name="iphone_back">Back</string>
     <string name="iphone_refresh">Refresh iPhones</string>
