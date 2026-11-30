@@ -716,6 +716,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_frame_diagnostics(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_frame_pixels_scaled(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_is_apple_remote(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_next_event(
@@ -810,19 +812,19 @@ internal object UniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_rfb_ffi_fn_clone_connectionattempt(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_clone_connectionattempt(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_rfb_ffi_fn_free_connectionattempt(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_free_connectionattempt(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_new(uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_new(uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_automatic_frame_updates(uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_automatic_frame_updates(uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(`onDemand`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(`onDemand`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_on_demand_updates(uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_on_demand_updates(uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_rfb_ffi_fn_method_connectionattempt_cancel(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_method_connectionattempt_cancel(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_rfb_ffi_fn_method_connectionattempt_connect(`ptr`: Long,`config`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
     ): Long
@@ -848,9 +850,11 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_method_remotesession_disconnect(`ptr`: Long,
     ): Long
-    external fun uniffi_rfb_ffi_fn_method_remotesession_frame_diagnostics(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_method_remotesession_frame_diagnostics(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    external fun uniffi_rfb_ffi_fn_method_remotesession_is_apple_remote(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_method_remotesession_frame_pixels_scaled(`ptr`: Long,`rect`: RustBuffer.ByValue,`scale`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_remotesession_is_apple_remote(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_next_event(`ptr`: Long,
     ): Long
@@ -880,7 +884,7 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_clipboard_sharing(`ptr`: Long,`enabled`: Byte,
     ): Long
-    external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_on_demand_updates(`ptr`: Long,`enabled`: Byte,
     ): Long
@@ -896,9 +900,9 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_curtain_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
-    external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_download(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_download(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
-    external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_upload(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_upload(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_upload_complete(`ptr`: Long,`handle`: Int,
     ): Long
@@ -1094,6 +1098,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_frame_diagnostics() and 0xFFFF) != 62232) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_frame_pixels_scaled() and 0xFFFF) != 27254) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_is_apple_remote() and 0xFFFF) != 7936) {
@@ -1750,11 +1757,11 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
  * Cancellation is sticky so closing just before the first poll also works.
  */
 public interface ConnectionAttemptInterface {
-
+    
     fun `cancel`()
-
+    
     suspend fun `connect`(`config`: SessionConfig, `target`: MacSessionTarget?): RemoteSession
-
+    
     companion object
 }
 
@@ -1787,10 +1794,10 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
         this.cleanable = null
     }
     constructor() :
-        this(UniffiWithHandle,
+        this(UniffiWithHandle, 
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_new(
-
+    
         _status)
 }
     )
@@ -1872,7 +1879,7 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
     }
 
     override fun `cancel`()
-        =
+        = 
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_method_connectionattempt_cancel(
@@ -1880,10 +1887,10 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
         _status)
 }
     }
+    
+    
 
-
-
-
+    
     @Throws(SessionFailure::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `connect`(`config`: SessionConfig, `target`: MacSessionTarget?) : RemoteSession {
@@ -1891,7 +1898,7 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_rfb_ffi_fn_method_connectionattempt_connect(
                 uniffiHandle,
-
+                
         FfiConverterTypeSessionConfig.lower(`config`),
         FfiConverterOptionalTypeMacSessionTarget.lower(`target`),
             )
@@ -1906,53 +1913,53 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
     )
     }
 
+    
+
+    
 
 
-
-
-
-
+    
     companion object {
          fun `withAutomaticFrameUpdates`(): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_automatic_frame_updates(
-
+    
         _status)
 }
     )
     }
-
+    
 
          fun `withFrameUpdates`(`onDemand`: kotlin.Boolean): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(
-
-
+    
+        
         FfiConverterBoolean.lower(`onDemand`),_status)
 }
     )
     }
+    
 
-
-
+        
     /**
      * Requests Apple framebuffer data at the rate the decoder can consume it.
      */ fun `withOnDemandUpdates`(): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_on_demand_updates(
-
+    
         _status)
 }
     )
     }
+    
 
-
-
+        
     }
-
+    
 }
 
 
@@ -2104,12 +2111,17 @@ public interface RemoteSessionInterface {
     suspend fun `disconnect`()
     
     fun `frameDiagnostics`(): FrameDiagnostics?
-
+    
+    /**
+     * Copies a sampled BGRA region, serializing the pixels in bulk for display.
+     */
+    fun `framePixelsScaled`(`rect`: Rect, `scale`: kotlin.UShort): kotlin.ByteArray?
+    
     /**
      * Reports whether the session negotiated Apple's RFB 3.889 variant.
      */
     fun `isAppleRemote`(): kotlin.Boolean
-
+    
     suspend fun `nextEvent`(): SessionEvent?
     
     fun `nextTransferHandle`(): kotlin.UInt
@@ -2142,11 +2154,11 @@ public interface RemoteSessionInterface {
     fun `serverName`(): kotlin.String
     
     suspend fun `setAutomaticFrameUpdates`()
-
+    
     suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean)
-
+    
     fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
-
+    
     /**
      * Selects manual delivery without reconnecting.
      */
@@ -2157,7 +2169,7 @@ public interface RemoteSessionInterface {
      * current viewport. The server may ignore the quality hint.
      */
     suspend fun `setQuality`(`level`: kotlin.UByte)
-
+    
     /**
      * Restricts incremental update requests to a region and refreshes it.
      * A zero width or height restores full-screen updates.
@@ -2180,12 +2192,12 @@ public interface RemoteSessionInterface {
      * Reports whether the Apple server advertised drag-out support.
      */
     fun `supportsFileDownload`(): kotlin.Boolean
-
+    
     /**
      * Reports whether the Apple server advertised drag-in support.
      */
     fun `supportsFileUpload`(): kotlin.Boolean
-
+    
     suspend fun `uploadComplete`(`handle`: kotlin.UInt)
     
     suspend fun `uploadData`(`handle`: kotlin.UInt, `chunk`: kotlin.ByteArray)
@@ -2444,7 +2456,25 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
     )
     }
+    
 
+    
+    /**
+     * Copies a sampled BGRA region, serializing the pixels in bulk for display.
+     */override fun `framePixelsScaled`(`rect`: Rect, `scale`: kotlin.UShort): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_frame_pixels_scaled(
+        it,
+        
+        FfiConverterTypeRect.lower(`rect`),
+        FfiConverterUShort.lower(`scale`),_status)
+}
+    }
+    )
+    }
+    
 
     
     /**
@@ -2460,9 +2490,9 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
     )
     }
+    
 
-
-
+    
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `nextEvent`() : SessionEvent? {
         return uniffiRustCallAsync(
@@ -2735,7 +2765,7 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_automatic_frame_updates(
                 uniffiHandle,
-
+                
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
@@ -2743,13 +2773,13 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
         // lift function
         { },
-
+        
         // Error FFI converter
         SessionFailure.ErrorHandler,
     )
     }
 
-
+    
     @Throws(SessionFailure::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean) {
@@ -2757,7 +2787,7 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_clipboard_sharing(
                 uniffiHandle,
-
+                
         FfiConverterBoolean.lower(`enabled`),
             )
         },
@@ -2766,26 +2796,26 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
         // lift function
         { },
-
+        
         // Error FFI converter
         SessionFailure.ErrorHandler,
     )
     }
 
     override fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
-        =
+        = 
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(
         it,
-
+        
         FfiConverterBoolean.lower(`enabled`),_status)
 }
     }
+    
+    
 
-
-
-
+    
     /**
      * Selects manual delivery without reconnecting.
      */
@@ -2823,7 +2853,7 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_quality(
                 uniffiHandle,
-
+                
         FfiConverterUByte.lower(`level`),
             )
         },
@@ -2832,13 +2862,13 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
         // lift function
         { },
-
+        
         // Error FFI converter
         SessionFailure.ErrorHandler,
     )
     }
 
-
+    
     /**
      * Restricts incremental update requests to a region and refreshes it.
      * A zero width or height restores full-screen updates.
@@ -2960,9 +2990,9 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
     )
     }
+    
 
-
-
+    
     /**
      * Reports whether the Apple server advertised drag-in support.
      */override fun `supportsFileUpload`(): kotlin.Boolean {
@@ -2976,9 +3006,9 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
     )
     }
+    
 
-
-
+    
     @Throws(SessionFailure::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `uploadComplete`(`handle`: kotlin.UInt) {
@@ -3248,27 +3278,27 @@ public object FfiConverterTypeDisplayScreen: FfiConverterRustBuffer<DisplayScree
 
 data class FrameDiagnostics (
     var `receivedUpdates`: kotlin.ULong
-    ,
+    , 
     var `publishedUpdates`: kotlin.ULong
-    ,
+    , 
     var `pendingTcpBytes`: kotlin.ULong?
-    ,
+    , 
     var `receivedBytes`: kotlin.ULong
-    ,
+    , 
     var `coalescedUpdates`: kotlin.ULong
-    ,
+    , 
     var `livePauseCount`: kotlin.ULong
-    ,
+    , 
     var `livePaused`: kotlin.Boolean?
-    ,
+    , 
     var `recentPixelEncodings`: List<kotlin.String>
-
+    
 ){
+    
 
+    
 
-
-
-
+    
     companion object
 }
 
@@ -3319,17 +3349,17 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
  */
 data class GeneratedSshKey (
     var `privateKeyPem`: kotlin.String
-    ,
+    , 
     var `publicKeyOpenssh`: kotlin.String
-    ,
+    , 
     var `fingerprint`: kotlin.String
-
+    
 ){
+    
 
+    
 
-
-
-
+    
     companion object
 }
 
@@ -3365,19 +3395,19 @@ public object FfiConverterTypeGeneratedSshKey: FfiConverterRustBuffer<GeneratedS
  */
 data class OpenVpnProfileSummary (
     var `remote`: kotlin.String
-    ,
+    , 
     var `proto`: kotlin.String
-    ,
+    , 
     var `cipher`: kotlin.String
-    ,
+    , 
     var `tlsWrap`: kotlin.String?
-
+    
 ){
+    
 
+    
 
-
-
-
+    
     companion object
 }
 
@@ -3761,12 +3791,12 @@ public object FfiConverterTypeTransferEntry: FfiConverterRustBuffer<TransferEntr
  */
 
 enum class MacSessionTarget {
-
+    
     PERSONAL,
     SHARED,
     GUEST;
 
-
+    
 
 
     companion object
@@ -3920,13 +3950,13 @@ sealed class SessionEvent {
     
     data class ContinuousUpdates(
         val `live`: kotlin.Boolean) : SessionEvent()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class Cursor(
         val `hotspotX`: kotlin.UShort, 
         val `hotspotY`: kotlin.UShort, 

@@ -22,7 +22,7 @@ internal inline fun RemoteSession.withScaledFramePixels(
 ): Boolean {
     val status = UniffiRustCallStatus()
     val buffer = callWithHandle { handle ->
-        UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_copy_region_scaled(
+        UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_frame_pixels_scaled(
             handle, FfiConverterTypeRect.lower(rect), scale.toShort(), status
         )
     }
