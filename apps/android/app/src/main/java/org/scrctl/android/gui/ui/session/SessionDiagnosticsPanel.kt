@@ -32,6 +32,7 @@ private data class Rates(
     val coalesced: Double? = null,
     val livePauseCount: Long? = null,
     val livePaused: Boolean = false,
+    val encodings: List<String>? = null,
 )
 
 @Composable
@@ -74,6 +75,7 @@ internal fun SessionDiagnosticsPanel(
                     coalesced = rate(current?.coalescedUpdates, previous?.coalescedUpdates),
                     livePauseCount = pauses?.takeIf { current?.livePaused != null || it > 0 },
                     livePaused = current?.livePaused == true,
+                    encodings = current?.recentPixelEncodings,
                 )
                 previous = current
                 previousSubmission = submission
@@ -92,6 +94,10 @@ internal fun SessionDiagnosticsPanel(
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
             Text(stringResource(R.string.session_debug_info), style = MaterialTheme.typography.labelMedium)
+            val encodingNames = sample.encodings?.let {
+                if (it.isEmpty()) stringResource(R.string.session_debug_no_pixels) else it.joinToString(", ")
+            }
+            DiagnosticLine(R.string.session_debug_pixel_encoding, encodingNames ?: unknown)
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)

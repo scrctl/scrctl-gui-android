@@ -630,6 +630,7 @@ internal class UniFfiRemoteSession(
                     coalescedUpdates = snapshot.coalescedUpdates.toLong(),
                     livePauseCount = snapshot.livePauseCount.toLong(),
                     livePaused = snapshot.livePaused,
+                    recentPixelEncodings = snapshot.recentPixelEncodings,
                 )
             }
         }

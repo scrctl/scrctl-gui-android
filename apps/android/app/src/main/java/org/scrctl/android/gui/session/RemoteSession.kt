@@ -138,6 +138,7 @@ data class FrameDiagnostics(
     val coalescedUpdates: Long,
     val livePauseCount: Long,
     val livePaused: Boolean?,
+    val recentPixelEncodings: List<String>,
 )
 
 sealed interface SessionEvent {

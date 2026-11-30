@@ -3260,6 +3260,8 @@ data class FrameDiagnostics (
     var `livePauseCount`: kotlin.ULong
     ,
     var `livePaused`: kotlin.Boolean?
+    ,
+    var `recentPixelEncodings`: List<kotlin.String>
 
 ){
 
@@ -3283,6 +3285,7 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterOptionalBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
@@ -3293,7 +3296,8 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.allocationSize(value.`receivedBytes`) +
             FfiConverterULong.allocationSize(value.`coalescedUpdates`) +
             FfiConverterULong.allocationSize(value.`livePauseCount`) +
-            FfiConverterOptionalBoolean.allocationSize(value.`livePaused`)
+            FfiConverterOptionalBoolean.allocationSize(value.`livePaused`) +
+            FfiConverterSequenceString.allocationSize(value.`recentPixelEncodings`)
     )
 
     override fun write(value: FrameDiagnostics, buf: ByteBuffer) {
@@ -3304,6 +3308,7 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.write(value.`coalescedUpdates`, buf)
             FfiConverterULong.write(value.`livePauseCount`, buf)
             FfiConverterOptionalBoolean.write(value.`livePaused`, buf)
+            FfiConverterSequenceString.write(value.`recentPixelEncodings`, buf)
     }
 }
 

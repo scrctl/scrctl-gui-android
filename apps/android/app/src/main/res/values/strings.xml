@@ -387,6 +387,8 @@
     <string name="frame_update_live_unavailable">Live streaming (unavailable)</string>
     <string name="frame_update_failed">Could not change frame update mode.</string>
     <string name="session_debug_info">Debug information</string>
+    <string name="session_debug_pixel_encoding">Pixel encodings (last 1 s)</string>
+    <string name="session_debug_no_pixels">No pixel updates</string>
     <string name="session_debug_received">Received RFB updates/s</string>
     <string name="session_debug_published">Core updates published/s</string>
     <string name="session_debug_presented">Distinct frames submitted (FPS)</string>

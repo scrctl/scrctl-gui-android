@@ -385,6 +385,8 @@
     <string name="frame_update_live_unavailable">实时推流（不可用）</string>
     <string name="frame_update_failed">无法切换画面更新方式。</string>
     <string name="session_debug_info">调试信息</string>
+    <string name="session_debug_pixel_encoding">画面编码（近 1 秒）</string>
+    <string name="session_debug_no_pixels">无像素更新</string>
     <string name="session_debug_received">收到的 RFB 更新/秒</string>
     <string name="session_debug_published">Core 发布更新/秒</string>
     <string name="session_debug_presented">提交显示的不同画面（帧/秒）</string>
