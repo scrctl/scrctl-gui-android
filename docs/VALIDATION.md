@@ -52,6 +52,30 @@ screenshots; the median acquisition half-width was 0.35 / 0.36 s. This
 single before/after pair showed a smaller typical queue with comparable
 peaks, and cannot resolve the 0.11 s difference in end-to-end latency.
 
+### Bulk pixel export and partial Bitmap synchronization
+
+On Xiaomi 13 Ultra compare the baseline (A, Core `ee26118`), bulk return (B, Android `27e8842`, Core `bd2bdb4`), and bulk return with partial back-buffer synchronization (C, Android `532f5d4`, same Core). For the fixed-input decoder/export workload and its stage timings see the [Core validation record](https://github.com/scrctl/scrctl/blob/main/core/README.md#mobile-pixel-export-and-presentation).
+
+During the live runs the Mac replayed the same numbered animation on its built-in display (2056 × 1285 points at 2×). Use one client, manual Live and High quality. Verify Adaptive DCT in the panel. Sample the handset socket receive queue during source seconds 3–37 and read the source marker from the handset screenshots. Exclude the B run interrupted by touch.
+
+| Run | Mac socket output (MB/s) | Receive queue P50 / P90 (MB) | Displayed age P50 / P90 (s) | Readable screenshots |
+|---|---:|---:|---:|---:|
+| A | unmeasured | 4.13 / 13.10 | 0.824 / 1.296 | 8 |
+| B (clean) | 11.88 | 10.86 / 12.95 | 1.729 / 1.808 | 9 |
+| C | 13.83 | 6.58 / 11.49 | 1.102 / 1.394 | 9 |
+
+Queue and throughput use decimal bytes. The starting queues differed, and the Mac sent more bytes per second during C. The capture bracket on an individual age sample was typically about ±0.35–0.40 s. These samples show substantial latency under load. They cannot isolate a change in processing capacity. In a separate moving-square check, each of three sampled screenshots of C showed one square with no trail in the test window.
+
+To isolate the Android bitmap stage, use two identical 2056 × 1285 starting bitmaps and alternate implementation order per step on the phone. Replay the same sequence of 100 updates with a fixed patch, moving patches, mixed regions, and a full update every 20 steps. Include synchronization, native pixel writes and swapping buffers in the timer. Compare changed-band corners every step and all pixels at the end (checksum `ac54a5929b865bc5`).
+
+| One fixed sequence | B, whole-bitmap synchronization | C, damage bounds |
+|---|---:|---:|
+| Total processing | 236.37 ms | 44.96 ms |
+| Per-update P50 / P90 | 2.291 / 2.378 ms | 0.142 / 0.909 ms |
+| Bytes copied to synchronize buffers | 1,003,944,800 | 80,570,048 |
+
+Both paths issued 95 copies. The difference came from copying smaller regions. The five full updates took a median of 2.64 ms on both. This test excludes the decoder, network and display compositor.
+
 ## Build and automated checks
 
 - JDK 17, Android SDK 36 and NDK 29.0.14206865 build the debug APK and test APK.
