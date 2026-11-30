@@ -10,6 +10,32 @@ This document summarizes completed acceptance and remaining boundaries, rather
 than intermediate debugging attempts. Hardware results retain their tested SDK
 revision: they are not a claim that every scenario was rerun on the current pin.
 
+## Remote desktop Bitmap writes on Xiaomi 13 Ultra
+
+Android build 115 (GUI change `5d85660`, Core `c4be928`) used a locally
+signed release APK on the physical phone. The native pixel tests compared
+partial rectangles and mixed-alpha colors with Bitmap.setPixels, checked
+the surrounding pixels and bitmap generation, and exercised full NEON blocks
+and leftover pixels. Both preview transport tests passed on the same build.
+
+For the CPU write comparison, feed an opaque 1504 × 640 BGRA band from the
+same direct buffer to each path, alternate their order, discard five warmup
+pairs, and time 40 pairs using the same destination bitmap. Check a resulting
+pixel outside the timed interval. The old Java array conversion and setPixels
+had a median of 2.30 ms and P90 of 2.50 ms. The native direct write measured
+0.29 and 0.32 ms respectively. Both timings exclude Rust serialization, GPU
+upload and display presentation.
+
+For a live check, use one client, High quality, manual live streaming, and the
+same 3008 × 1692 Mac display running a numbered animation at a scheduled 60 Hz.
+Switch Balanced to High and confirm the encoding during playback. Each run
+sampled nine phone screenshots at four-second intervals and checked the
+displayed number against the source clock. Median age was 1.19 s on build 113
+and 1.06 s on 115, both with Adaptive DCT. Screenshot acquisition brackets
+alone gave roughly ±0.33–0.50 s per sample. The difference cannot establish an
+end-to-end improvement. On 115 a separate series of socket samples during
+the same run still observed a 12.0 MB receive queue (decimal).
+
 ## Build and automated checks
 
 - JDK 17, Android SDK 36 and NDK 29.0.14206865 build the debug APK and test APK.
