@@ -390,6 +390,7 @@
     <string name="session_debug_received">Received RFB updates/s</string>
     <string name="session_debug_published">Core updates published/s</string>
     <string name="session_debug_presented">Distinct frames submitted (FPS)</string>
+    <string name="session_debug_throughput">Receive speed</string>
     <string name="session_debug_queue">Receive queue (TCP)</string>
     <string name="session_debug_replaced">Updates replaced before submission/s</string>
     <string name="session_debug_unknown">Unknown</string>

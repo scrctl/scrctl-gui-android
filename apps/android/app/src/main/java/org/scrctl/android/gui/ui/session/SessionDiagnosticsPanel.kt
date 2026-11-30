@@ -26,6 +26,7 @@ private data class Rates(
     val received: Double? = null,
     val published: Double? = null,
     val pendingBytes: Long? = null,
+    val bytesPerSecond: Double? = null,
     val submitted: Double? = null,
     val replaced: Double? = null,
 )
@@ -59,6 +60,7 @@ internal fun SessionDiagnosticsPanel(
                     submitted = rate(submission?.distinct, previousSubmission?.distinct),
                     replaced = rate(submission?.replaced, previousSubmission?.replaced),
                     pendingBytes = current?.pendingTcpBytes,
+                    bytesPerSecond = rate(current?.receivedBytes, previous?.receivedBytes),
                 )
                 previous = current
                 previousSubmission = submission
@@ -80,13 +82,14 @@ internal fun SessionDiagnosticsPanel(
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { queueSize(it, format) } ?: unknown)
+            DiagnosticLine(R.string.session_debug_throughput, sample.bytesPerSecond?.let { "${byteSize(it, format)}/s" } ?: unknown)
+            DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { byteSize(it.toDouble(), format) } ?: unknown)
             DiagnosticLine(R.string.session_debug_replaced, sample.replaced?.let(format::format) ?: unknown)
         }
     }
 }
 
-private fun queueSize(bytes: Long, format: NumberFormat): String = when {
+private fun byteSize(bytes: Double, format: NumberFormat): String = when {
     bytes >= 1_000_000_000 -> "${format.format(bytes / 1_000_000_000.0)} GB"
     bytes >= 1_000_000 -> "${format.format(bytes / 1_000_000.0)} MB"
     bytes >= 1_000 -> "${format.format(bytes / 1_000.0)} KB"

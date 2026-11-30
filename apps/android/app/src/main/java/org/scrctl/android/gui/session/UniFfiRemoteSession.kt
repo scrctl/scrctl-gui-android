@@ -626,6 +626,7 @@ internal class UniFfiRemoteSession(
                     received = snapshot.receivedUpdates.toLong(),
                     published = snapshot.publishedUpdates.toLong(),
                     pendingTcpBytes = snapshot.pendingTcpBytes?.toLong(),
+                    receivedBytes = snapshot.receivedBytes.toLong(),
                 )
             }
         }

@@ -3252,6 +3252,8 @@ data class FrameDiagnostics (
     var `publishedUpdates`: kotlin.ULong
     ,
     var `pendingTcpBytes`: kotlin.ULong?
+    ,
+    var `receivedBytes`: kotlin.ULong
 
 ){
 
@@ -3271,19 +3273,22 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterOptionalULong.read(buf),
+            FfiConverterULong.read(buf),
         )
     }
 
     override fun allocationSize(value: FrameDiagnostics) = (
             FfiConverterULong.allocationSize(value.`receivedUpdates`) +
             FfiConverterULong.allocationSize(value.`publishedUpdates`) +
-            FfiConverterOptionalULong.allocationSize(value.`pendingTcpBytes`)
+            FfiConverterOptionalULong.allocationSize(value.`pendingTcpBytes`) +
+            FfiConverterULong.allocationSize(value.`receivedBytes`)
     )
 
     override fun write(value: FrameDiagnostics, buf: ByteBuffer) {
             FfiConverterULong.write(value.`receivedUpdates`, buf)
             FfiConverterULong.write(value.`publishedUpdates`, buf)
             FfiConverterOptionalULong.write(value.`pendingTcpBytes`, buf)
+            FfiConverterULong.write(value.`receivedBytes`, buf)
     }
 }
 
@@ -3294,17 +3299,17 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
  */
 data class GeneratedSshKey (
     var `privateKeyPem`: kotlin.String
-    , 
+    ,
     var `publicKeyOpenssh`: kotlin.String
-    , 
+    ,
     var `fingerprint`: kotlin.String
-    
+
 ){
-    
 
-    
 
-    
+
+
+
     companion object
 }
 
@@ -3340,19 +3345,19 @@ public object FfiConverterTypeGeneratedSshKey: FfiConverterRustBuffer<GeneratedS
  */
 data class OpenVpnProfileSummary (
     var `remote`: kotlin.String
-    , 
+    ,
     var `proto`: kotlin.String
-    , 
+    ,
     var `cipher`: kotlin.String
-    , 
+    ,
     var `tlsWrap`: kotlin.String?
-    
+
 ){
-    
 
-    
 
-    
+
+
+
     companion object
 }
 

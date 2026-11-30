@@ -130,7 +130,12 @@ enum class CredentialChallenge {
     val requiresUsername: Boolean get() = this == MissingUsername || offersMacGuestAccess
 }
 
-data class FrameDiagnostics(val received: Long, val published: Long, val pendingTcpBytes: Long?)
+data class FrameDiagnostics(
+    val received: Long,
+    val published: Long,
+    val pendingTcpBytes: Long?,
+    val receivedBytes: Long,
+)
 
 sealed interface SessionEvent {
     data object MacSessionChoiceRequired : SessionEvent
