@@ -387,8 +387,8 @@
     <string name="session_debug_info">调试信息</string>
     <string name="session_debug_received">收到的 RFB 更新/秒</string>
     <string name="session_debug_published">Core 发布更新/秒</string>
-    <string name="session_debug_presented">实际呈现的不同画面/秒</string>
+    <string name="session_debug_presented">提交显示的不同画面（帧/秒）</string>
     <string name="session_debug_queue">接收队列（TCP）</string>
-    <string name="session_debug_replaced">呈现前被替换的更新/秒</string>
+    <string name="session_debug_replaced">提交前被替换的更新（次/秒）</string>
     <string name="session_debug_unknown">未知</string>
 </resources>

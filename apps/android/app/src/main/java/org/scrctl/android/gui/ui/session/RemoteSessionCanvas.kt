@@ -41,6 +41,7 @@ internal fun BoxScope.RemoteSessionCanvas(
     centeredTrackpad: Boolean,
     cursorPosition: () -> IntOffset?,
     cursorShape: () -> SessionEvent.Cursor?,
+    presentationMeter: FrameSubmissionMeter?,
 ) {
     val live = frame() ?: return
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -82,6 +83,7 @@ internal fun BoxScope.RemoteSessionCanvas(
                 drawPath(outline, Color.White.copy(alpha = 0.08f), style = Stroke(1.dp.toPx()))
             }
         }
+        presentationMeter?.record(live, left, top, right, bottom, size)
         // Without a separate cursor shape, the framebuffer is authoritative.
         // Some servers already draw their pointer there.
         if (showRemoteCursor) {

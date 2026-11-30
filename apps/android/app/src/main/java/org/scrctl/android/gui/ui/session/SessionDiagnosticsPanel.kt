@@ -22,29 +22,46 @@ import kotlinx.coroutines.isActive
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.RemoteSession
 
-private data class Rates(val received: Double? = null, val published: Double? = null, val pendingBytes: Long? = null)
+private data class Rates(
+    val received: Double? = null,
+    val published: Double? = null,
+    val pendingBytes: Long? = null,
+    val submitted: Double? = null,
+    val replaced: Double? = null,
+)
 
 @Composable
-internal fun SessionDiagnosticsPanel(session: RemoteSession, modifier: Modifier = Modifier) {
+internal fun SessionDiagnosticsPanel(
+    session: RemoteSession,
+    meter: FrameSubmissionMeter?,
+    modifier: Modifier = Modifier,
+) {
     var sample by remember(session) { mutableStateOf(Rates()) }
     val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
-    LaunchedEffect(session) {
+    LaunchedEffect(session, meter) {
         session.setFrameDiagnosticsEnabled(true)
         var previous = session.frameDiagnostics()
+        var previousSubmission = meter?.snapshot()
         var previousTime = SystemClock.elapsedRealtime()
         try {
             while (isActive) {
                 delay(1_000)
                 val now = SystemClock.elapsedRealtime()
                 val current = session.frameDiagnostics()
-                val before = previous
+                val submission = meter?.snapshot()
                 val seconds = (now - previousTime) / 1000.0
+                fun rate(value: Long?, base: Long?): Double? =
+                    if (value != null && base != null && value >= base && seconds > 0) (value - base) / seconds
+                    else null
                 sample = Rates(
-                    received = if (current != null && before != null && current.received >= before.received) (current.received - before.received) / seconds else null,
-                    published = if (current != null && before != null && current.published >= before.published) (current.published - before.published) / seconds else null,
+                    received = rate(current?.received, previous?.received),
+                    published = rate(current?.published, previous?.published),
+                    submitted = rate(submission?.distinct, previousSubmission?.distinct),
+                    replaced = rate(submission?.replaced, previousSubmission?.replaced),
                     pendingBytes = current?.pendingTcpBytes,
                 )
                 previous = current
+                previousSubmission = submission
                 previousTime = now
             }
         } finally {
@@ -62,9 +79,9 @@ internal fun SessionDiagnosticsPanel(session: RemoteSession, modifier: Modifier 
             Text(stringResource(R.string.session_debug_info), style = MaterialTheme.typography.labelMedium)
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_presented, unknown)
+            DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { queueSize(it, format) } ?: unknown)
-            DiagnosticLine(R.string.session_debug_replaced, unknown)
+            DiagnosticLine(R.string.session_debug_replaced, sample.replaced?.let(format::format) ?: unknown)
         }
     }
 }
