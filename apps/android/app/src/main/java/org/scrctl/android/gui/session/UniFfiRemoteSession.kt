@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect as BitmapRect
 import android.os.SystemClock
 import android.util.Log
@@ -116,6 +118,10 @@ internal class UniFfiRemoteSession(
     // downscaled display size, not the server framebuffer size.
     private var front: Bitmap? = null
     private var back: Bitmap? = null
+    // After rotation, only these pixels differ between front and back.
+    private var backDamage: PixelBounds? = null
+    private var resyncRequired = false
+    private val backSyncPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
 
     // Server framebuffer size and the visible crop Android keeps in memory.
     private var serverWidth = 0
@@ -1023,7 +1029,7 @@ internal class UniFfiRemoteSession(
         // otherwise incremental updates would be painted on a stale (often black)
         // bitmap. An update that covers the whole viewport, or the first paint of
         // a new viewport, skips the copy.
-        val needsBaseline = !viewportEmitted
+        val needsBaseline = !viewportEmitted || resyncRequired
         val rectangles = if (needsBaseline) {
             listOf(rect(viewportX, viewportY, viewportWidth, viewportHeight))
         } else {
@@ -1034,8 +1040,8 @@ internal class UniFfiRemoteSession(
                 rect.x.toInt() + rect.width.toInt() >= viewportX + viewportWidth &&
                 rect.y.toInt() + rect.height.toInt() >= viewportY + viewportHeight
         }
-        val copyPreviousFrame = !coversViewport && viewportEmitted
         var wrote = false
+        var writtenDamage: PixelBounds? = null
         for (rect in rectangles) {
             val left = maxOf(rect.x.toInt(), viewportX)
             val top = maxOf(rect.y.toInt(), viewportY)
@@ -1065,19 +1071,29 @@ internal class UniFfiRemoteSession(
                     paintedBand = connected.withScaledFramePixels(
                         rect(left, bandTop, right - left, bandBottom - bandTop), scale.toUShort(), count
                     ) { pixels ->
-                        if (!wrote && copyPreviousFrame) {
-                            front?.let { copyInto(target, it) }
+                        if (!wrote && viewportEmitted) {
+                            val band = PixelBounds(destLeft, destTop, destLeft + destWidth, destTop + destHeight)
+                            val region = syncRegion(backDamage, coversViewport, band)
+                            if (region != null) front?.let { copyInto(target, it, region) }
                         }
                         NativeFrameBitmap.write(target, destLeft, destTop, destWidth, destHeight, pixels)
                     }
                     if (paintedBand) {
+                        val written = PixelBounds(destLeft, destTop, destLeft + destWidth, destTop + destHeight)
+                        writtenDamage = writtenDamage?.union(written) ?: written
                         if (!previewSwitchingDisplay && previewFrameGeneration == previewDisplayGeneration.get()) {
                             previewCoverage?.record(left, bandTop, right - left, bandBottom - bandTop)
                         }
                         wrote = true
                     }
                 }
-                if (needsBaseline && !paintedBand) return false
+                if (!paintedBand) {
+                    // Never publish a partially written back bitmap. Rebuild it
+                    // from the authoritative Core framebuffer, once per event.
+                    resyncRequired = true
+                    if (needsBaseline) return false
+                    return renderFrameLocked(connected, emptyList())
+                }
                 bandTop = bandBottom
             }
         }
@@ -1085,6 +1101,8 @@ internal class UniFfiRemoteSession(
         finishPreviewFrame(target)
 
         viewportEmitted = true
+        resyncRequired = false
+        backDamage = writtenDamage
         val previous = front
         front = target
         back = previous ?: target
@@ -1108,8 +1126,9 @@ internal class UniFfiRemoteSession(
         }
     }
 
-    private fun copyInto(target: Bitmap, source: Bitmap) {
-        Canvas(target).drawBitmap(source, 0f, 0f, null)
+    private fun copyInto(target: Bitmap, source: Bitmap, bounds: PixelBounds) {
+        val region = BitmapRect(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        Canvas(target).drawBitmap(source, region, region, backSyncPaint)
     }
 
     private fun initialDisplayScale(width: Int, height: Int): Int {
@@ -1135,6 +1154,8 @@ internal class UniFfiRemoteSession(
         }
         front = a
         back = b
+        backDamage = null
+        resyncRequired = false
     }
 
     private fun rect(x: Int, y: Int, width: Int, height: Int) = Rect(
