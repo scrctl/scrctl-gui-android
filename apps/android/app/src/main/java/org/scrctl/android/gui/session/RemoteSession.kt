@@ -135,6 +135,9 @@ data class FrameDiagnostics(
     val published: Long,
     val pendingTcpBytes: Long?,
     val receivedBytes: Long,
+    val coalescedUpdates: Long,
+    val livePauseCount: Long,
+    val livePaused: Boolean?,
 )
 
 sealed interface SessionEvent {

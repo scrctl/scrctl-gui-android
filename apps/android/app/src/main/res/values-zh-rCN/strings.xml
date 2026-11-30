@@ -390,6 +390,9 @@
     <string name="session_debug_presented">提交显示的不同画面（帧/秒）</string>
     <string name="session_debug_throughput">接收速度</string>
     <string name="session_debug_queue">接收队列（TCP）</string>
+    <string name="session_debug_coalesced">Core 合并更新（次/秒）</string>
+    <string name="session_debug_live_pauses">推流暂停（次）</string>
+    <string name="session_debug_live_draining">推流已暂停，正在排空积压</string>
     <string name="session_debug_replaced">提交前被替换的更新（次/秒）</string>
     <string name="session_debug_unknown">未知</string>
 </resources>

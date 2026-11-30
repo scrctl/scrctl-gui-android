@@ -29,6 +29,9 @@ private data class Rates(
     val bytesPerSecond: Double? = null,
     val submitted: Double? = null,
     val replaced: Double? = null,
+    val coalesced: Double? = null,
+    val livePauseCount: Long? = null,
+    val livePaused: Boolean = false,
 )
 
 @Composable
@@ -42,6 +45,7 @@ internal fun SessionDiagnosticsPanel(
     LaunchedEffect(session, meter) {
         session.setFrameDiagnosticsEnabled(true)
         var previous = session.frameDiagnostics()
+        var pauseBaseline = previous?.livePauseCount
         var previousSubmission = meter?.snapshot()
         var previousTime = SystemClock.elapsedRealtime()
         try {
@@ -50,6 +54,12 @@ internal fun SessionDiagnosticsPanel(
                 val now = SystemClock.elapsedRealtime()
                 val current = session.frameDiagnostics()
                 val submission = meter?.snapshot()
+                val pauseCount = current?.livePauseCount
+                val baseline = pauseBaseline
+                if (baseline == null || (pauseCount != null && pauseCount < baseline)) {
+                    pauseBaseline = pauseCount
+                }
+                val pauses = pauseCount?.minus(pauseBaseline ?: pauseCount)
                 val seconds = (now - previousTime) / 1000.0
                 fun rate(value: Long?, base: Long?): Double? =
                     if (value != null && base != null && value >= base && seconds > 0) (value - base) / seconds
@@ -61,6 +71,9 @@ internal fun SessionDiagnosticsPanel(
                     replaced = rate(submission?.replaced, previousSubmission?.replaced),
                     pendingBytes = current?.pendingTcpBytes,
                     bytesPerSecond = rate(current?.receivedBytes, previous?.receivedBytes),
+                    coalesced = rate(current?.coalescedUpdates, previous?.coalescedUpdates),
+                    livePauseCount = pauses?.takeIf { current?.livePaused != null || it > 0 },
+                    livePaused = current?.livePaused == true,
                 )
                 previous = current
                 previousSubmission = submission
@@ -84,7 +97,18 @@ internal fun SessionDiagnosticsPanel(
             DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_throughput, sample.bytesPerSecond?.let { "${byteSize(it, format)}/s" } ?: unknown)
             DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { byteSize(it.toDouble(), format) } ?: unknown)
+            DiagnosticLine(R.string.session_debug_coalesced, sample.coalesced?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_replaced, sample.replaced?.let(format::format) ?: unknown)
+            sample.livePauseCount?.let {
+                DiagnosticLine(R.string.session_debug_live_pauses, format.format(it))
+            }
+            if (sample.livePaused) {
+                Text(
+                    stringResource(R.string.session_debug_live_draining),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
     }
 }

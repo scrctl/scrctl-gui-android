@@ -3254,6 +3254,12 @@ data class FrameDiagnostics (
     var `pendingTcpBytes`: kotlin.ULong?
     ,
     var `receivedBytes`: kotlin.ULong
+    ,
+    var `coalescedUpdates`: kotlin.ULong
+    ,
+    var `livePauseCount`: kotlin.ULong
+    ,
+    var `livePaused`: kotlin.Boolean?
 
 ){
 
@@ -3274,6 +3280,9 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
         )
     }
 
@@ -3281,7 +3290,10 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.allocationSize(value.`receivedUpdates`) +
             FfiConverterULong.allocationSize(value.`publishedUpdates`) +
             FfiConverterOptionalULong.allocationSize(value.`pendingTcpBytes`) +
-            FfiConverterULong.allocationSize(value.`receivedBytes`)
+            FfiConverterULong.allocationSize(value.`receivedBytes`) +
+            FfiConverterULong.allocationSize(value.`coalescedUpdates`) +
+            FfiConverterULong.allocationSize(value.`livePauseCount`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`livePaused`)
     )
 
     override fun write(value: FrameDiagnostics, buf: ByteBuffer) {
@@ -3289,6 +3301,9 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
             FfiConverterULong.write(value.`publishedUpdates`, buf)
             FfiConverterOptionalULong.write(value.`pendingTcpBytes`, buf)
             FfiConverterULong.write(value.`receivedBytes`, buf)
+            FfiConverterULong.write(value.`coalescedUpdates`, buf)
+            FfiConverterULong.write(value.`livePauseCount`, buf)
+            FfiConverterOptionalBoolean.write(value.`livePaused`, buf)
     }
 }
 
@@ -4748,6 +4763,38 @@ public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
         } else {
             buf.put(1)
             FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
         }
     }
 }

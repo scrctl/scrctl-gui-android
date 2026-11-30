@@ -392,6 +392,9 @@
     <string name="session_debug_presented">Distinct frames submitted (FPS)</string>
     <string name="session_debug_throughput">Receive speed</string>
     <string name="session_debug_queue">Receive queue (TCP)</string>
+    <string name="session_debug_coalesced">Core updates coalesced/s</string>
+    <string name="session_debug_live_pauses">Push pauses (count)</string>
+    <string name="session_debug_live_draining">Push paused · draining backlog</string>
     <string name="session_debug_replaced">Updates replaced before submission/s</string>
     <string name="session_debug_unknown">Unknown</string>
 </resources>
