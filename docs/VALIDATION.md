@@ -97,6 +97,21 @@ preview FPS or power improvement is claimed. This check retained the pinned
 1.4.0 SDK and software decoding; it does not validate MediaCodec or the newer
 Server's optional `max_fps` API.
 
+## Remote desktop session diagnostics
+
+The local arm64 test APK (build 98, Core `f8acbf2`) ran on a Xiaomi 13 Ultra
+against the existing Linux x11vnc server. Open the session's Display Settings and
+enable Debug Information. The overlay is off initially. A 12-second X11 window
+with changing colors produced 16 received RFB framebuffer updates and 16 Core
+publications per second in the sampled interval, with a 0 B TCP receive queue.
+Both rates returned to zero after the animation ended. Turning Debug Information
+off hid the overlay, and disconnecting returned to the connection library.
+
+The Android test build displays Unknown for distinct frames actually presented
+and updates replaced before presentation. The test establishes that the overlay
+responds to live input and that the switch works on that device. It does not
+measure Android presentation FPS.
+
 ## Remaining acceptance boundaries
 
 - Physical network loss/switch and foreground restoration during an active mirror;
