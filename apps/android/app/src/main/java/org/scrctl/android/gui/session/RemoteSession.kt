@@ -138,6 +138,7 @@ sealed interface SessionEvent {
         val fileDownload: Boolean,
         val frameUpdateMode: FrameUpdateMode? = null,
     ) : SessionEvent
+    data class ContinuousUpdates(val mode: FrameUpdateMode) : SessionEvent
     data class Resized(val width: Int, val height: Int) : SessionEvent
 
     data class DesktopLayout(

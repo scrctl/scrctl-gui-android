@@ -381,6 +381,7 @@
     <string name="frame_update_on_demand">按需取帧</string>
     <string name="frame_update_current_live">（当前实时）</string>
     <string name="frame_update_current_on_demand">（当前按需）</string>
-    <string name="frame_update_mac_only">用于 Mac 屏幕共享连接。</string>
+    <string name="frame_update_availability">实时推流需要远端服务器支持。</string>
+    <string name="frame_update_live_unavailable">实时推流（不可用）</string>
     <string name="frame_update_failed">无法切换画面更新方式。</string>
 </resources>

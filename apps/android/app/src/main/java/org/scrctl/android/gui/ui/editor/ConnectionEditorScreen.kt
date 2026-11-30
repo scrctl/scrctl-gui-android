@@ -602,7 +602,7 @@ fun ConnectionEditorScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = stringResource(R.string.frame_update_mac_only),
+                    text = stringResource(R.string.frame_update_availability),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

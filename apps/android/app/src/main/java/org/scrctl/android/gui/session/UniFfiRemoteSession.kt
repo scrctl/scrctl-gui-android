@@ -221,11 +221,7 @@ internal class UniFfiRemoteSession(
         val frameUpdateMode = frameUpdatePolicy.initialMode
         val attempt = synchronized(attemptLock) {
             if (disposed.get()) return
-            val candidate = if (frameUpdateMode == FrameUpdateMode.OnDemand) {
-                ConnectionAttempt.withOnDemandUpdates()
-            } else {
-                ConnectionAttempt()
-            }
+            val candidate = ConnectionAttempt.withFrameUpdates(frameUpdateMode == FrameUpdateMode.OnDemand)
             candidate.also { pendingAttempt = it }
         }
         val connected = try {
@@ -289,7 +285,7 @@ internal class UniFfiRemoteSession(
                 SessionEvent.Connected(
                     width, height, connected.supportsCurtainMode(),
                     connected.isAppleRemote(), connected.supportsFileUpload(), connected.supportsFileDownload(),
-                    frameUpdateMode.takeIf { connected.isAppleRemote() },
+                    if (connected.isAppleRemote()) frameUpdateMode else FrameUpdateMode.OnDemand,
                 ),
             )
             Log.i(
@@ -731,6 +727,9 @@ internal class UniFfiRemoteSession(
                 } ?: break
                 when (event) {
                     is NativeEvent.Connected -> applySize(event.width.toInt(), event.height.toInt())
+                    is NativeEvent.ContinuousUpdates -> _events.emit(SessionEvent.ContinuousUpdates(
+                        if (event.live) FrameUpdateMode.Live else FrameUpdateMode.OnDemand,
+                    ))
                     is NativeEvent.Frame -> {
                         val rendered = renderFrame(connected, event)
                         if (waitingForFirstFrame && rendered) {

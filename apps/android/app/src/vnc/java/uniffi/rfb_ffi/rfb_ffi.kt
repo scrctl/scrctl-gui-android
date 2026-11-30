@@ -772,6 +772,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_connectionattempt_new(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_frame_updates(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_on_demand_updates(
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_remotesession_connect(
@@ -805,6 +807,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_free_connectionattempt(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
     external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_new(uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(`onDemand`: Byte,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_on_demand_updates(uniffi_out_err: UniffiRustCallStatus,
     ): Long
@@ -1158,6 +1162,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_connectionattempt_new() and 0xFFFF) != 58578) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_frame_updates() and 0xFFFF) != 44855) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_on_demand_updates() and 0xFFFF) != 11367) {
@@ -1878,6 +1885,18 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
 
 
     companion object {
+         fun `withFrameUpdates`(`onDemand`: kotlin.Boolean): ConnectionAttempt {
+            return FfiConverterTypeConnectionAttempt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(
+
+
+        FfiConverterBoolean.lower(`onDemand`),_status)
+}
+    )
+    }
+
+
 
     /**
      * Requests Apple framebuffer data at the rate the decoder can consume it.
@@ -3738,6 +3757,15 @@ sealed class SessionEvent {
     object Bell : SessionEvent()
     
     
+    data class ContinuousUpdates(
+        val `live`: kotlin.Boolean) : SessionEvent()
+
+    {
+
+
+        companion object
+    }
+
     data class Cursor(
         val `hotspotX`: kotlin.UShort, 
         val `hotspotY`: kotlin.UShort, 
@@ -3869,44 +3897,47 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 )
             6 -> SessionEvent.ClipboardRequest
             7 -> SessionEvent.Bell
-            8 -> SessionEvent.Cursor(
+            8 -> SessionEvent.ContinuousUpdates(
+                FfiConverterBoolean.read(buf),
+                )
+            9 -> SessionEvent.Cursor(
                 FfiConverterUShort.read(buf),
                 FfiConverterUShort.read(buf),
                 FfiConverterUShort.read(buf),
                 FfiConverterUShort.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            9 -> SessionEvent.PointerPosition(
+            10 -> SessionEvent.PointerPosition(
                 FfiConverterUShort.read(buf),
                 FfiConverterUShort.read(buf),
                 )
-            10 -> SessionEvent.UploadRequest(
+            11 -> SessionEvent.UploadRequest(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            11 -> SessionEvent.DragOutInfo(
+            12 -> SessionEvent.DragOutInfo(
                 FfiConverterUInt.read(buf),
                 FfiConverterSequenceTypeRemoteFileInfo.read(buf),
                 )
-            12 -> SessionEvent.FileTransfer(
+            13 -> SessionEvent.FileTransfer(
                 FfiConverterUShort.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            13 -> SessionEvent.DownloadProgress(
+            14 -> SessionEvent.DownloadProgress(
                 FfiConverterUInt.read(buf),
                 FfiConverterOptionalString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            14 -> SessionEvent.DownloadComplete(
+            15 -> SessionEvent.DownloadComplete(
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            15 -> SessionEvent.Disconnected(
+            16 -> SessionEvent.Disconnected(
                 FfiConverterTypeSessionFailureKind.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -3966,6 +3997,13 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+            )
+        }
+        is SessionEvent.ContinuousUpdates -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`live`)
             )
         }
         is SessionEvent.Cursor -> {
@@ -4084,8 +4122,13 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 buf.putInt(7)
                 Unit
             }
-            is SessionEvent.Cursor -> {
+            is SessionEvent.ContinuousUpdates -> {
                 buf.putInt(8)
+                FfiConverterBoolean.write(value.`live`, buf)
+                Unit
+            }
+            is SessionEvent.Cursor -> {
+                buf.putInt(9)
                 FfiConverterUShort.write(value.`hotspotX`, buf)
                 FfiConverterUShort.write(value.`hotspotY`, buf)
                 FfiConverterUShort.write(value.`width`, buf)
@@ -4094,32 +4137,32 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.PointerPosition -> {
-                buf.putInt(9)
+                buf.putInt(10)
                 FfiConverterUShort.write(value.`x`, buf)
                 FfiConverterUShort.write(value.`y`, buf)
                 Unit
             }
             is SessionEvent.UploadRequest -> {
-                buf.putInt(10)
+                buf.putInt(11)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterString.write(value.`path`, buf)
                 Unit
             }
             is SessionEvent.DragOutInfo -> {
-                buf.putInt(11)
+                buf.putInt(12)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterSequenceTypeRemoteFileInfo.write(value.`files`, buf)
                 Unit
             }
             is SessionEvent.FileTransfer -> {
-                buf.putInt(12)
+                buf.putInt(13)
                 FfiConverterUShort.write(value.`subtype`, buf)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterByteArray.write(value.`payload`, buf)
                 Unit
             }
             is SessionEvent.DownloadProgress -> {
-                buf.putInt(13)
+                buf.putInt(14)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterOptionalString.write(value.`name`, buf)
                 FfiConverterULong.write(value.`bytes`, buf)
@@ -4127,7 +4170,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.DownloadComplete -> {
-                buf.putInt(14)
+                buf.putInt(15)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterUInt.write(value.`files`, buf)
                 FfiConverterUInt.write(value.`directories`, buf)
@@ -4136,7 +4179,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.Disconnected -> {
-                buf.putInt(15)
+                buf.putInt(16)
                 FfiConverterTypeSessionFailureKind.write(value.`kind`, buf)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit

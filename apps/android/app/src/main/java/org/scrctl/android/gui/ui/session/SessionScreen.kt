@@ -240,6 +240,7 @@ fun SessionScreen(
     var changingQuality by remember(session) { mutableStateOf(false) }
     var changingFrameMode by remember(session) { mutableStateOf(false) }
     var frameUpdateMode by remember(session) { mutableStateOf<FrameUpdateMode?>(null) }
+    var liveUpdatesAvailable by remember(session) { mutableStateOf(false) }
     var selectedDisplayId by remember(session) { mutableStateOf<Int?>(null) }
     var pendingDisplayRestore by remember(session) {
         mutableStateOf(connection.preferredDisplayId.takeIf { connection.rememberSelectedDisplay })
@@ -461,6 +462,8 @@ fun SessionScreen(
                     needsMacSessionChoice = false
                     supportsCurtainMode = false
                     isAppleRemote = false
+                    frameUpdateMode = null
+                    liveUpdatesAvailable = false
                     supportsFileUpload = false
                     supportsFileDownload = false
                     clipboard.reset()
@@ -481,10 +484,15 @@ fun SessionScreen(
                     // cropped to a viewport the new session knows nothing about.
                     frame = null
                 }
+                is SessionEvent.ContinuousUpdates -> {
+                    liveUpdatesAvailable = true
+                    frameUpdateMode = event.mode
+                }
                 is SessionEvent.Connected -> {
                     supportsCurtainMode = event.supportsCurtainMode
                     isAppleRemote = event.appleRemote
                     frameUpdateMode = event.frameUpdateMode
+                    liveUpdatesAvailable = event.appleRemote
                     supportsFileUpload = event.fileUpload
                     supportsFileDownload = event.fileDownload
                     status = SessionStatus.Connected
@@ -871,7 +879,8 @@ fun SessionScreen(
             changingFrameMode = true
             scope.launch {
                 try {
-                    frameUpdateMode = session.setFrameUpdatePolicy(policy)
+                    val mode = session.setFrameUpdatePolicy(policy)
+                    if (isAppleRemote) frameUpdateMode = mode
                     frameUpdatePolicy = policy
                     onFrameUpdatePolicyChange(policy)
                 } catch (error: Exception) {
@@ -1125,7 +1134,8 @@ fun SessionScreen(
                 changingQuality = changingQuality,
                 onQualitySelected = selectQuality,
                 frameUpdatePolicy = frameUpdatePolicy,
-                frameUpdateMode = frameUpdateMode.takeIf { isAppleRemote },
+                frameUpdateMode = frameUpdateMode,
+                liveUpdatesAvailable = liveUpdatesAvailable,
                 changingFrameMode = changingFrameMode,
                 onFrameUpdatePolicySelected = selectFrameUpdatePolicy,
                 isFullscreen = isFullscreen,

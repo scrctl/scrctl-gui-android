@@ -383,6 +383,7 @@
     <string name="frame_update_on_demand">On-demand frames</string>
     <string name="frame_update_current_live">(currently live)</string>
     <string name="frame_update_current_on_demand">(currently on demand)</string>
-    <string name="frame_update_mac_only">Applies to Mac Screen Sharing connections.</string>
+    <string name="frame_update_availability">Live streaming requires support from the remote server.</string>
+    <string name="frame_update_live_unavailable">Live streaming (unavailable)</string>
     <string name="frame_update_failed">Could not change frame update mode.</string>
 </resources>

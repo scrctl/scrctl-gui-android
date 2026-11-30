@@ -116,6 +116,7 @@ internal fun SessionToolbar(
     onQualitySelected: (QualityPreset) -> Unit,
     frameUpdatePolicy: FrameUpdatePolicy,
     frameUpdateMode: FrameUpdateMode?,
+    liveUpdatesAvailable: Boolean,
     changingFrameMode: Boolean,
     onFrameUpdatePolicySelected: (FrameUpdatePolicy) -> Unit,
     isFullscreen: Boolean,
@@ -251,9 +252,10 @@ internal fun SessionToolbar(
                 if (frameUpdateMode != null) {
                     add(SessionAction(stringResource(R.string.frame_update_title), sectionHeader = true))
                     addAll(FrameUpdatePolicy.entries.map { policy ->
+                        val unavailable = policy == FrameUpdatePolicy.Live && !liveUpdatesAvailable
                         SessionAction(
-                            policy.label(),
-                            enabled = connected && !changingFrameMode,
+                            if (unavailable) stringResource(R.string.frame_update_live_unavailable) else policy.label(),
+                            enabled = connected && !changingFrameMode && !unavailable,
                             checked = policy == frameUpdatePolicy,
                             inlineStatus = if (policy == FrameUpdatePolicy.Auto && policy == frameUpdatePolicy) {
                                 stringResource(when (frameUpdateMode) {
