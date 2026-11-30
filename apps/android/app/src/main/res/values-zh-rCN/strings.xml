@@ -356,6 +356,13 @@
     <string name="library_nearby_screen_mirroring">屏幕镜像</string>
     <string name="iphone_prepare">准备开发者磁盘映像</string>
     <string name="settings_remote_session">远程会话</string>
+    <string name="settings_frame_renderer">画面渲染</string>
+    <string name="settings_frame_renderer_software">软件渲染</string>
+    <string name="settings_frame_renderer_hardware">硬件渲染（实验性）</string>
+    <string name="settings_frame_renderer_hardware_description">无法使用硬件渲染时自动回退到软件渲染。</string>
+    <string name="session_debug_vulkan_render">Vulkan 渲染，软件解码</string>
+    <string name="session_debug_vulkan_decode">Vulkan 渲染，GPU 解码</string>
+    <string name="settings_frame_renderer_unavailable">此设备无法使用硬件渲染。</string>
     <string name="settings_show_remote_cursor">显示远程光标</string>
     <string name="settings_session_toolbar">会话工具栏</string>
     <string name="settings_customize_session_toolbar">自定义会话工具栏</string>

@@ -114,6 +114,7 @@ import org.scrctl.android.gui.data.SettingsStore
 import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.DisconnectAction
 import org.scrctl.android.gui.data.FrameUpdateMode
+import org.scrctl.android.gui.data.FrameRenderer
 import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.RemotePlatform
@@ -128,6 +129,7 @@ import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.session.SessionEvent
 import org.scrctl.android.gui.session.uploadPickedFiles
 import org.scrctl.android.gui.session.SessionProvider
+import org.scrctl.android.gui.session.UniFfiRemoteSession
 import org.scrctl.android.gui.ui.theme.SystemBarIconAppearance
 import org.scrctl.android.gui.ui.theme.findActivity
 import kotlinx.coroutines.CancellationException
@@ -156,6 +158,7 @@ fun SessionScreen(
     connection: Connection,
     sshKey: SshKey?,
     quality: QualityPreset,
+    frameRenderer: FrameRenderer,
     onQualityChange: (QualityPreset) -> Unit,
     onFrameUpdatePolicyChange: (FrameUpdatePolicy) -> Unit,
     onRemember: (Connection) -> Boolean,
@@ -184,9 +187,12 @@ fun SessionScreen(
     }
     var frameUpdatePolicy by rememberSaveable(connection.id) { mutableStateOf(connection.frameUpdatePolicy) }
     val login = remember(connection.id) { SessionLogin(connection, asGuest) }
-    val session: RemoteSession = remember(connection.id, observeOnly, login.generation) {
+    val session: RemoteSession = remember(connection.id, observeOnly, login.generation, frameRenderer) {
         val attempt = login.attempt.copy(sharedClipboard = clipboardSharing, frameUpdatePolicy = frameUpdatePolicy)
-        SessionProvider.create(context, attempt, quality, sshKey, startInObserveMode = observing)
+        SessionProvider.create(
+            context, attempt, quality, sshKey, startInObserveMode = observing,
+            enableVulkan = frameRenderer == FrameRenderer.Hardware,
+        )
     }
 
     val recovery = remember(session) { SessionRecovery() }
@@ -1065,6 +1071,7 @@ fun SessionScreen(
                 cursorPosition = { cursorPosition },
                 cursorShape = { cursorShape },
                 presentationMeter = presentationMeter,
+                vulkan = (session as? UniFfiRemoteSession)?.takeIf { it.vulkanSubmission != null },
             )
         }
 
@@ -1212,7 +1219,11 @@ fun SessionScreen(
                 canDownload = status == SessionStatus.Connected && pendingDownload == null,
                 onShowFileTransfers = { showFileTransfers = true },
                 onScreenshot = {
-                    captureScreenshot(context, frame?.bitmap, scope, snackbarHostState)
+                    val currentFrame = frame
+                    captureScreenshot(context, scope, snackbarHostState) {
+                        currentFrame?.bitmap?.copy(Bitmap.Config.ARGB_8888, false) ?:
+                            (session as? UniFfiRemoteSession)?.screenshotBitmap()
+                    }
                 },
                 onToggleFullscreen = { isFullscreen = !isFullscreen },
                 onHideChrome = { chromeVisible = false },
@@ -1654,18 +1665,16 @@ private fun Modifier.touchBarrier(): Modifier = pointerInput(Unit) {
 /** Saves the current remote frame to the photo library, reporting through the snackbar. */
 private fun captureScreenshot(
     context: Context,
-    frame: Bitmap?,
     scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
+    capture: suspend () -> Bitmap?,
 ) {
-    val snapshot = frame?.copy(Bitmap.Config.ARGB_8888, false)
-    if (snapshot == null) {
-        scope.launch {
-            snackbarHostState.showSnackbar(context.getString(R.string.session_screenshot_empty))
-        }
-        return
-    }
     scope.launch {
+        val snapshot = capture()
+        if (snapshot == null) {
+            snackbarHostState.showSnackbar(context.getString(R.string.session_screenshot_empty))
+            return@launch
+        }
         val saved = withContext(Dispatchers.IO) {
             runCatching { writeScreenshot(context, snapshot) }.isSuccess
         }

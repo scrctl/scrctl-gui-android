@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.RemoteSession
+import org.scrctl.android.gui.session.UniFfiRemoteSession
 
 private data class Rates(
     val received: Double? = null,
@@ -33,6 +34,7 @@ private data class Rates(
     val livePauseCount: Long? = null,
     val livePaused: Boolean = false,
     val encodings: List<String>? = null,
+    val hardwareDecoded: Boolean? = null,
 )
 
 @Composable
@@ -47,14 +49,16 @@ internal fun SessionDiagnosticsPanel(
         session.setFrameDiagnosticsEnabled(true)
         var previous = session.frameDiagnostics()
         var pauseBaseline = previous?.livePauseCount
-        var previousSubmission = meter?.snapshot()
+        val vulkan = (session as? UniFfiRemoteSession)?.vulkanSubmission
+        var previousSubmission = meter?.snapshot()?.takeIf { vulkan?.value == null }
         var previousTime = SystemClock.elapsedRealtime()
         try {
             while (isActive) {
                 delay(1_000)
                 val now = SystemClock.elapsedRealtime()
                 val current = session.frameDiagnostics()
-                val submission = meter?.snapshot()
+                val hardware = vulkan?.value
+                val submission = meter?.snapshot()?.takeIf { hardware == null }
                 val pauseCount = current?.livePauseCount
                 val baseline = pauseBaseline
                 if (baseline == null || (pauseCount != null && pauseCount < baseline)) {
@@ -76,6 +80,7 @@ internal fun SessionDiagnosticsPanel(
                     livePauseCount = pauses?.takeIf { current?.livePaused != null || it > 0 },
                     livePaused = current?.livePaused == true,
                     encodings = current?.recentPixelEncodings,
+                    hardwareDecoded = hardware?.hardwareDecoded,
                 )
                 previous = current
                 previousSubmission = submission
@@ -98,6 +103,12 @@ internal fun SessionDiagnosticsPanel(
                 if (it.isEmpty()) stringResource(R.string.session_debug_no_pixels) else it.joinToString(", ")
             }
             DiagnosticLine(R.string.session_debug_pixel_encoding, encodingNames ?: unknown)
+            val renderer = when (sample.hardwareDecoded) {
+                true -> R.string.session_debug_vulkan_decode
+                false -> R.string.session_debug_vulkan_render
+                null -> R.string.settings_frame_renderer_software
+            }
+            DiagnosticLine(R.string.settings_frame_renderer, stringResource(renderer))
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)

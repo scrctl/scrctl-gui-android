@@ -166,8 +166,9 @@ sealed interface SessionEvent {
      * A completed framebuffer update. [sequence] increases with every update so Compose
      * recomposes even though [bitmap] is reused between frames; treat the pixels as
      * read-only, the session may be drawing the next frame into a different buffer.
+     * A null bitmap means the update was submitted directly to the rendering surface.
      */
-    data class Frame(val sequence: Long, val bitmap: Bitmap, val viewport: Viewport) : SessionEvent
+    data class Frame(val sequence: Long, val bitmap: Bitmap?, val viewport: Viewport) : SessionEvent
 
     /** A null bitmap means the remote server hid its cursor. */
     data class Cursor(val bitmap: Bitmap?, val hotspotX: Int, val hotspotY: Int) : SessionEvent
@@ -241,6 +242,7 @@ object SessionProvider {
         quality: QualityPreset,
         sshKey: SshKey? = null,
         startInObserveMode: Boolean = connection.startInObserveMode,
+        enableVulkan: Boolean = false,
     ): RemoteSession = UniFfiRemoteSession(
         context.applicationContext,
         connection,
@@ -248,5 +250,6 @@ object SessionProvider {
         sshKey,
         startInObserveMode,
         previews = ConnectionStore.shared(context).previews,
+        enableVulkan = enableVulkan && NativeVulkanSurface.isAvailable(context),
     )
 }

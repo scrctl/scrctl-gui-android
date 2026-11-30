@@ -1,0 +1,92 @@
+#version 450
+
+layout(local_size_x = 64) in;
+layout(binding = 0) readonly buffer Jobs { uint jobs[]; };
+layout(binding = 1) writeonly buffer Pixels { uint pixels[]; };
+
+layout(push_constant) uniform Range { uint first; uint count; uint width; uint height; };
+shared int intermediate[512];
+
+int unpack16(uint value, uint halfIndex) {
+    return bitfieldExtract(int(value), int(halfIndex * 16u), 16);
+}
+
+void idct(in int s[8], int bias, int shift, out int outputValues[8]) {
+    int even = (s[2] + s[6]) * 2217;
+    int e2 = even - s[6] * 7567;
+    int e3 = even + s[2] * 3135;
+    int e0 = (s[0] + s[4]) * 4096;
+    int e1 = (s[0] - s[4]) * 4096;
+    int x0 = e0 + e3 + bias, x3 = e0 - e3 + bias;
+    int x1 = e1 + e2 + bias, x2 = e1 - e2 + bias;
+
+    int t0 = s[7], t1 = s[5], t2 = s[3], t3 = s[1];
+    int p3 = t0 + t2, p4 = t1 + t3;
+    int p5 = (p3 + p4) * 4816;
+    int p1 = p5 - (t0 + t3) * 3685;
+    int p2 = p5 - (t1 + t2) * 10497;
+    p3 *= -8034;
+    p4 *= -1597;
+    t0 = t0 * 1223 + p1 + p3;
+    t1 = t1 * 8410 + p2 + p4;
+    t2 = t2 * 12586 + p2 + p3;
+    t3 = t3 * 6149 + p1 + p4;
+
+    outputValues[0] = (x0 + t3) >> shift;
+    outputValues[7] = (x0 - t3) >> shift;
+    outputValues[1] = (x1 + t2) >> shift;
+    outputValues[6] = (x1 - t2) >> shift;
+    outputValues[2] = (x2 + t1) >> shift;
+    outputValues[5] = (x2 - t1) >> shift;
+    outputValues[3] = (x3 + t0) >> shift;
+    outputValues[4] = (x3 - t0) >> shift;
+}
+
+uint packPixel(int y, int blue, int green, int red) {
+    y = clamp(y, 0, 255);
+    uint b = uint(clamp(y + blue, 0, 255));
+    uint g = uint(clamp(y + green, 0, 255));
+    uint r = uint(clamp(y + red, 0, 255));
+    return b | (g << 8) | (r << 16) | 0xff000000u;
+}
+
+void main() {
+    uint lane = gl_LocalInvocationID.x & 7u;
+    uint groupTile = gl_LocalInvocationID.x / 8u;
+    uint relative = gl_WorkGroupID.x * 8u + groupTile;
+    uint tile = first + relative;
+    uint base = groupTile * 64u;
+    bool activeTile = relative < count;
+    int samples[8], transformed[8];
+    if (activeTile) {
+        for (uint row = 0u; row < 8u; ++row) {
+            samples[row] = unpack16(jobs[tile * 34u + 1u + row * 4u + lane / 2u], lane % 2u);
+        }
+        idct(samples, 512, 10, transformed);
+        for (uint row = 0u; row < 8u; ++row) {
+            intermediate[base + row * 8u + lane] = transformed[row];
+        }
+    }
+    barrier();
+    if (activeTile) {
+        for (uint col = 0u; col < 8u; ++col) {
+            samples[col] = intermediate[base + lane * 8u + col];
+        }
+        idct(samples, 65536 + (128 << 17), 17, transformed);
+        uint chroma = jobs[tile * 34u + 1u + 32u];
+        int cb = clamp(128 + ((unpack16(chroma, 0u) + 4) >> 3), 0, 255) - 128;
+        int cr = clamp(128 + ((unpack16(chroma, 1u) + 4) >> 3), 0, 255) - 128;
+        int blue = ((cb * (7258 << 8)) + (1 << 19)) >> 20;
+        int green = ((cr * -(2925 << 8)) + ((cb * -(1410 << 8)) & ~65535) + (1 << 19)) >> 20;
+        int red = ((cr * (5743 << 8)) + (1 << 19)) >> 20;
+        for (uint col = 0u; col < 8u; ++col) {
+            uint cols = (width + 7u) / 8u;
+            uint location = jobs[tile * 34u];
+            uint x = (location % cols) * 8u + col;
+            uint y = (location / cols) * 8u + lane;
+            if (x < width && y < height) {
+                pixels[y * width + x] = packPixel(transformed[col], blue, green, red);
+            }
+        }
+    }
+}

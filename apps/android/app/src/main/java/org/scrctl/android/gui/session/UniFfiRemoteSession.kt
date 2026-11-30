@@ -10,6 +10,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect as BitmapRect
 import android.os.SystemClock
 import android.util.Log
+import android.view.Surface
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.ConnectionPreviewStore
@@ -71,6 +72,7 @@ internal class UniFfiRemoteSession(
     private val sshKey: SshKey?,
     startInObserveMode: Boolean,
     private val previews: ConnectionPreviewStore? = null,
+    enableVulkan: Boolean = false,
 ) : RemoteSession {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -108,6 +110,36 @@ internal class UniFfiRemoteSession(
     // Serializes viewport reallocation against frame rendering: the UI may
     // change the crop while the poller is painting the previous buffer.
     private val frameMutex = Mutex()
+    private val vulkan = if (enableVulkan) VulkanFramePresenter() else null
+    val vulkanSubmission = vulkan?.submission
+    private val surfaceGeneration = AtomicInteger()
+
+    fun setVulkanSurface(surface: Surface?) {
+        val presenter = vulkan
+        if (presenter == null || disposed.get()) {
+            surface?.release()
+            return
+        }
+        val generation = surfaceGeneration.incrementAndGet()
+        val transferred = AtomicBoolean()
+        val job = scope.launch {
+            frameMutex.withLock {
+                if (disposed.get() || surfaceGeneration.get() != generation) {
+                    return@withLock
+                }
+                transferred.set(true)
+                presenter.replaceSurface(surface, session)
+                val current = session ?: return@withLock
+                if (cachedFrameGeneration == previewDisplayGeneration.get()) {
+                    renderFrameLocked(current, emptyList())
+                }
+            }
+        }
+        job.invokeOnCompletion {
+            if (!transferred.get()) surface?.release()
+        }
+    }
+
     private val displaySubscriptionMutex = Mutex()
     private var subscriptionLayout: SessionEvent.DesktopLayout? = null
 
@@ -148,6 +180,7 @@ internal class UniFfiRemoteSession(
     private var previewSource: Bitmap? = null
     private var previewDirty = false
     private var previewCapturedAt: Long? = null
+    private var hardwarePreviewSampleAt: Long? = null
     private var stagedPreview: Pair<ConnectionPreviewStore.Capture, Bitmap>? = null
     private var previewWrite: Job? = null
     private val previewPaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -314,8 +347,12 @@ internal class UniFfiRemoteSession(
         try {
             openMutex.withLock { detach() }
         } finally {
-            inputQueue.close()
-            scope.cancel()
+            try {
+                withContext(NonCancellable) { frameMutex.withLock { vulkan?.stop() } }
+            } finally {
+                inputQueue.close()
+                scope.cancel()
+            }
         }
     }
 
@@ -339,7 +376,9 @@ internal class UniFfiRemoteSession(
             pollJob = null
             job?.cancel()
             val pendingPreview = frameMutex.withLock {
-                writePreviewLocked(force = true)
+                checkpointPreviewLocked(current)
+                vulkan?.reset()
+                vulkan?.detachDecoder()
                 previewWrite
             }
             val drained = CompletableDeferred<Unit>()
@@ -367,8 +406,25 @@ internal class UniFfiRemoteSession(
         val current = session ?: return
         withContext(Dispatchers.IO) {
             frameMutex.withLock {
-                if (session === current) writePreviewLocked(force = true)
+                if (session === current) checkpointPreviewLocked(current)
             }
+        }
+    }
+
+    private fun checkpointPreviewLocked(current: NativeSession) {
+        if (vulkan?.submission?.value?.hardwareDecoded == true && previews != null &&
+            cachedFrameGeneration == previewDisplayGeneration.get()
+        ) {
+            paintSoftwareFrame(current, emptyList(), forceBaseline = true, upload = false, forcePreview = true)
+        }
+        writePreviewLocked(force = true)
+    }
+
+    suspend fun screenshotBitmap(): Bitmap? = withContext(Dispatchers.IO) {
+        frameMutex.withLock {
+            val current = session ?: return@withLock null
+            val bitmap = paintSoftwareFrame(current, emptyList(), forceBaseline = true, upload = false)
+            bitmap?.copy(Bitmap.Config.ARGB_8888, false)
         }
     }
 
@@ -963,7 +1019,7 @@ internal class UniFfiRemoteSession(
             if (event.rects.isEmpty()) return@withLock false
             val generation = previewDisplayGeneration.get()
             val switching = previewSwitchingDisplay
-            val rendered = renderFrameLocked(connected, event.rects)
+            val rendered = renderFrameLocked(connected, event.rects, event.sequence)
             if (rendered && !switching && generation == previewDisplayGeneration.get()) {
                 cachedFrameGeneration = generation
             }
@@ -1022,14 +1078,47 @@ internal class UniFfiRemoteSession(
         previewCapturedAt = now
     }
 
-    private suspend fun renderFrameLocked(connected: NativeSession, damage: List<Rect>): Boolean {
-        val target = back ?: front ?: return false
+    private suspend fun renderFrameLocked(
+        connected: NativeSession, damage: List<Rect>, sequence: ULong? = null,
+    ): Boolean {
+        val viewport = SessionEvent.Viewport(viewportX, viewportY, viewportWidth, viewportHeight, displayScale)
+        vulkan?.attachDecoder(connected)
+        if (vulkan?.tryPresentDecoded(sequence, viewport) == true) {
+            resyncRequired = true
+            val now = SystemClock.elapsedRealtime()
+            if (previews != null && !previewSwitchingDisplay &&
+                hardwarePreviewSampleAt?.let { now - it < PREVIEW_INTERVAL_MS } != true
+            ) {
+                hardwarePreviewSampleAt = now
+                paintSoftwareFrame(connected, emptyList(), forceBaseline = true, upload = false)
+            }
+            vulkan.present(viewport, decoded = true)
+            _events.emit(SessionEvent.Frame(++frameSequence, null, viewport))
+            return true
+        }
+        val bitmap = paintSoftwareFrame(
+            connected,
+            damage,
+            forceBaseline = vulkan?.needsBaseline(viewport) == true,
+            upload = vulkan != null,
+        ) ?: return false
+        vulkan?.present(viewport, decoded = false)
+        _events.emit(SessionEvent.Frame(++frameSequence, bitmap, viewport))
+        return true
+    }
+
+    private fun paintSoftwareFrame(
+        connected: NativeSession,
+        damage: List<Rect>,
+        forceBaseline: Boolean,
+        upload: Boolean,
+        forcePreview: Boolean = false,
+    ): Bitmap? {
+        val target = back ?: front ?: return null
         val scale = displayScale.coerceAtLeast(1)
-        // The poller rotates buffers, so the target starts as the previous frame;
-        // otherwise incremental updates would be painted on a stale (often black)
-        // bitmap. An update that covers the whole viewport, or the first paint of
-        // a new viewport, skips the copy.
-        val needsBaseline = !viewportEmitted || resyncRequired
+        // A rotated back buffer can start with stale pixels. A new viewport,
+        // GPU-only update, or failed partial paint requires a complete repaint.
+        val needsBaseline = !viewportEmitted || resyncRequired || forceBaseline
         val rectangles = if (needsBaseline) {
             listOf(rect(viewportX, viewportY, viewportWidth, viewportHeight))
         } else {
@@ -1076,7 +1165,11 @@ internal class UniFfiRemoteSession(
                             val region = syncRegion(backDamage, coversViewport, band)
                             if (region != null) front?.let { copyInto(target, it, region) }
                         }
-                        NativeFrameBitmap.write(target, destLeft, destTop, destWidth, destHeight, pixels)
+                        val painted = NativeFrameBitmap.write(target, destLeft, destTop, destWidth, destHeight, pixels)
+                        if (painted && upload) {
+                            vulkan?.upload(pixels, destLeft, destTop, destWidth, destHeight, target.width, target.height)
+                        }
+                        painted
                     }
                     if (paintedBand) {
                         val written = PixelBounds(destLeft, destTop, destLeft + destWidth, destTop + destHeight)
@@ -1091,14 +1184,16 @@ internal class UniFfiRemoteSession(
                     // Never publish a partially written back bitmap. Rebuild it
                     // from the authoritative Core framebuffer, once per event.
                     resyncRequired = true
-                    if (needsBaseline) return false
-                    return renderFrameLocked(connected, emptyList())
+                    if (needsBaseline) return null
+                    return paintSoftwareFrame(
+                        connected, emptyList(), forceBaseline = true, upload = upload, forcePreview = forcePreview,
+                    )
                 }
                 bandTop = bandBottom
             }
         }
-        if (!wrote) return false
-        finishPreviewFrame(target)
+        if (!wrote) return null
+        finishPreviewFrame(target, forcePreview)
 
         viewportEmitted = true
         resyncRequired = false
@@ -1106,23 +1201,16 @@ internal class UniFfiRemoteSession(
         val previous = front
         front = target
         back = previous ?: target
-        _events.emit(
-            SessionEvent.Frame(
-                ++frameSequence,
-                target,
-                SessionEvent.Viewport(viewportX, viewportY, viewportWidth, viewportHeight, scale),
-            ),
-        )
-        return true
+        return target
     }
 
-    private fun finishPreviewFrame(bitmap: Bitmap) {
+    private fun finishPreviewFrame(bitmap: Bitmap, force: Boolean) {
         if (!previewSwitchingDisplay && previewFrameGeneration == previewDisplayGeneration.get() &&
             previewCoverage?.finishFrame() == true
         ) {
             previewSource = bitmap
             previewDirty = true
-            writePreviewLocked(force = false)
+            writePreviewLocked(force)
         }
     }
 

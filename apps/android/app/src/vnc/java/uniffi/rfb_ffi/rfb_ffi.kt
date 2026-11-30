@@ -748,6 +748,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_clipboard_sharing(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_set_dct_backend(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates(
@@ -884,6 +886,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_clipboard_sharing(`ptr`: Long,`enabled`: Byte,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_set_dct_backend(`ptr`: Long,`token`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_on_demand_updates(`ptr`: Long,`enabled`: Byte,
@@ -1146,6 +1150,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_clipboard_sharing() and 0xFFFF) != 23849) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_dct_backend() and 0xFFFF) != 33640) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled() and 0xFFFF) != 51971) {
@@ -2157,6 +2164,11 @@ public interface RemoteSessionInterface {
     
     suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean)
     
+    /**
+     * Consume a one-shot native backend token; zero selects software.
+     */
+    fun `setDctBackend`(`token`: kotlin.ULong): kotlin.Boolean
+
     fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
     
     /**
@@ -2801,6 +2813,23 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         SessionFailure.ErrorHandler,
     )
     }
+
+
+    /**
+     * Consume a one-shot native backend token; zero selects software.
+     */override fun `setDctBackend`(`token`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_dct_backend(
+        it,
+
+        FfiConverterULong.lower(`token`),_status)
+}
+    }
+    )
+    }
+
 
     override fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
         = 

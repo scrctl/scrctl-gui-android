@@ -73,7 +73,7 @@ internal class FrameSubmissionMeter(private val view: View) : ViewTreeObserver.O
     fun record(frame: SessionEvent.Frame, left: Int, top: Int, right: Int, bottom: Int, canvas: Size) {
         val current = pass ?: return
         if (frame.sequence <= (lastSequence ?: 0L) || current.sample?.sequence == frame.sequence) return
-        val bitmap = frame.bitmap
+        val bitmap = frame.bitmap ?: return
         val x0 = floor((-left.toFloat() / (right - left).coerceAtLeast(1)) * bitmap.width).toInt()
             .coerceIn(0, bitmap.width)
         val x1 = ceil(((canvas.width - left) / (right - left).coerceAtLeast(1)) * bitmap.width).toInt()

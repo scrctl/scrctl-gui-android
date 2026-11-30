@@ -2,6 +2,8 @@ package org.scrctl.android.gui.data
 
 enum class ThemeMode { System, Light, Dark }
 
+enum class FrameRenderer { Software, Hardware }
+
 enum class QualityPreset { Low, Balanced, High }
 
 enum class UpdateChannel { Release, PreRelease, Snapshot }
@@ -14,5 +16,6 @@ data class AppSettings(
     val discoverNearby: Boolean = true,
     val showSessionPreviews: Boolean = true,
     val showRemoteCursor: Boolean = true,
+    val frameRenderer: FrameRenderer = FrameRenderer.Software,
     val toolbarItems: List<SessionToolbarItem> = SessionToolbarItem.entries,
 )

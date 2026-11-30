@@ -11,6 +11,7 @@ import org.scrctl.android.gui.data.LibrarySortOrder
 import org.scrctl.android.gui.data.NearbyDevice
 import org.scrctl.android.gui.data.NearbyDiscovery
 import org.scrctl.android.gui.data.NearbyServer
+import org.scrctl.android.gui.data.FrameRenderer
 import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.UpdateChannel
@@ -77,6 +78,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setToolbarItems(items: List<SessionToolbarItem>) {
         _settings.update { it.copy(toolbarItems = items.distinct()) }
+        settingsStore.save(_settings.value)
+    }
+
+    fun setFrameRenderer(renderer: FrameRenderer) {
+        _settings.update { it.copy(frameRenderer = renderer) }
         settingsStore.save(_settings.value)
     }
 

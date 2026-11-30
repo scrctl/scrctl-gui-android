@@ -41,6 +41,7 @@ class SettingsStore(context: Context) {
         discoverNearby = preferences.getBoolean("discoverNearby", true),
         showSessionPreviews = preferences.getBoolean("showSessionPreviews", true),
         showRemoteCursor = showRemoteCursor(),
+        frameRenderer = enumValueOrDefault(preferences.getString("frameRenderer", null), FrameRenderer.Software),
         toolbarItems = toolbarItems(),
     )
 
@@ -52,6 +53,7 @@ class SettingsStore(context: Context) {
             .putBoolean("discoverNearby", settings.discoverNearby)
             .putBoolean("showSessionPreviews", settings.showSessionPreviews)
             .putBoolean("showRemoteCursor", settings.showRemoteCursor)
+            .putString("frameRenderer", settings.frameRenderer.name)
             .putString("toolbarItems", settings.toolbarItems.joinToString(",") { it.id })
             .apply()
     }

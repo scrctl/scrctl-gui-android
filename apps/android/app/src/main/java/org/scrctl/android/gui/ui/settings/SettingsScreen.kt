@@ -58,10 +58,12 @@ import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.BuildConfig
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.AppSettings
+import org.scrctl.android.gui.data.FrameRenderer
 import org.scrctl.android.gui.data.SessionToolbarItem
 import androidx.compose.runtime.saveable.rememberSaveable
 import org.scrctl.android.gui.data.ThemeMode
 import org.scrctl.android.gui.data.UpdateChannel
+import org.scrctl.android.gui.session.NativeVulkanSurface
 import org.scrctl.android.gui.ui.theme.ThemedSystemBarIcons
 import org.scrctl.android.gui.update.ApkUpdater
 import org.scrctl.android.gui.update.UpdateCheck
@@ -84,6 +86,7 @@ fun SettingsScreen(
     onDiscoverNearbyChange: (Boolean) -> Unit,
     onShowSessionPreviewsChange: (Boolean) -> Unit,
     onShowRemoteCursorChange: (Boolean) -> Unit,
+    onFrameRendererChange: (FrameRenderer) -> Unit,
     updateChannel: UpdateChannel,
     onUpdateChannelChange: (UpdateChannel) -> Unit,
     onManageSshKeys: () -> Unit,
@@ -99,6 +102,7 @@ fun SettingsScreen(
     val versionLabel = BuildConfig.BUILD_VERSION.ifBlank { BuildConfig.VERSION_NAME }
 
     val context = LocalContext.current
+    val hardwareAvailable = remember(context) { NativeVulkanSurface.isAvailable(context) }
     val scope = rememberCoroutineScope()
     val updater = remember { ApkUpdater(context) }
     val updateStore = remember { UpdateStateStore(context) }
@@ -218,6 +222,29 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.width(12.dp))
                     Switch(checked = settings.showRemoteCursor, onCheckedChange = null)
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            SectionHeader(stringResource(R.string.settings_frame_renderer))
+            SettingsCard {
+                Column(Modifier.selectableGroup()) {
+                    SelectionRow(
+                        title = stringResource(R.string.settings_frame_renderer_software),
+                        selected = settings.frameRenderer == FrameRenderer.Software,
+                        onClick = { onFrameRendererChange(FrameRenderer.Software) },
+                    )
+                    HorizontalDivider(Modifier.padding(start = 16.dp))
+                    SelectionRow(
+                        title = stringResource(R.string.settings_frame_renderer_hardware),
+                        selected = settings.frameRenderer == FrameRenderer.Hardware,
+                        onClick = { onFrameRendererChange(FrameRenderer.Hardware) },
+                        enabled = hardwareAvailable,
+                        subtitle = stringResource(
+                            if (hardwareAvailable) R.string.settings_frame_renderer_hardware_description
+                            else R.string.settings_frame_renderer_unavailable,
+                        ),
+                    )
                 }
             }
 
@@ -582,12 +609,14 @@ private fun SelectionRow(
     selected: Boolean,
     onClick: () -> Unit,
     subtitle: String? = null,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .selectable(
                 selected = selected,
+                enabled = enabled,
                 onClick = onClick,
                 role = Role.RadioButton,
             )
@@ -611,7 +640,7 @@ private fun SelectionRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
     }
 }
 
