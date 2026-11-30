@@ -121,6 +121,8 @@ internal fun SessionToolbar(
     changingFrameMode: Boolean,
     onFrameUpdatePolicySelected: (FrameUpdatePolicy) -> Unit,
     isFullscreen: Boolean,
+    showDiagnostics: Boolean,
+    onToggleDiagnostics: () -> Unit,
     onKeyboard: () -> Unit,
     connected: Boolean,
     clipboardSharing: Boolean,
@@ -241,6 +243,12 @@ internal fun SessionToolbar(
                     stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
                     if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
                     onClick = onToggleFullscreen,
+                ))
+                add(SessionAction(
+                    stringResource(R.string.session_debug_info),
+                    checked = showDiagnostics,
+                    enabled = connected,
+                    onClick = onToggleDiagnostics,
                 ))
                 add(SessionAction(stringResource(R.string.session_scaling), sectionHeader = true))
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))

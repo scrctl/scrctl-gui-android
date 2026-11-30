@@ -615,6 +615,21 @@ internal class UniFfiRemoteSession(
         mode
     }
 
+    override fun setFrameDiagnosticsEnabled(enabled: Boolean) {
+        session?.let { runCatching { it.setFrameDiagnosticsEnabled(enabled) } }
+    }
+
+    override fun frameDiagnostics(): FrameDiagnostics? =
+        session?.let { native ->
+            runCatching { native.frameDiagnostics() }.getOrNull()?.let { snapshot ->
+                FrameDiagnostics(
+                    received = snapshot.receivedUpdates.toLong(),
+                    published = snapshot.publishedUpdates.toLong(),
+                    pendingTcpBytes = snapshot.pendingTcpBytes?.toLong(),
+                )
+            }
+        }
+
     private val QualityPreset.jpegLevel: UByte
         get() = when (this) {
             QualityPreset.Low -> 3u

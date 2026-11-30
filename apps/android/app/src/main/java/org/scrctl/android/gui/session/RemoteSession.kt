@@ -59,6 +59,10 @@ interface RemoteSession {
 
     suspend fun setFrameUpdatePolicy(policy: FrameUpdatePolicy): FrameUpdateMode
 
+    fun setFrameDiagnosticsEnabled(enabled: Boolean) = Unit
+
+    fun frameDiagnostics(): FrameDiagnostics? = null
+
     /**
      * Crops the local bitmap to the visible framebuffer region and samples
      * it for an on-screen width of [screenPixelWidth] pixels.
@@ -125,6 +129,8 @@ enum class CredentialChallenge {
     val offersMacGuestAccess: Boolean get() = this == MacCredentials || this == MacGuestRejected
     val requiresUsername: Boolean get() = this == MissingUsername || offersMacGuestAccess
 }
+
+data class FrameDiagnostics(val received: Long, val published: Long, val pendingTcpBytes: Long?)
 
 sealed interface SessionEvent {
     data object MacSessionChoiceRequired : SessionEvent

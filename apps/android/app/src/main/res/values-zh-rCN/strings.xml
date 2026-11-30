@@ -384,4 +384,12 @@
     <string name="frame_update_availability">实时推流需要远端服务器支持。</string>
     <string name="frame_update_live_unavailable">实时推流（不可用）</string>
     <string name="frame_update_failed">无法切换画面更新方式。</string>
+    <string name="session_debug_info">调试信息</string>
+    <string name="session_debug_received">收到的 RFB 更新/秒</string>
+    <string name="session_debug_published">Core 发布更新/秒</string>
+    <string name="session_debug_presented">实际呈现的不同画面/秒</string>
+    <string name="session_debug_queue">接收队列（TCP）</string>
+    <string name="session_debug_replaced">呈现前被替换的更新/秒</string>
+    <string name="session_debug_unknown">未知</string>
+    <string name="session_debug_bytes">%1$d B</string>
 </resources>

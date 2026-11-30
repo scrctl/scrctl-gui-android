@@ -714,6 +714,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_disconnect(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_frame_diagnostics(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_is_apple_remote(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_next_event(
@@ -743,6 +745,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_automatic_frame_updates(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_clipboard_sharing(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates(
     ): Int
@@ -844,6 +848,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_method_remotesession_disconnect(`ptr`: Long,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_frame_diagnostics(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_method_remotesession_is_apple_remote(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_next_event(`ptr`: Long,
@@ -874,6 +880,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_clipboard_sharing(`ptr`: Long,`enabled`: Byte,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_on_demand_updates(`ptr`: Long,`enabled`: Byte,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_quality(`ptr`: Long,`level`: Byte,
@@ -1085,6 +1093,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_disconnect() and 0xFFFF) != 3357) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_frame_diagnostics() and 0xFFFF) != 62232) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_is_apple_remote() and 0xFFFF) != 7936) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1128,6 +1139,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_clipboard_sharing() and 0xFFFF) != 23849) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled() and 0xFFFF) != 51971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates() and 0xFFFF) != 22380) {
@@ -2089,6 +2103,8 @@ public interface RemoteSessionInterface {
     
     suspend fun `disconnect`()
     
+    fun `frameDiagnostics`(): FrameDiagnostics?
+
     /**
      * Reports whether the session negotiated Apple's RFB 3.889 variant.
      */
@@ -2128,6 +2144,8 @@ public interface RemoteSessionInterface {
     suspend fun `setAutomaticFrameUpdates`()
 
     suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean)
+
+    fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
 
     /**
      * Selects manual delivery without reconnecting.
@@ -2414,6 +2432,19 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         UniffiNullRustCallStatusErrorHandler,
     )
     }
+
+    override fun `frameDiagnostics`(): FrameDiagnostics? {
+            return FfiConverterOptionalTypeFrameDiagnostics.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_frame_diagnostics(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
 
     
     /**
@@ -2740,6 +2771,19 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         SessionFailure.ErrorHandler,
     )
     }
+
+    override fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(
+        it,
+
+        FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+
+
 
 
     /**
@@ -3197,6 +3241,49 @@ public object FfiConverterTypeDisplayScreen: FfiConverterRustBuffer<DisplayScree
             FfiConverterUShort.write(value.`width`, buf)
             FfiConverterUShort.write(value.`height`, buf)
             FfiConverterUInt.write(value.`flags`, buf)
+    }
+}
+
+
+
+data class FrameDiagnostics (
+    var `receivedUpdates`: kotlin.ULong
+    ,
+    var `publishedUpdates`: kotlin.ULong
+    ,
+    var `pendingTcpBytes`: kotlin.ULong?
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiagnostics> {
+    override fun read(buf: ByteBuffer): FrameDiagnostics {
+        return FrameDiagnostics(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FrameDiagnostics) = (
+            FfiConverterULong.allocationSize(value.`receivedUpdates`) +
+            FfiConverterULong.allocationSize(value.`publishedUpdates`) +
+            FfiConverterOptionalULong.allocationSize(value.`pendingTcpBytes`)
+    )
+
+    override fun write(value: FrameDiagnostics, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`receivedUpdates`, buf)
+            FfiConverterULong.write(value.`publishedUpdates`, buf)
+            FfiConverterOptionalULong.write(value.`pendingTcpBytes`, buf)
     }
 }
 
@@ -4634,6 +4721,38 @@ public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
+    override fun read(buf: ByteBuffer): kotlin.ULong? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterULong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ULong?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterULong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ULong?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -4688,6 +4807,38 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
         } else {
             buf.put(1)
             FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiagnostics?> {
+    override fun read(buf: ByteBuffer): FrameDiagnostics? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFrameDiagnostics.read(buf)
+    }
+
+    override fun allocationSize(value: FrameDiagnostics?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFrameDiagnostics.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FrameDiagnostics?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFrameDiagnostics.write(value, buf)
         }
     }
 }

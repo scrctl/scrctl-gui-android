@@ -220,6 +220,7 @@ fun SessionScreen(
     var pressIndicator by remember { mutableStateOf<PressIndicator?>(null) }
     var showClipboardDialog by remember(session) { mutableStateOf(false) }
     var isFullscreen by rememberSaveable { mutableStateOf(true) }
+    var showDiagnostics by remember(session) { mutableStateOf(false) }
     var isExiting by remember { mutableStateOf(false) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     var bottomBarHeight by remember { mutableIntStateOf(0) }
@@ -1089,6 +1090,10 @@ fun SessionScreen(
             )
         }
 
+        if (showDiagnostics && status == SessionStatus.Connected) {
+            SessionDiagnosticsPanel(session, Modifier.align(Alignment.TopStart).padding(8.dp))
+        }
+
         val transferLabels = listOfNotNull(uploadLabel, downloadLabel)
         if (transferLabels.isNotEmpty()) {
             Surface(
@@ -1139,6 +1144,8 @@ fun SessionScreen(
                 changingFrameMode = changingFrameMode,
                 onFrameUpdatePolicySelected = selectFrameUpdatePolicy,
                 isFullscreen = isFullscreen,
+                showDiagnostics = showDiagnostics,
+                onToggleDiagnostics = { showDiagnostics = !showDiagnostics },
                 pointerMode = pointerMode,
                 onPointerModeSelected = selectPointerMode,
                 vertical = verticalToolbar,
