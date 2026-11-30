@@ -36,6 +36,22 @@ alone gave roughly ±0.33–0.50 s per sample. The difference cannot establish a
 end-to-end improvement. On 115 a separate series of socket samples during
 the same run still observed a 12.0 MB receive queue (decimal).
 
+### Core ee26118 live regression check
+
+Xiaomi 13 Ultra builds 115 and 116 used Core `c4be928` and `ee26118`
+respectively. Both used the native bitmap path, manual Live, High quality and
+the same Mac display 3, 3008 × 1692. The Mac ran the same numbered 60 Hz
+animation once per build. In both runs socket checks identified a single
+client and all nine phone screenshots reported Adaptive DCT.
+
+During source seconds 3–37, handset TCP receive queue samples, taken about
+every 0.26 s, had medians of 10.84 / 8.50 MB and nearest-rank P90 values of
+11.97 / 12.17 MB (115 / 116, decimal MB). Peaks were 13.09 / 13.16 MB.
+The median age of the visible number was 1.110 / 0.996 s across the nine
+screenshots; the median acquisition half-width was 0.35 / 0.36 s. This
+single before/after pair showed a smaller typical queue with comparable
+peaks, and cannot resolve the 0.11 s difference in end-to-end latency.
+
 ## Build and automated checks
 
 - JDK 17, Android SDK 36 and NDK 29.0.14206865 build the debug APK and test APK.
