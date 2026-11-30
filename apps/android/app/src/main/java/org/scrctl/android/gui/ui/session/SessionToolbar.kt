@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.GridView
@@ -191,7 +192,7 @@ internal fun SessionToolbar(
                     ))
                 }
             }
-            put(SessionToolbarItem.Displays, SessionAction(stringResource(R.string.session_displays), Icons.Outlined.Monitor, submenu = displayActions))
+            put(SessionToolbarItem.Displays, SessionAction(stringResource(R.string.session_displays), Icons.Outlined.FilterNone, submenu = displayActions))
         }
         if (!observing) {
             put(SessionToolbarItem.Keyboard, SessionAction(stringResource(R.string.session_keyboard), Icons.Outlined.Keyboard, onClick = onKeyboard))
@@ -389,7 +390,7 @@ internal val SessionToolbarItem.label: Int
 internal val SessionToolbarItem.icon: ImageVector
     get() = when (this) {
         SessionToolbarItem.Pointer -> Icons.Outlined.Mouse
-        SessionToolbarItem.Displays -> Icons.Outlined.Monitor
+        SessionToolbarItem.Displays -> Icons.Outlined.FilterNone
         SessionToolbarItem.Keyboard -> Icons.Outlined.Keyboard
         SessionToolbarItem.Clipboard -> Icons.Outlined.ContentPaste
         SessionToolbarItem.FileTransfers -> Icons.Outlined.SwapVert
