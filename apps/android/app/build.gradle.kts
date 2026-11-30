@@ -44,7 +44,10 @@ val rustLibraries = if (xdbEnabled) xdbOutput.dir("jniLibs").asFile
 android {
     namespace = "org.scrctl.android.gui"
     compileSdk = 36
-    if (xdbEnabled) ndkVersion = "29.0.14206865"
+    ndkVersion = if (xdbEnabled) "29.0.14206865" else "27.2.12479018"
+    externalNativeBuild {
+        ndkBuild { path = file("src/main/cpp/Android.mk") }
+    }
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

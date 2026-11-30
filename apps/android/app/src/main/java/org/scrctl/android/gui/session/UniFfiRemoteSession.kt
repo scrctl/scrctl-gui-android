@@ -58,8 +58,8 @@ import uniffi.rfb_ffi.parseTransferProgress
 /**
  * [RemoteSession] backed by the Rust core through the generated UniFFI bindings.
  *
- * The core hands out tightly packed BGRA8888 rectangles. They are repacked into
- * ARGB_8888 ints and written into a software bitmap. Two bitmaps are rotated so the
+ * The core hands out tightly packed BGRA8888 rectangles. The native blitter writes them
+ * directly into a software bitmap. Two bitmaps are rotated so the
  * UI can keep drawing one while the poller fills the other.
  */
 internal class UniFfiRemoteSession(
@@ -116,9 +116,6 @@ internal class UniFfiRemoteSession(
     // downscaled display size, not the server framebuffer size.
     private var front: Bitmap? = null
     private var back: Bitmap? = null
-
-    // Reused conversion buffer so partial updates do not allocate per rectangle.
-    private var scratch = IntArray(0)
 
     // Server framebuffer size and the visible crop Android keeps in memory.
     private var serverWidth = 0
@@ -1050,10 +1047,8 @@ internal class UniFfiRemoteSession(
             val destWidth = (right - 1) / scale - left / scale + 1
             if (destWidth <= 0) continue
 
-            // Convert in horizontal bands: a 6K framebuffer update can be tens
-            // of megabytes, and converting it in one IntArray exceeds the
-            // Android heap (the bitmap itself is downsampled).
-            val rowsPerBand = maxOf(1, MAX_SCRATCH_PIXELS / destWidth)
+            // Limit the temporary native region buffer on very large desktops.
+            val rowsPerBand = maxOf(1, MAX_BAND_PIXELS / destWidth)
             val bandSourceHeight = rowsPerBand * scale
             var bandTop = top
             while (bandTop < bottom) {
@@ -1067,30 +1062,18 @@ internal class UniFfiRemoteSession(
                     destLeft + destWidth <= target.width &&
                     count > 0
                 ) {
-                    val pixels = connected.copyRegionScaled(
-                        rect = rect(left, bandTop, right - left, bandBottom - bandTop),
-                        scale = scale.toUShort(),
-                    )
-                    if (pixels != null && pixels.size >= count * 4) {
-                        // Seed the back buffer only if there is visible damage to paint.
+                    paintedBand = connected.withScaledFramePixels(
+                        rect(left, bandTop, right - left, bandBottom - bandTop), scale.toUShort(), count
+                    ) { pixels ->
                         if (!wrote && copyPreviousFrame) {
                             front?.let { copyInto(target, it) }
                         }
-                        val argb = scratchFor(count)
-                        bgraBytesToArgb(pixels, count, argb)
-                        target.setPixels(
-                            argb,
-                            0,
-                            destWidth,
-                            destLeft,
-                            destTop,
-                            destWidth,
-                            destHeight,
-                        )
+                        NativeFrameBitmap.write(target, destLeft, destTop, destWidth, destHeight, pixels)
+                    }
+                    if (paintedBand) {
                         if (!previewSwitchingDisplay && previewFrameGeneration == previewDisplayGeneration.get()) {
                             previewCoverage?.record(left, bandTop, right - left, bandBottom - bandTop)
                         }
-                        paintedBand = true
                         wrote = true
                     }
                 }
@@ -1123,11 +1106,6 @@ internal class UniFfiRemoteSession(
             previewDirty = true
             writePreviewLocked(force = false)
         }
-    }
-
-    private fun scratchFor(size: Int): IntArray {
-        if (scratch.size < size) scratch = IntArray(size)
-        return scratch
     }
 
     private fun copyInto(target: Bitmap, source: Bitmap) {
@@ -1221,7 +1199,7 @@ internal class UniFfiRemoteSession(
         const val INITIAL_TARGET_WIDTH = 1080
         const val MAX_VIEWPORT_PIXELS = 6_000_000L
         const val MAX_DISPLAY_SCALE = 16
-        const val MAX_SCRATCH_PIXELS = 1_000_000
+        const val MAX_BAND_PIXELS = 1_000_000
         const val PREVIEW_INTERVAL_MS = 10_000L
         const val FIRST_FRAME_REFRESH_MS = 5_000L
         const val FIRST_FRAME_TIMEOUT_MS = 45_000L
