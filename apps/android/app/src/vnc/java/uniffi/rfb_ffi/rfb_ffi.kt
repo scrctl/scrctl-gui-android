@@ -740,6 +740,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_server_name(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_set_automatic_frame_updates(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_clipboard_sharing(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates(
@@ -771,6 +773,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_upload_summary(
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_connectionattempt_new(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_automatic_frame_updates(
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_frame_updates(
     ): Int
@@ -807,6 +811,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_free_connectionattempt(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Unit
     external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_new(uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_automatic_frame_updates(uniffi_out_err: UniffiRustCallStatus,
     ): Long
     external fun uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(`onDemand`: Byte,uniffi_out_err: UniffiRustCallStatus,
     ): Long
@@ -864,6 +870,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_server_name(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_remotesession_set_automatic_frame_updates(`ptr`: Long,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_clipboard_sharing(`ptr`: Long,`enabled`: Byte,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_on_demand_updates(`ptr`: Long,`enabled`: Byte,
@@ -1116,10 +1124,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_server_name() and 0xFFFF) != 53654) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_automatic_frame_updates() and 0xFFFF) != 8496) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_clipboard_sharing() and 0xFFFF) != 23849) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates() and 0xFFFF) != 34990) {
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates() and 0xFFFF) != 22380) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_quality() and 0xFFFF) != 15466) {
@@ -1162,6 +1173,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_connectionattempt_new() and 0xFFFF) != 58578) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_automatic_frame_updates() and 0xFFFF) != 31867) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_connectionattempt_with_frame_updates() and 0xFFFF) != 44855) {
@@ -1885,6 +1899,17 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
 
 
     companion object {
+         fun `withAutomaticFrameUpdates`(): ConnectionAttempt {
+            return FfiConverterTypeConnectionAttempt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_automatic_frame_updates(
+
+        _status)
+}
+    )
+    }
+
+
          fun `withFrameUpdates`(`onDemand`: kotlin.Boolean): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
@@ -2100,10 +2125,12 @@ public interface RemoteSessionInterface {
     
     fun `serverName`(): kotlin.String
     
+    suspend fun `setAutomaticFrameUpdates`()
+
     suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean)
 
     /**
-     * Changes Apple's frame subscription without reconnecting.
+     * Selects manual delivery without reconnecting.
      */
     suspend fun `setOnDemandUpdates`(`enabled`: kotlin.Boolean)
     
@@ -2672,6 +2699,28 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     
     @Throws(SessionFailure::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setAutomaticFrameUpdates`() {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_automatic_frame_updates(
+                uniffiHandle,
+
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean) {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -2694,7 +2743,7 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
 
 
     /**
-     * Changes Apple's frame subscription without reconnecting.
+     * Selects manual delivery without reconnecting.
      */
     @Throws(SessionFailure::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")

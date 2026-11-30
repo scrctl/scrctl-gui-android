@@ -221,7 +221,11 @@ internal class UniFfiRemoteSession(
         val frameUpdateMode = frameUpdatePolicy.initialMode
         val attempt = synchronized(attemptLock) {
             if (disposed.get()) return
-            val candidate = ConnectionAttempt.withFrameUpdates(frameUpdateMode == FrameUpdateMode.OnDemand)
+            val candidate = if (frameUpdatePolicy == FrameUpdatePolicy.Auto) {
+                ConnectionAttempt.withAutomaticFrameUpdates()
+            } else {
+                ConnectionAttempt.withFrameUpdates(frameUpdateMode == FrameUpdateMode.OnDemand)
+            }
             candidate.also { pendingAttempt = it }
         }
         val connected = try {
@@ -601,7 +605,11 @@ internal class UniFfiRemoteSession(
     override suspend fun setFrameUpdatePolicy(policy: FrameUpdatePolicy): FrameUpdateMode = openMutex.withLock {
         val current = checkNotNull(session)
         val mode = policy.initialMode
-        current.setOnDemandUpdates(mode == FrameUpdateMode.OnDemand)
+        if (policy == FrameUpdatePolicy.Auto) {
+            current.setAutomaticFrameUpdates()
+        } else {
+            current.setOnDemandUpdates(mode == FrameUpdateMode.OnDemand)
+        }
         check(session === current && !disposed.get())
         frameUpdatePolicy = policy
         mode
@@ -727,9 +735,11 @@ internal class UniFfiRemoteSession(
                 } ?: break
                 when (event) {
                     is NativeEvent.Connected -> applySize(event.width.toInt(), event.height.toInt())
-                    is NativeEvent.ContinuousUpdates -> _events.emit(SessionEvent.ContinuousUpdates(
-                        if (event.live) FrameUpdateMode.Live else FrameUpdateMode.OnDemand,
-                    ))
+                    is NativeEvent.ContinuousUpdates -> {
+                        val mode = if (event.live) FrameUpdateMode.Live else FrameUpdateMode.OnDemand
+                        Log.i(TAG, "Frame delivery changed to $mode")
+                        _events.emit(SessionEvent.ContinuousUpdates(mode))
+                    }
                     is NativeEvent.Frame -> {
                         val rendered = renderFrame(connected, event)
                         if (waitingForFirstFrame && rendered) {
