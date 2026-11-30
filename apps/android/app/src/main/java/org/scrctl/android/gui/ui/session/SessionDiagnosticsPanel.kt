@@ -63,10 +63,17 @@ internal fun SessionDiagnosticsPanel(session: RemoteSession, modifier: Modifier 
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_presented, unknown)
-            DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { stringResource(R.string.session_debug_bytes, it) } ?: unknown)
+            DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { queueSize(it, format) } ?: unknown)
             DiagnosticLine(R.string.session_debug_replaced, unknown)
         }
     }
+}
+
+private fun queueSize(bytes: Long, format: NumberFormat): String = when {
+    bytes >= 1_000_000_000 -> "${format.format(bytes / 1_000_000_000.0)} GB"
+    bytes >= 1_000_000 -> "${format.format(bytes / 1_000_000.0)} MB"
+    bytes >= 1_000 -> "${format.format(bytes / 1_000.0)} KB"
+    else -> "${format.format(bytes)} B"
 }
 
 @Composable

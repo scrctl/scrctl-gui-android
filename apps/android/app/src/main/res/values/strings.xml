@@ -393,5 +393,4 @@
     <string name="session_debug_queue">Receive queue (TCP)</string>
     <string name="session_debug_replaced">Updates replaced before presentation/s</string>
     <string name="session_debug_unknown">Unknown</string>
-    <string name="session_debug_bytes">%1$d B</string>
 </resources>

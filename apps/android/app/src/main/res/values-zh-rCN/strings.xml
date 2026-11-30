@@ -391,5 +391,4 @@
     <string name="session_debug_queue">接收队列（TCP）</string>
     <string name="session_debug_replaced">呈现前被替换的更新/秒</string>
     <string name="session_debug_unknown">未知</string>
-    <string name="session_debug_bytes">%1$d B</string>
 </resources>
