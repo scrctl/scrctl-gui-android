@@ -10,6 +10,33 @@ This document summarizes completed acceptance and remaining boundaries, rather
 than intermediate debugging attempts. Hardware results retain their tested SDK
 revision: they are not a claim that every scenario was rerun on the current pin.
 
+## Experimental Vulkan presentation on Xiaomi 13 Ultra
+
+Android build 128 (GUI `e7cad43`, Core `6ee33b2`) was installed over the previous
+signed build. Software is the default. Run the same numbered 60 Hz animation on
+a 4112 × 2570 Mac desktop with one connected phone. Use High quality and manual
+live streaming. Check the negotiated encoding during playback. In the Vulkan
+runs, confirm both a decoded DCT surface presentation and a new coefficient
+batch submitted while the previous GPU batch is in flight. A cold connection
+that selected ZRLE was excluded from the DCT comparison.
+
+Join numbers visible in phone screenshots to actual draw times on the Mac,
+calibrating the two clocks before and after each run. The age columns use the
+midpoints of 18 acquisition intervals per run. Count changes in the visible
+number in the on-device screen recording over the same 32-second section.
+
+| Order | Visible age P50 (ms) | Visible age P90 (ms) | Different images/s | Frame interval P90 (ms) | Intervals over 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Software A1 | 241 | 355 | 16.63 | 152 | 76 |
+| Vulkan B1 | 261 | 836 | 16.58 | 118 | 58 |
+| Vulkan B2 | 216 | 427 | 11.84 | 173 | 109 |
+| Software A2 | 242 | 447 | 13.90 | 162 | 99 |
+
+Live throughput varied between runs. Screenshot acquisition and clock
+calibration contribute uncertainty to age estimates. These runs verify
+overlapped decoding and direct presentation, but do not establish a consistent
+improvement in visible latency or smoothness.
+
 ## Remote desktop Bitmap writes on Xiaomi 13 Ultra
 
 Android build 115 (GUI change `5d85660`, Core `c4be928`) used a locally
