@@ -30,6 +30,15 @@ interface RemoteSession {
      */
     suspend fun reconnect()
 
+    /** Request a complete picture within the current display subscription. */
+    suspend fun requestRecoveryFrame()
+
+    /** Close only the stalled transport so the existing retry flow can reopen it. */
+    suspend fun failStalledTransport(lastObservedFrame: Long, stillStalled: () -> Boolean): Boolean
+
+    val lastUserInputAt: Long?
+    fun lastUploadProgressAt(handle: Int): Long?
+
     suspend fun disconnect()
 
     /** Saves the latest complete remote desktop before the app leaves the foreground. */
@@ -168,7 +177,12 @@ sealed interface SessionEvent {
      * read-only, the session may be drawing the next frame into a different buffer.
      * A null bitmap means the update was submitted directly to the rendering surface.
      */
-    data class Frame(val sequence: Long, val bitmap: Bitmap?, val viewport: Viewport) : SessionEvent
+    data class Frame(
+        val sequence: Long,
+        val bitmap: Bitmap?,
+        val viewport: Viewport,
+        val fromRemote: Boolean = true,
+    ) : SessionEvent
 
     /** A null bitmap means the remote server hid its cursor. */
     data class Cursor(val bitmap: Bitmap?, val hotspotX: Int, val hotspotY: Int) : SessionEvent

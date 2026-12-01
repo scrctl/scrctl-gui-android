@@ -136,6 +136,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -196,6 +197,13 @@ fun SessionScreen(
     }
 
     val recovery = remember(session) { SessionRecovery() }
+    val frameRecovery = remember(session) { SessionFrameRecovery() }
+    var networkPath by remember(context) { mutableStateOf<SessionNetworkPath?>(null) }
+    var lastRemoteSequence by remember(session) { mutableLongStateOf(0L) }
+    var probeRequested by remember(session) { mutableStateOf(false) }
+    var lastDownloadProgressAt by remember(session) { mutableStateOf<Long?>(null) }
+    var downloadBytes by remember(session) { mutableLongStateOf(0L) }
+    var downloadProgressHandle by remember(session) { mutableStateOf<Int?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var foreground by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
@@ -431,6 +439,7 @@ fun SessionScreen(
                 resetDisplayPointer()
             }
             selectedDisplayId = id
+            pendingDisplayRestore = null
             if (userInitiated) {
                 onPreferredDisplayChange(id)
             }
@@ -484,14 +493,16 @@ fun SessionScreen(
                     clipboardFetch?.cancel()
                     showClipboardDialog = false
                     status = SessionStatus.Connecting
+                    frameRecovery.reset()
+                    lastRemoteSequence = 0L
+                    probeRequested = false
                     val unfinished = resetTransferProgress()
                     scope.launch { discardDownload(unfinished) }
                     cursorPosition = null
                     cursorShape = null
                     desktopScreens = emptyList()
+                    pendingDisplayRestore = selectedDisplayId ?: pendingDisplayRestore
                     selectedDisplayId = null
-                    pendingDisplayRestore = currentConnection.preferredDisplayId
-                        .takeIf { currentConnection.rememberSelectedDisplay }
                     // A new session starts on a fresh transport: the old bitmap is
                     // cropped to a viewport the new session knows nothing about.
                     frame = null
@@ -544,7 +555,6 @@ fun SessionScreen(
                                 selectedDisplayId = null
                                 selectDisplay(null, userInitiated = false)
                             } else if (remembered != null && desktopScreens.any { it.id == remembered }) {
-                                pendingDisplayRestore = null
                                 selectDisplay(remembered, userInitiated = false)
                             }
                         }
@@ -554,6 +564,11 @@ fun SessionScreen(
                 is SessionEvent.Frame -> {
                     status = SessionStatus.Connected
                     frame = event
+                    if (event.fromRemote) {
+                        lastRemoteSequence = event.sequence
+                        if (frameRecovery.probing) Log.d("SessionScreen", "Framebuffer recovery received a remote frame")
+                        frameRecovery.recordFrame(SystemClock.elapsedRealtime(), canArm = foreground)
+                    }
                 }
                 is SessionEvent.UploadRequest -> {
                     val pending = pendingUpload?.takeIf { it.handle == event.handle }
@@ -601,6 +616,15 @@ fun SessionScreen(
                 SessionEvent.ClipboardRequest -> shareLocalText()
                 is SessionEvent.DownloadProgress -> {
                     if (pendingDownload?.handle == event.handle) {
+                        if (downloadProgressHandle != event.handle) {
+                            downloadProgressHandle = event.handle
+                            downloadBytes = 0L
+                            lastDownloadProgressAt = null
+                        }
+                        if (event.bytes > downloadBytes) {
+                            downloadBytes = event.bytes
+                            lastDownloadProgressAt = SystemClock.elapsedRealtime()
+                        }
                         downloadLabel = buildString {
                             append(
                                 event.name
@@ -660,7 +684,10 @@ fun SessionScreen(
                     status = SessionStatus.Disconnected
                     val unfinished = resetTransferProgress()
                     scope.launch { discardDownload(unfinished) }
-                    recovery.failed(event.message ?: context.getString(R.string.session_status_disconnected), retryable = true)
+                    recovery.failed(
+                        event.message ?: context.getString(R.string.session_status_disconnected),
+                        retryable = !login.usingGuestAccess,
+                    )
                 }
                 is SessionEvent.Failed -> {
                     disconnectRequest = null
@@ -750,9 +777,8 @@ fun SessionScreen(
         session.connect(if (login.usingGuestAccess) MacSessionChoice.Guest else null)
     }
 
-    // A backgrounded app may come back with a suspended socket: the poller is still
-    // blocked in a read that never returns, so no event ever flips the UI out of
-    // "Connected". Rebuild the transport once the app has been away long enough.
+    // A socket suspended in the background may still appear connected. Check
+    // the existing transport first so a healthy session can keep its state.
     DisposableEffect(lifecycleOwner, session) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -773,8 +799,7 @@ fun SessionScreen(
                     if (leftAt == 0L || isExiting || login.challenge != null || needsMacSessionChoice || login.usingGuestAccess) return@LifecycleEventObserver
                     val away = SystemClock.elapsedRealtime() - leftAt
                     if (away >= RESUME_RECONNECT_MS && status == SessionStatus.Connected) {
-                        status = SessionStatus.Connecting
-                        scope.launch { session.reconnect() }
+                        probeRequested = true
                     }
                 }
                 else -> Unit
@@ -795,17 +820,81 @@ fun SessionScreen(
         scope.launch { session.reconnect() }
     }
 
-    // Leaving the foreground, cancelling, or entering authentication cancels the timer.
-    LaunchedEffect(session, recovery.failure, foreground, isExiting, needsMacSessionChoice, login.challenge) {
-        if (!foreground || isExiting || needsMacSessionChoice || login.challenge != null) return@LaunchedEffect
+    LaunchedEffect(context, session) {
+        sessionNetworkPaths(context).collect { path ->
+            val previous = networkPath
+            networkPath = path
+            if (previous != null && previous != path && path.available &&
+                foreground && status == SessionStatus.Connected
+            ) {
+                probeRequested = true
+            }
+        }
+    }
+
+    LaunchedEffect(session, status, foreground, isExiting, disconnectRequest, login.usingGuestAccess) {
+        if (status != SessionStatus.Connected || !foreground || isExiting ||
+            disconnectRequest != null || login.usingGuestAccess
+        ) {
+            if (frameRecovery.probing) probeRequested = true
+            frameRecovery.suspendWatching()
+            return@LaunchedEffect
+        }
+        coroutineScope {
+            var refresh: Job? = null
+            while (status == SessionStatus.Connected && foreground && !isExiting && disconnectRequest == null) {
+                val uploadProgress = pendingUpload?.handle?.let(session::lastUploadProgressAt)
+                val downloadProgress = if (pendingDownload?.handle == downloadProgressHandle) lastDownloadProgressAt else null
+                val latestTransferProgress = maxOf(uploadProgress ?: 0L, downloadProgress ?: 0L)
+                when (frameRecovery.check(
+                    now = SystemClock.elapsedRealtime(),
+                    inputAt = session.lastUserInputAt,
+                    pathCheck = probeRequested,
+                    transferProgressAt = latestTransferProgress,
+                )) {
+                    FrameRecoveryAction.Probe -> {
+                        probeRequested = false
+                        Log.d("SessionScreen", "Requesting a framebuffer recovery frame")
+                        refresh?.cancel()
+                        refresh = launch {
+                            try {
+                                session.requestRecoveryFrame()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                Log.d("SessionScreen", "Framebuffer recovery request failed", error)
+                            }
+                        }
+                    }
+                    FrameRecoveryAction.Expired -> {
+                        refresh?.cancel()
+                        val detached = session.failStalledTransport(lastRemoteSequence) {
+                            foreground && !isExiting && disconnectRequest == null && frameRecovery.probing
+                        }
+                        if (detached) {
+                            Log.i("SessionScreen", "Framebuffer recovery timed out")
+                            return@coroutineScope
+                        }
+                    }
+                    null -> if (!frameRecovery.probing) refresh?.cancel()
+                }
+                delay(500)
+            }
+        }
+    }
+
+    // Leaving the foreground, losing the network, cancelling, or entering authentication cancels the timer.
+    val networkAvailable = networkPath?.available != false
+    LaunchedEffect(session, recovery.failure, foreground, isExiting, needsMacSessionChoice, login.challenge, networkAvailable) {
+        if (!foreground || isExiting || needsMacSessionChoice || login.challenge != null || !networkAvailable) return@LaunchedEffect
         recovery.nextDelayMillis?.let {
             delay(it)
             retry(manual = false)
         }
     }
-    LaunchedEffect(session, status) {
-        if (status == SessionStatus.Connected) {
-            delay(10_000)
+    LaunchedEffect(session, status, frame != null) {
+        if (status == SessionStatus.Connected && frame != null) {
+            delay(SESSION_RECOVERY_DEADLINE_MS + 10_000)
             recovery.stable()
         }
     }

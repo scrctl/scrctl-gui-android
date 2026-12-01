@@ -197,6 +197,14 @@ internal class UniFfiRemoteSession(
     }
 
     private var selectedMacSession: MacSessionChoice? = null
+    @Volatile private var hasReceivedFirstFrame = false
+    @Volatile private var lastPublishedRemoteFrame = 0L
+    @Volatile override var lastUserInputAt: Long? = null
+        private set
+    @Volatile private var latestUploadProgress: Pair<Int, Long>? = null
+
+    override fun lastUploadProgressAt(handle: Int): Long? =
+        latestUploadProgress?.takeIf { it.first == handle }?.second
 
     override suspend fun connect(macSessionChoice: MacSessionChoice?) {
         selectedMacSession = macSessionChoice
@@ -208,10 +216,44 @@ internal class UniFfiRemoteSession(
         open(selectedMacSession)
     }
 
+    override suspend fun requestRecoveryFrame() {
+        displaySubscriptionMutex.withLock {
+            val current = session ?: return
+            if (previewSelectedDisplay == null) current.requestRefresh()
+            else refreshDisplaySubscription(current)
+        }
+    }
+
+    override suspend fun failStalledTransport(
+        lastObservedFrame: Long,
+        stillStalled: () -> Boolean,
+    ): Boolean {
+        val expected = session ?: return false
+        return openMutex.withLock {
+            if (disposed.get() || session !== expected || pollJob?.isActive != true ||
+                lastPublishedRemoteFrame != lastObservedFrame || !stillStalled()
+            ) {
+                return@withLock false
+            }
+            withContext(NonCancellable) {
+                detach()
+                if (!disposed.get()) {
+                    _events.emit(
+                        SessionEvent.Failed(context.getString(R.string.session_error_no_picture), retryable = true),
+                    )
+                }
+            }
+            true
+        }
+    }
+
     private suspend fun open(macSessionChoice: MacSessionChoice? = null) = openMutex.withLock {
         if (disposed.get()) return@withLock
         detach()
         if (disposed.get()) return
+        lastUserInputAt = null
+        latestUploadProgress = null
+        lastPublishedRemoteFrame = 0L
         _events.emit(SessionEvent.Connecting)
 
         val ssh = connection.ssh
@@ -475,7 +517,7 @@ internal class UniFfiRemoteSession(
         // The UI maps touches against the full server framebuffer.
         val serverX = x.coerceIn(0, (serverWidth - 1).coerceAtLeast(0))
         val serverY = y.coerceIn(0, (serverHeight - 1).coerceAtLeast(0))
-        enqueueInput { current ->
+        enqueueInput(userInput = true) { current ->
             current.sendPointer(
                 mask = buttonMask.toUByte(),
                 x = serverX.toUShort(),
@@ -486,7 +528,7 @@ internal class UniFfiRemoteSession(
     }
 
     override fun sendKey(keysym: Int, pressed: Boolean) {
-        enqueueInput { current ->
+        enqueueInput(userInput = true) { current ->
             current.sendKey(down = pressed, keysym = keysym.toUInt())
             if (pressed) heldKeys.add(keysym) else heldKeys.remove(keysym)
         }
@@ -503,11 +545,12 @@ internal class UniFfiRemoteSession(
         }
     }
 
-    private fun enqueueInput(send: suspend (NativeSession) -> Unit) {
+    private fun enqueueInput(userInput: Boolean = false, send: suspend (NativeSession) -> Unit) {
         val mode = inputMode
         if (mode.observing || disposed.get()) return
         val current = session ?: return
 
+        if (userInput) lastUserInputAt = SystemClock.elapsedRealtime()
         inputQueue.trySend {
             // Compare the mode instance so input queued before a quick toggle
             // cannot be replayed when control is restored.
@@ -591,7 +634,11 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun uploadData(handle: Int, chunk: ByteArray) {
-        uploadSession().uploadData(handle.toUInt(), chunk)
+        val current = uploadSession()
+        current.uploadData(handle.toUInt(), chunk)
+        if (session === current && chunk.isNotEmpty()) {
+            latestUploadProgress = handle to SystemClock.elapsedRealtime()
+        }
     }
 
     override suspend fun uploadComplete(handle: Int) {
@@ -820,7 +867,10 @@ internal class UniFfiRemoteSession(
                         true
                     }
                     if (read == null) {
-                        terminal = SessionEvent.Failed(context.getString(R.string.session_error_no_picture))
+                        terminal = SessionEvent.Failed(
+                            context.getString(R.string.session_error_no_picture),
+                            retryable = hasReceivedFirstFrame,
+                        )
                         refresh.cancel()
                         connected.disconnect()
                         break
@@ -840,6 +890,7 @@ internal class UniFfiRemoteSession(
                         val rendered = renderFrame(connected, event)
                         if (waitingForFirstFrame && rendered) {
                             waitingForFirstFrame = false
+                            hasReceivedFirstFrame = true
                             refresh.cancel()
                         }
                     }
@@ -1111,7 +1162,7 @@ internal class UniFfiRemoteSession(
             }
             vulkan.present(viewport, decoded = true)
             diagnosticFrame = null
-            _events.emit(SessionEvent.Frame(++frameSequence, null, viewport))
+            publishFrame(SessionEvent.Frame(++frameSequence, null, viewport, fromRemote = sequence != null))
             return true
         }
         val bitmap = paintSoftwareFrame(
@@ -1121,10 +1172,15 @@ internal class UniFfiRemoteSession(
             upload = vulkan != null,
         ) ?: return false
         vulkan?.present(viewport, decoded = false)
-        val frame = SessionEvent.Frame(++frameSequence, bitmap, viewport)
+        val frame = SessionEvent.Frame(++frameSequence, bitmap, viewport, fromRemote = sequence != null)
         diagnosticFrame = frame
-        _events.emit(frame)
+        publishFrame(frame)
         return true
+    }
+
+    private suspend fun publishFrame(frame: SessionEvent.Frame) {
+        if (frame.fromRemote) lastPublishedRemoteFrame = frame.sequence
+        _events.emit(frame)
     }
 
     private fun paintSoftwareFrame(
