@@ -72,7 +72,9 @@ internal fun SessionDiagnosticsPanel(
                 sample = Rates(
                     received = rate(current?.received, previous?.received),
                     published = rate(current?.published, previous?.published),
-                    submitted = rate(submission?.distinct, previousSubmission?.distinct),
+                    submitted = if (submission?.unmeasured == previousSubmission?.unmeasured) {
+                        rate(submission?.distinct, previousSubmission?.distinct)
+                    } else null,
                     replaced = rate(submission?.replaced, previousSubmission?.replaced),
                     pendingBytes = current?.pendingTcpBytes,
                     bytesPerSecond = rate(current?.receivedBytes, previous?.receivedBytes),

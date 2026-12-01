@@ -167,6 +167,9 @@ internal class UniFfiRemoteSession(
     // published together with the first frame that fills it.
     private var viewportEmitted = true
     private var frameSequence = 0L
+    // Same ownership as front/back. The diagnostics worker may only read this
+    // publication, and only while holding frameMutex.
+    private var diagnosticFrame: SessionEvent.Frame? = null
     private var cachedFrameGeneration: Int? = null
 
     private val previewDisplayGeneration = AtomicInteger()
@@ -674,6 +677,20 @@ internal class UniFfiRemoteSession(
         mode
     }
 
+    internal fun tryReadDiagnosticPixels(
+        frame: SessionEvent.Frame, pixels: IntArray, x: Int, y: Int, width: Int, rows: Int,
+    ): Boolean {
+        if (!frameMutex.tryLock()) return false
+        try {
+            val bitmap = frame.bitmap ?: return false
+            if (diagnosticFrame !== frame) return false
+            bitmap.getPixels(pixels, 0, width, x, y, width, rows)
+            return true
+        } finally {
+            frameMutex.unlock()
+        }
+    }
+
     override fun setFrameDiagnosticsEnabled(enabled: Boolean) {
         session?.let { runCatching { it.setFrameDiagnosticsEnabled(enabled) } }
     }
@@ -1093,6 +1110,7 @@ internal class UniFfiRemoteSession(
                 paintSoftwareFrame(connected, emptyList(), forceBaseline = true, upload = false)
             }
             vulkan.present(viewport, decoded = true)
+            diagnosticFrame = null
             _events.emit(SessionEvent.Frame(++frameSequence, null, viewport))
             return true
         }
@@ -1103,7 +1121,9 @@ internal class UniFfiRemoteSession(
             upload = vulkan != null,
         ) ?: return false
         vulkan?.present(viewport, decoded = false)
-        _events.emit(SessionEvent.Frame(++frameSequence, bitmap, viewport))
+        val frame = SessionEvent.Frame(++frameSequence, bitmap, viewport)
+        diagnosticFrame = frame
+        _events.emit(frame)
         return true
     }
 
@@ -1115,6 +1135,9 @@ internal class UniFfiRemoteSession(
         forcePreview: Boolean = false,
     ): Bitmap? {
         val target = back ?: front ?: return null
+        // Invalidate before the first possible write, including a failed or
+        // preview-only paint that never publishes a new frame.
+        if (diagnosticFrame?.bitmap === target) diagnosticFrame = null
         val scale = displayScale.coerceAtLeast(1)
         // A rotated back buffer can start with stale pixels. A new viewport,
         // GPU-only update, or failed partial paint requires a complete repaint.
