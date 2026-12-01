@@ -570,6 +570,13 @@ internal fun Modifier.remoteTouchInput(
                         threeFinger = true
                         threeFingerStart = centroidNow
                         threeFingerSwipe = null
+                        // The third finger invalidates the two-finger hold above.
+                        // Restart the hold from the three-finger centroid.
+                        if (pressed.size == 3 && multiTouchTapCandidate) {
+                            holdTouches = 3
+                            holdStartedAt = event.changes.first().uptimeMillis
+                            holdAnchor = centroidNow
+                        }
                     }
                     if (threeFingerSwipe == null) {
                         val delta = centroidNow - threeFingerStart
