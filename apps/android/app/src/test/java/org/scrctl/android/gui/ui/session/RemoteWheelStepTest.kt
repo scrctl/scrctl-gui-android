@@ -18,29 +18,29 @@ class RemoteWheelStepTest {
 
     @Test
     fun selectedDisplayTakesPriorityOverCursorPosition() {
-        assertEquals(12f, remoteWheelStep(24f, true, framebuffer, listOf(first, second), 2, IntOffset.Zero))
+        assertEquals(1.2f, remoteWheelStep(24f, true, framebuffer, listOf(first, second), 2, IntOffset.Zero))
     }
 
     @Test
     fun combinedDesktopUsesTheDisplayAtTheWheelTarget() {
         for (base in listOf(24f, 48f, 72f)) {
-            assertEquals(base, remoteWheelStep(base, true, framebuffer, listOf(first, second), null, IntOffset(1919, 50)))
-            assertEquals(base / 2f, remoteWheelStep(base, true, framebuffer, listOf(first, second), null, IntOffset(1920, 50)))
+            assertEquals(base / 10f, remoteWheelStep(base, true, framebuffer, listOf(first, second), null, IntOffset(1919, 50)))
+            assertEquals(base / 20f, remoteWheelStep(base, true, framebuffer, listOf(first, second), null, IntOffset(1920, 50)))
         }
     }
 
     @Test
     fun unknownOriginsOrGapsUseTheFirstAdvertisedDisplay() {
         val unknownOrigins = listOf(second.copy(x = 0), first)
-        assertEquals(12f, remoteWheelStep(24f, true, framebuffer, unknownOrigins, null, IntOffset(2400, 50)))
-        assertEquals(24f, remoteWheelStep(24f, true, framebuffer, unknownOrigins, 1, IntOffset(2400, 50)))
-        assertEquals(12f, remoteWheelStep(24f, true, framebuffer, listOf(second, first), null, IntOffset(50, 2000)))
+        assertEquals(1.2f, remoteWheelStep(24f, true, framebuffer, unknownOrigins, null, IntOffset(2400, 50)))
+        assertEquals(2.4f, remoteWheelStep(24f, true, framebuffer, unknownOrigins, 1, IntOffset(2400, 50)))
+        assertEquals(1.2f, remoteWheelStep(24f, true, framebuffer, listOf(second, first), null, IntOffset(50, 2000)))
     }
 
     @Test
     fun framebufferFallbackUsesTheShortEdgeAndClampsGain() {
-        assertEquals(24f, remoteWheelStep(24f, true, IntSize(720, 1280), emptyList(), null, IntOffset.Zero))
-        assertEquals(12f, remoteWheelStep(24f, true, IntSize(2160, 3840), emptyList(), null, IntOffset.Zero))
-        assertEquals(6f, remoteWheelStep(24f, true, IntSize(8192, 6144), emptyList(), null, IntOffset.Zero))
+        assertEquals(2.4f, remoteWheelStep(24f, true, IntSize(720, 1280), emptyList(), null, IntOffset.Zero))
+        assertEquals(1.2f, remoteWheelStep(24f, true, IntSize(2160, 3840), emptyList(), null, IntOffset.Zero))
+        assertEquals(1f, remoteWheelStep(24f, true, IntSize(8192, 6144), emptyList(), null, IntOffset.Zero))
     }
 }

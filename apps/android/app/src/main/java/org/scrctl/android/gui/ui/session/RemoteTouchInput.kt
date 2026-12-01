@@ -345,6 +345,49 @@ internal fun Modifier.remoteTouchInput(
             }
         }
 
+        fun scrollBy(delta: Offset) {
+            val (x, y) = if (trackpadMode) trackpadTarget()
+                else pointerMemory.resolve(remoteWidth, remoteHeight)
+            val wheelTarget = IntOffset(x, y)
+            val wheelStep = remoteWheelStep(
+                baseWheelStep, appleRemote, IntSize(remoteWidth, remoteHeight),
+                displays, selectedDisplayId, wheelTarget,
+            )
+            scrollAccum += delta
+            var steps = 0
+            val maxSteps = if (appleRemote) MAX_APPLE_WHEEL_STEPS_PER_EVENT else MAX_WHEEL_STEPS_PER_EVENT
+            while (steps < maxSteps) {
+                val ax = abs(scrollAccum.x)
+                val ay = abs(scrollAccum.y)
+                if (max(ax, ay) < wheelStep) break
+                if (ay >= ax) {
+                    val fingersUp = scrollAccum.y < 0f
+                    // Natural touch scrolling: content follows fingers.
+                    sendWheel(
+                        wheelTarget,
+                        if (fingersUp) WHEEL_DOWN else WHEEL_UP,
+                    )
+                    scrollAccum = Offset(
+                        scrollAccum.x,
+                        scrollAccum.y -
+                            (if (fingersUp) -1f else 1f) * wheelStep,
+                    )
+                } else {
+                    val fingersLeft = scrollAccum.x < 0f
+                    sendWheel(
+                        wheelTarget,
+                        if (fingersLeft) WHEEL_RIGHT else WHEEL_LEFT,
+                    )
+                    scrollAccum = Offset(
+                        scrollAccum.x -
+                            (if (fingersLeft) -1f else 1f) * wheelStep,
+                        scrollAccum.y,
+                    )
+                }
+                steps++
+            }
+        }
+
         fun scheduleTwoFingerTap(position: Offset) {
             val target = if (trackpadMode) {
                 trackpadTarget()
@@ -576,6 +619,7 @@ internal fun Modifier.remoteTouchInput(
                             holdTouches = 0
                             mode = GestureMode.Scroll
                             scrollAccum = Offset.Zero
+                            if (appleRemote) scrollBy(translation)
                         }
                         event.changes.forEach { it.consume() }
                         continue
@@ -595,45 +639,7 @@ internal fun Modifier.remoteTouchInput(
                             }
                         }
 
-                        val (x, y) = if (trackpadMode) trackpadTarget()
-                            else pointerMemory.resolve(remoteWidth, remoteHeight)
-                        val wheelTarget = IntOffset(x, y)
-                        val wheelStep = remoteWheelStep(
-                            baseWheelStep, appleRemote, IntSize(remoteWidth, remoteHeight),
-                            displays, selectedDisplayId, wheelTarget,
-                        )
-                        scrollAccum += panChange
-                        var steps = 0
-                        while (steps < MAX_WHEEL_STEPS_PER_EVENT) {
-                            val ax = abs(scrollAccum.x)
-                            val ay = abs(scrollAccum.y)
-                            if (max(ax, ay) < wheelStep) break
-                            if (ay >= ax) {
-                                val fingersUp = scrollAccum.y < 0f
-                                // Natural touch scrolling: content follows fingers.
-                                sendWheel(
-                                    wheelTarget,
-                                    if (fingersUp) WHEEL_DOWN else WHEEL_UP,
-                                )
-                                scrollAccum = Offset(
-                                    scrollAccum.x,
-                                    scrollAccum.y -
-                                        (if (fingersUp) -1f else 1f) * wheelStep,
-                                )
-                            } else {
-                                val fingersLeft = scrollAccum.x < 0f
-                                sendWheel(
-                                    wheelTarget,
-                                    if (fingersLeft) WHEEL_RIGHT else WHEEL_LEFT,
-                                )
-                                scrollAccum = Offset(
-                                    scrollAccum.x -
-                                        (if (fingersLeft) -1f else 1f) * wheelStep,
-                                    scrollAccum.y,
-                                )
-                            }
-                            steps++
-                        }
+                        scrollBy(panChange)
                         event.changes.forEach { it.consume() }
                         continue
                     }
@@ -801,7 +807,9 @@ internal fun remoteWheelStep(
     } else {
         minOf(framebuffer.width, framebuffer.height)
     }
-    return baseStep / (shortEdge / 1080f).coerceIn(1f, 4f)
+    // Screen Sharing delivers wheel ticks as roughly one point of precise scrolling.
+    val displayGain = (shortEdge / 1080f).coerceAtLeast(1f)
+    return baseStep / (displayGain * 10f).coerceAtMost(24f)
 }
 
 internal fun trackpadPinchDominates(
@@ -821,6 +829,7 @@ private const val PINCH_ZOOM_EPSILON = 0.08f
 private const val TAP_TIMEOUT_MS = 500L
 private const val DOUBLE_TAP_CLICK_MARGIN_MS = 32L
 private const val MAX_WHEEL_STEPS_PER_EVENT = 4
+private const val MAX_APPLE_WHEEL_STEPS_PER_EVENT = 16
 private const val WHEEL_UP = 1 shl 3
 private const val WHEEL_DOWN = 1 shl 4
 private const val WHEEL_LEFT = 1 shl 5
