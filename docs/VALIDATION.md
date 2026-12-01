@@ -10,6 +10,23 @@ This document summarizes completed acceptance and remaining boundaries, rather
 than intermediate debugging attempts. Hardware results retain their tested SDK
 revision: they are not a claim that every scenario was rerun on the current pin.
 
+## Foreground VNC session recovery on Xiaomi 13 Ultra
+
+Build 134 (GUI `27026a0`, Core `deb73e0`) was installed over build 133 with
+app data preserved. A standard RFB server sent two numbered frames about 320 ms
+apart. It then stopped servicing the original TCP connection for 95 seconds
+while continuing to accept new connections. The phone remained in the session.
+
+Without user input, the server accepted a second connection 37.4 seconds after
+the stall began. It sent a new frame 89 ms after accept and the phone displayed
+the new green test pattern. Once the desktop became static, the server answered
+one full refresh with the same pixels. For the next 93 seconds the client kept
+the same connection without another full refresh. Disconnecting from the session
+toolbar closed it. In the build 133 baseline, no second connection was accepted
+during the 38 seconds between the start of the stall and server shutdown.
+The fixture exercised a silent connection after first paint. A physical handoff
+between Wi-Fi access points was not exercised on this phone.
+
 ## Experimental Vulkan presentation on Xiaomi 13 Ultra
 
 Android build 128 (GUI `e7cad43`, Core `6ee33b2`) was installed over the previous
