@@ -398,7 +398,8 @@
     <string name="session_debug_no_pixels">No pixel updates</string>
     <string name="session_debug_received">Received RFB updates/s</string>
     <string name="session_debug_published">Core updates published/s</string>
-    <string name="session_debug_presented">Distinct frames submitted (FPS)</string>
+    <string name="session_debug_presented">Distinct submitted frames (sampled FPS)</string>
+    <string name="session_debug_missed_samples">Unsampled submissions/s</string>
     <string name="session_debug_throughput">Receive speed</string>
     <string name="session_debug_queue">Receive queue (TCP)</string>
     <string name="session_debug_coalesced">Core updates coalesced/s</string>

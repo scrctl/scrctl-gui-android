@@ -29,6 +29,7 @@ private data class Rates(
     val pendingBytes: Long? = null,
     val bytesPerSecond: Double? = null,
     val submitted: Double? = null,
+    val missedSamples: Double? = null,
     val replaced: Double? = null,
     val coalesced: Double? = null,
     val livePauseCount: Long? = null,
@@ -72,9 +73,11 @@ internal fun SessionDiagnosticsPanel(
                 sample = Rates(
                     received = rate(current?.received, previous?.received),
                     published = rate(current?.published, previous?.published),
-                    submitted = if (submission?.unmeasured == previousSubmission?.unmeasured) {
-                        rate(submission?.distinct, previousSubmission?.distinct)
-                    } else null,
+                    submitted = if (submission != null && previousSubmission != null &&
+                        (submission.measured > previousSubmission.measured ||
+                            (submission.measured > 0 && submission.unmeasured == previousSubmission.unmeasured))
+                    ) rate(submission.distinct, previousSubmission.distinct) else null,
+                    missedSamples = rate(submission?.unmeasured, previousSubmission?.unmeasured),
                     replaced = rate(submission?.replaced, previousSubmission?.replaced),
                     pendingBytes = current?.pendingTcpBytes,
                     bytesPerSecond = rate(current?.receivedBytes, previous?.receivedBytes),
@@ -114,6 +117,9 @@ internal fun SessionDiagnosticsPanel(
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
+            sample.missedSamples?.takeIf { it > 0 }?.let {
+                DiagnosticLine(R.string.session_debug_missed_samples, format.format(it))
+            }
             DiagnosticLine(R.string.session_debug_throughput, sample.bytesPerSecond?.let { "${byteSize(it, format)}/s" } ?: unknown)
             DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { byteSize(it.toDouble(), format) } ?: unknown)
             DiagnosticLine(R.string.session_debug_coalesced, sample.coalesced?.let(format::format) ?: unknown)

@@ -168,8 +168,8 @@ internal class UniFfiRemoteSession(
     // published together with the first frame that fills it.
     private var viewportEmitted = true
     private var frameSequence = 0L
-    // Same ownership as front/back. The diagnostics worker may only read this
-    // publication, and only while holding frameMutex.
+    // Valid until the corresponding bitmap is next written under frameMutex.
+    private var diagnosticBackSequence: Long? = null
     private var diagnosticFrame: SessionEvent.Frame? = null
     private var cachedFrameGeneration: Int? = null
 
@@ -761,13 +761,18 @@ internal class UniFfiRemoteSession(
     }
 
     internal fun tryReadDiagnosticPixels(
-        frame: SessionEvent.Frame, pixels: IntArray, x: Int, y: Int, width: Int, rows: Int,
+        frame: SessionEvent.Frame, pixels: IntArray, x: Int, y: Int, width: Int, height: Int, rows: Int,
     ): Boolean {
         if (!frameMutex.tryLock()) return false
         try {
             val bitmap = frame.bitmap ?: return false
-            if (diagnosticFrame !== frame) return false
-            bitmap.getPixels(pixels, 0, width, x, y, width, rows)
+            if (diagnosticFrame !== frame && (bitmap !== back || diagnosticBackSequence != frame.sequence)) {
+                return false
+            }
+            for (index in 0 until rows) {
+                val row = y + diagnosticRow(index, rows, height)
+                bitmap.getPixels(pixels, index * width, width, x, row, width, 1)
+            }
             return true
         } finally {
             frameMutex.unlock()
@@ -1210,6 +1215,7 @@ internal class UniFfiRemoteSession(
                 paintSoftwareFrame(connected, emptyList(), forceBaseline = true, upload = false)
             }
             vulkan.present(viewport, decoded = true)
+            diagnosticBackSequence = null
             diagnosticFrame = null
             publishFrame(SessionEvent.Frame(++frameSequence, null, viewport, fromRemote = sequence != null))
             return true
@@ -1222,6 +1228,7 @@ internal class UniFfiRemoteSession(
         ) ?: return false
         vulkan?.present(viewport, decoded = false)
         val frame = SessionEvent.Frame(++frameSequence, bitmap, viewport, fromRemote = sequence != null)
+        diagnosticBackSequence = diagnosticFrame?.takeIf { it.bitmap === back }?.sequence
         diagnosticFrame = frame
         publishFrame(frame)
         return true
@@ -1242,6 +1249,7 @@ internal class UniFfiRemoteSession(
         val target = back ?: front ?: return null
         // Invalidate before the first possible write, including a failed or
         // preview-only paint that never publishes a new frame.
+        diagnosticBackSequence = null
         if (diagnosticFrame?.bitmap === target) diagnosticFrame = null
         val scale = displayScale.coerceAtLeast(1)
         // A rotated back buffer can start with stale pixels. A new viewport,
@@ -1368,6 +1376,8 @@ internal class UniFfiRemoteSession(
         val b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLACK)
         }
+        diagnosticBackSequence = null
+        diagnosticFrame = null
         front = a
         back = b
         backDamage = null

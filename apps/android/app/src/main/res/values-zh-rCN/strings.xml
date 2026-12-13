@@ -396,7 +396,8 @@
     <string name="session_debug_no_pixels">无像素更新</string>
     <string name="session_debug_received">收到的 RFB 更新/秒</string>
     <string name="session_debug_published">Core 发布更新/秒</string>
-    <string name="session_debug_presented">提交显示的不同画面（帧/秒）</string>
+    <string name="session_debug_presented">提交的不同画面（抽样帧/秒）</string>
+    <string name="session_debug_missed_samples">未采样的提交（次/秒）</string>
     <string name="session_debug_throughput">接收速度</string>
     <string name="session_debug_queue">接收队列（TCP）</string>
     <string name="session_debug_coalesced">Core 合并更新（次/秒）</string>

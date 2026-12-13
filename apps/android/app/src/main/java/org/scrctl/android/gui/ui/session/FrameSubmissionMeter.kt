@@ -8,17 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
-import java.nio.ByteBuffer
-import java.security.MessageDigest
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.scrctl.android.gui.session.FrameSamples
 import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.SessionEvent
 import org.scrctl.android.gui.session.UniFfiRemoteSession
@@ -44,26 +42,23 @@ internal class FrameSubmissionMeter(
     private val view: View,
     private val session: UniFfiRemoteSession,
 ) : ViewTreeObserver.OnPreDrawListener {
-    data class Snapshot(val distinct: Long?, val replaced: Long, val unmeasured: Long)
+    data class Snapshot(val distinct: Long, val replaced: Long, val measured: Long, val unmeasured: Long)
 
     private class DrawPass(var sample: Sample? = null)
     private data class Sample(
         val frame: SessionEvent.Frame, val x: Int, val y: Int, val width: Int, val height: Int,
     )
-    private data class Fingerprint(val width: Int, val height: Int, val digest: ByteArray)
 
     private var pass: DrawPass? = null
     private var closed = false
     private var lastSequence: Long? = null
-    private var lastFingerprint: Fingerprint? = null
-    private var lastFingerprintOrdinal = 0L
-    private var submitted = 0L
+    private var measured = 0L
     private var unmeasured = 0L
     private var sampling = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var distinct = 0L
     private var replaced = 0L
-    private val worker by lazy { FingerprintWorker() }
+    private val samples = FrameSamples()
 
     override fun onPreDraw(): Boolean {
         // Register before ViewRoot starts drawing; the canvas fills in the sample
@@ -84,7 +79,7 @@ internal class FrameSubmissionMeter(
     }
 
     fun snapshot(): Snapshot? =
-        if (lastSequence != null) Snapshot(distinct.takeIf { lastFingerprint != null }, replaced, unmeasured) else null
+        if (lastSequence != null) Snapshot(distinct, replaced, measured, unmeasured) else null
 
     fun record(frame: SessionEvent.Frame, left: Int, top: Int, right: Int, bottom: Int, canvas: Size) {
         val current = pass ?: return
@@ -110,7 +105,6 @@ internal class FrameSubmissionMeter(
             replaced += sequence - before - 1
         }
         lastSequence = sequence
-        val ordinal = ++submitted
         // Keep one work item, with no queue retaining old framebuffer objects.
         if (sampling) {
             unmeasured++
@@ -119,53 +113,22 @@ internal class FrameSubmissionMeter(
         sampling = true
         scope.launch {
             try {
-                val result = withContext(Dispatchers.Default) {
-                    worker.fingerprint(sample) { ensureActive() }
+                val changed = withContext(Dispatchers.Default) {
+                    samples.observe(sample.width, sample.height) { pixels, rows ->
+                        session.tryReadDiagnosticPixels(
+                            sample.frame, pixels, sample.x, sample.y, sample.width, sample.height, rows,
+                        )
+                    }
                 }
-                if (result != null) acceptFingerprint(ordinal, result) else unmeasured++
+                if (changed == null) {
+                    unmeasured++
+                } else {
+                    measured++
+                    if (changed) distinct++
+                }
             } finally {
                 sampling = false
             }
-        }
-    }
-
-    private fun acceptFingerprint(ordinal: Long, next: Fingerprint) {
-        val previous = lastFingerprint
-        if (ordinal != lastFingerprintOrdinal + 1) {
-            // The previous submitted buffer was unobserved; the next complete
-            // fingerprint becomes the baseline for subsequent comparisons.
-            unmeasured++
-        } else if (previous == null || previous.width != next.width || previous.height != next.height ||
-            !previous.digest.contentEquals(next.digest)
-        ) {
-            distinct++
-        }
-        lastFingerprintOrdinal = ordinal
-        lastFingerprint = next
-    }
-
-    private inner class FingerprintWorker {
-        private val hash = MessageDigest.getInstance("SHA-256")
-        private val bytes = ByteBuffer.allocate(128 * 1024)
-        private val integers = bytes.asIntBuffer()
-        private val pixels = IntArray(integers.capacity())
-
-        fun fingerprint(sample: Sample, checkActive: () -> Unit): Fingerprint? {
-            val width = sample.width
-            if (width > pixels.size) return null
-            val rowsPerRead = pixels.size / width
-            hash.reset()
-            for (row in 0 until sample.height step rowsPerRead) {
-                checkActive()
-                val rows = minOf(rowsPerRead, sample.height - row)
-                if (!session.tryReadDiagnosticPixels(sample.frame, pixels, sample.x, sample.y + row, width, rows)) {
-                    return null
-                }
-                integers.clear()
-                integers.put(pixels, 0, rows * width)
-                hash.update(bytes.array(), 0, rows * width * Int.SIZE_BYTES)
-            }
-            return Fingerprint(width, sample.height, hash.digest())
         }
     }
 }
