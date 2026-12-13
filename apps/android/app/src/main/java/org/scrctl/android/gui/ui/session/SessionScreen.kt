@@ -63,6 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
@@ -138,6 +139,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1085,8 +1087,9 @@ fun SessionScreen(
         LaunchedEffect(
             session,
             status,
-            zoom,
-            pan,
+            selectedDisplayId,
+            desktopScreens,
+            frame != null,
             remoteWidth,
             remoteHeight,
             canvasPixelWidth,
@@ -1099,24 +1102,29 @@ fun SessionScreen(
             ) {
                 return@LaunchedEffect
             }
-            delay(VIEWPORT_SETTLE_MS)
-            val rect = visibleServerRect(
-                zoom = zoom,
-                pan = pan,
-                bandWidth = canvasPixelWidth,
-                bandHeight = canvasPixelHeight,
-                screen = screenSizePx,
-                renderBounds = renderBounds,
-                serverWidth = remoteWidth,
-                serverHeight = remoteHeight,
-            )
-            session.setViewport(
-                rect[0],
-                rect[1],
-                rect[2],
-                rect[3],
-                renderBounds.width.roundToInt(),
-            )
+            if (frame == null) return@LaunchedEffect
+            // Keep up with sustained pans, coalescing intermediate positions
+            // without losing the final viewport when the gesture stops.
+            snapshotFlow { zoom to pan }.conflate().collect { (currentZoom, currentPan) ->
+                val rect = visibleServerRect(
+                    zoom = currentZoom,
+                    pan = currentPan,
+                    bandWidth = canvasPixelWidth,
+                    bandHeight = canvasPixelHeight,
+                    screen = screenSizePx,
+                    renderBounds = renderBounds,
+                    serverWidth = remoteWidth,
+                    serverHeight = remoteHeight,
+                )
+                session.setViewport(
+                    rect[0],
+                    rect[1],
+                    rect[2],
+                    rect[3],
+                    renderBounds.width.roundToInt(),
+                )
+                delay(VIEWPORT_SETTLE_MS)
+            }
         }
 
         if (!observing) {

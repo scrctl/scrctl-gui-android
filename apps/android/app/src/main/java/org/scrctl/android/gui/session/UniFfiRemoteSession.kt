@@ -141,6 +141,7 @@ internal class UniFfiRemoteSession(
     }
 
     private val displaySubscriptionMutex = Mutex()
+    private var subscribedArea: PixelBounds? = null
     private var subscriptionLayout: SessionEvent.DesktopLayout? = null
 
     private var pollJob: Job? = null
@@ -156,8 +157,8 @@ internal class UniFfiRemoteSession(
     private val backSyncPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
 
     // Server framebuffer size and the visible crop Android keeps in memory.
-    private var serverWidth = 0
-    private var serverHeight = 0
+    @Volatile private var serverWidth = 0
+    @Volatile private var serverHeight = 0
     private var viewportX = 0
     private var viewportY = 0
     private var viewportWidth = 0
@@ -219,8 +220,7 @@ internal class UniFfiRemoteSession(
     override suspend fun requestRecoveryFrame() {
         displaySubscriptionMutex.withLock {
             val current = session ?: return
-            if (previewSelectedDisplay == null) current.requestRefresh()
-            else refreshDisplaySubscription(current)
+            current.requestRefresh()
         }
     }
 
@@ -343,6 +343,7 @@ internal class UniFfiRemoteSession(
             previewCoverage = null
             previewLayout = null
             subscriptionLayout = null
+            subscribedArea = null
             cachedFrameGeneration = null
             previewSelectedDisplay = null
             previewDirty = false
@@ -696,6 +697,41 @@ internal class UniFfiRemoteSession(
         // to the desktop coordinates when its input encoding requires it.
         val screen = selectedScreen(subscriptionLayout)
         current.setViewport(0u, 0u, screen?.width?.toUShort() ?: 0u, screen?.height?.toUShort() ?: 0u)
+        subscribedArea = null
+    }
+
+    private suspend fun updateSubscription(
+        current: NativeSession, generation: Int, visible: PixelBounds, width: Int, height: Int,
+    ) {
+        displaySubscriptionMutex.withLock {
+            if (session !== current || disposed.get() || generation != previewDisplayGeneration.get() ||
+                previewSwitchingDisplay || !current.isAppleRemote() || width != serverWidth || height != serverHeight
+            ) return
+            val screen = selectedScreen(subscriptionLayout)
+            if (previewSelectedDisplay != null && screen == null) return
+            val display = PixelBounds(0, 0, screen?.width ?: width, screen?.height ?: height)
+            val previous = subscribedArea ?: display
+            val next = subscriptionFor(visible, display, previous)
+            if (next == previous) return
+            // A new pan must not cancel bookkeeping after the native write has completed.
+            try {
+                withContext(NonCancellable) {
+                    if (next == display && screen == null) {
+                        current.setViewport(0u, 0u, 0u, 0u)
+                    } else {
+                        current.setViewport(
+                            next.left.toUShort(), next.top.toUShort(), next.width.toUShort(), next.height.toUShort(),
+                        )
+                    }
+                    subscribedArea = next.takeUnless { it == display }
+                    Log.d(TAG, "Apple subscription $next")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Unable to update Apple viewport", error)
+            }
+        }
     }
 
     override suspend fun copyRegion(x: Int, y: Int, width: Int, height: Int): ByteArray {
@@ -773,50 +809,51 @@ internal class UniFfiRemoteSession(
         screenPixelWidth: Int,
     ) {
         val current = session ?: return
-        frameMutex.withLock {
+        val generation = previewDisplayGeneration.get()
+        val (widthAtStart, heightAtStart) = frameMutex.withLock {
             if (session !== current || disposed.get() || serverWidth <= 0 || serverHeight <= 0) return
-
-            val left = x.coerceIn(0, serverWidth - 1)
-            val top = y.coerceIn(0, serverHeight - 1)
-            val right = (x + width.coerceAtLeast(1)).coerceIn(left + 1, serverWidth)
-            val bottom = (y + height.coerceAtLeast(1)).coerceIn(top + 1, serverHeight)
-            val visibleWidth = right - left
-            val visibleHeight = bottom - top
+            serverWidth to serverHeight
+        }
+        val left = x.coerceIn(0, widthAtStart - 1)
+        val top = y.coerceIn(0, heightAtStart - 1)
+        val visible = PixelBounds(
+            left, top,
+            (x + width.coerceAtLeast(1)).coerceIn(left + 1, widthAtStart),
+            (y + height.coerceAtLeast(1)).coerceIn(top + 1, heightAtStart),
+        )
+        updateSubscription(current, generation, visible, widthAtStart, heightAtStart)
+        frameMutex.withLock {
+            if (session !== current || disposed.get() || generation != previewDisplayGeneration.get() ||
+                widthAtStart != serverWidth || heightAtStart != serverHeight
+            ) return
+            val visibleWidth = visible.width
             // One stored pixel per screen pixel keeps zoomed content sharp; the
             // budget guard coarsens only when a single viewport would be too large.
             var scale = (visibleWidth / screenPixelWidth.coerceAtLeast(1)).coerceAtLeast(1)
             // Keep a little slack around the visible area for panning, then align
             // outward to the sampling grid so server rectangles map without gaps.
             val margin = maxOf(64, visibleWidth / 12)
-            val expandedLeft = (left - margin).coerceAtLeast(0)
-            val expandedTop = (top - margin).coerceAtLeast(0)
-            val expandedRight = (right + margin).coerceAtMost(serverWidth)
-            val expandedBottom = (bottom + margin).coerceAtMost(serverHeight)
+            val expandedWidth = minOf(serverWidth, visibleWidth + 2 * margin)
+            val expandedHeight = minOf(serverHeight, visible.height + 2 * margin)
             while (scale < MAX_DISPLAY_SCALE &&
-                ceilDiv(expandedRight - expandedLeft, scale).toLong() *
-                ceilDiv(expandedBottom - expandedTop, scale) > MAX_VIEWPORT_PIXELS
+                ceilDiv(expandedWidth, scale).toLong() * ceilDiv(expandedHeight, scale) > MAX_VIEWPORT_PIXELS
             ) {
                 scale++
             }
-            val alignedLeft = (expandedLeft / scale) * scale
-            val alignedTop = (expandedTop / scale) * scale
-            val alignedRight = minOf(serverWidth, ceilDiv(expandedRight, scale) * scale)
-            val alignedBottom = minOf(serverHeight, ceilDiv(expandedBottom, scale) * scale)
-            val alignedWidth = alignedRight - alignedLeft
-            val alignedHeight = alignedBottom - alignedTop
-
-            val unchanged = alignedLeft == viewportX && alignedTop == viewportY &&
-                alignedWidth == viewportWidth && alignedHeight == viewportHeight &&
-                scale == displayScale && front != null
-            if (unchanged) return
+            val columns = cropAxis(visible.left, visible.right, serverWidth, margin, scale)
+            val rows = cropAxis(visible.top, visible.bottom, serverHeight, margin, scale)
+            val crop = PixelBounds(columns.first, rows.first, columns.last + 1, rows.last + 1)
+            val existing = PixelBounds(viewportX, viewportY, viewportX + viewportWidth, viewportY + viewportHeight)
+            if (front != null && canRetainCrop(existing, visible, crop, scale == displayScale)) return
             if (!installViewport(
                     serverWidth,
                     serverHeight,
-                    alignedLeft,
-                    alignedTop,
-                    alignedWidth,
-                    alignedHeight,
+                    crop.left,
+                    crop.top,
+                    crop.width,
+                    crop.height,
                     scale,
+                    reuseBuffers = true,
                 )
             ) {
                 _events.emit(
@@ -829,7 +866,7 @@ internal class UniFfiRemoteSession(
             viewportEmitted = false
             Log.d(
                 TAG,
-                "viewport ${alignedLeft},${alignedTop} ${alignedWidth}x$alignedHeight " +
+                "viewport $crop " +
                     "sampling 1/$scale",
             )
             if (!previewSwitchingDisplay && cachedFrameGeneration == previewDisplayGeneration.get()) {
@@ -848,8 +885,7 @@ internal class UniFfiRemoteSession(
             delay(FIRST_FRAME_REFRESH_MS)
             try {
                 displaySubscriptionMutex.withLock {
-                    if (previewSelectedDisplay == null) connected.requestRefresh()
-                    else refreshDisplaySubscription(connected)
+                    connected.requestRefresh()
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -894,7 +930,14 @@ internal class UniFfiRemoteSession(
                             refresh.cancel()
                         }
                     }
-                    is NativeEvent.Resized -> applySize(event.width.toInt(), event.height.toInt())
+                    is NativeEvent.Resized -> {
+                        applySize(event.width.toInt(), event.height.toInt())
+                        displaySubscriptionMutex.withLock {
+                            if (subscribedArea != null || previewSelectedDisplay != null) {
+                                refreshDisplaySubscription(connected)
+                            }
+                        }
+                    }
                     is NativeEvent.DesktopLayout -> {
                         val layout = SessionEvent.DesktopLayout(
                             width = event.width.toInt(),
@@ -922,13 +965,14 @@ internal class UniFfiRemoteSession(
                             val previousScreen = selectedScreen(previous)
                             subscriptionLayout = layout
                             val screen = selectedScreen(layout)
-                            // Core refreshes new layouts. Reapply a single-screen
-                            // subscription only if its former dimensions clipped it.
-                            if (screen != null && (screen != previousScreen ||
-                                    (previous != null && (
-                                        minOf(screen.width, layout.width) > minOf(screen.width, previous.width) ||
-                                            minOf(screen.height, layout.height) > minOf(screen.height, previous.height)
-                                        )))
+                            // A changed layout invalidates an old crop even if the selected
+                            // display still has the same dimensions.
+                            val unclipped = previous != null && screen != null && (
+                                minOf(screen.width, layout.width) > minOf(screen.width, previous.width) ||
+                                    minOf(screen.height, layout.height) > minOf(screen.height, previous.height)
+                                )
+                            if ((previous != layout && subscribedArea != null) ||
+                                (screen != null && (screen != previousScreen || unclipped))
                             ) {
                                 refreshDisplaySubscription(connected)
                             }
@@ -1055,13 +1099,18 @@ internal class UniFfiRemoteSession(
         width: Int,
         height: Int,
         scale: Int,
+        reuseBuffers: Boolean = false,
     ): Boolean {
         val bitmapWidth = ceilDiv(width, scale)
         val bitmapHeight = ceilDiv(height, scale)
         // Keep a small final image of the previous viewport if the new one
         // never becomes complete. Allocating the new canvas drops the old buffers.
         capturePreviewLocked()?.let { stagedPreview = it }
-        val allocated = withContext(Dispatchers.Default) {
+        // Never clear the published front. A changed crop repaints the entire
+        // back buffer before rotating it, even when storage can be reused.
+        val reuse = reuseBuffers && front?.width == bitmapWidth && front?.height == bitmapHeight &&
+            back?.width == bitmapWidth && back?.height == bitmapHeight
+        val allocated = reuse || withContext(Dispatchers.Default) {
             runCatching { allocate(bitmapWidth, bitmapHeight) }.isSuccess
         }
         if (!allocated) {
