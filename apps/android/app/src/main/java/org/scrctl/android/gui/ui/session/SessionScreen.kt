@@ -746,7 +746,7 @@ fun SessionScreen(
                 session.sendClipboard(content)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                val message = if (error is ClipboardEncodingException) R.string.session_clipboard_latin1_only
+                val message = if (error is ClipboardEncodingException) R.string.session_clipboard_invalid_text
                     else R.string.session_clipboard_send_failed
                 snackbarHostState.showSnackbar(context.getString(message))
             }
