@@ -8,6 +8,7 @@
 #include <array>
 #include <climits>
 #include <cstring>
+#include <cstddef>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -19,7 +20,11 @@ namespace {
 constexpr uint32_t shader[] =
 #include "dct_surface_spv.inc"
 ;
-static_assert(sizeof(ScrctlDctJob) == 136);
+static_assert(sizeof(ScrctlPackedDctJob) == 76);
+static_assert(offsetof(ScrctlPackedDctJob, dc) == 68);
+static_assert(offsetof(ScrctlPackedDctJob, chroma) == 72);
+constexpr uint32_t rangeBytes = 4 * sizeof(uint32_t);
+constexpr uint32_t quantBytes = 64;
 constexpr VkFormat bgra = VK_FORMAT_B8G8R8A8_UNORM;
 constexpr uint64_t timeout = 500000000; // Never block the viewer indefinitely on a lost window.
 
@@ -303,7 +308,7 @@ class Renderer {
         dl.bindingCount = 2;
         dl.pBindings = bindings;
         CHECK(vkCreateDescriptorSetLayout(device, &dl, nullptr, &descriptorLayout));
-        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 16};
+        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, rangeBytes + quantBytes};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = 1;
         pl.pSetLayouts = &descriptorLayout;
@@ -357,7 +362,7 @@ class Renderer {
         return true;
     }
 
-    bool recordDct(const ScrctlDctJob* jobs, uint32_t count) {
+    bool recordDct(const ScrctlPackedDctJob* jobs, uint32_t count, const uint8_t* quant) {
         if (!count) return true;
         auto& f = frames[active];
         auto& slot = compute[nextSlot++ % compute.size()];
@@ -394,6 +399,11 @@ class Renderer {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout, 0, 1,
                                 &slot.descriptors, 0, nullptr);
+        // Copy the table once per command buffer. Range updates only replace
+        // the first four words. The source byte array need not be aligned.
+        uint32_t table[quantBytes / sizeof(uint32_t)];
+        std::memcpy(table, quant, sizeof(table));
+        vkCmdPushConstants(cmd, pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, rangeBytes, sizeof(table), table);
         // Distinct jobs in a rectangle target disjoint tiles.
         uint32_t limit = std::min(properties.limits.maxComputeWorkGroupCount[0], UINT32_MAX / 8) * 8;
         for (uint32_t first = 0; first < count;) {
@@ -584,10 +594,10 @@ public:
         writing = true;
         return static_cast<uint8_t*>(frame.pixels.data);
     }
-    bool submit(uint64_t generation, const ScrctlDctJob* jobs, uint32_t count) {
+    bool submit(uint64_t generation, const ScrctlPackedDctJob* jobs, uint32_t count, const uint8_t* quant) {
         std::lock_guard lock(mutex);
         if (dead || !writing || writer != generation || generation != registration) return false;
-        if (!recordDct(jobs, count)) dead = true;
+        if (!recordDct(jobs, count, quant)) dead = true;
         return !dead;
     }
     bool finish(uint64_t generation) {
@@ -668,14 +678,14 @@ struct Registration {
     uint64_t generation;
 };
 
-const ScrctlDctCallbacks callbacks{
+const ScrctlPackedDctCallbacks callbacks{
     [](void* ctx, uint32_t w, uint32_t h) {
         auto& c = *static_cast<Registration*>(ctx);
         return c.renderer->begin(c.generation, w, h);
     },
-    [](void* ctx, const ScrctlDctJob* jobs, uint32_t n) -> uint8_t {
+    [](void* ctx, const ScrctlPackedDctJob* jobs, uint32_t n, const uint8_t* quant) -> uint8_t {
         auto& c = *static_cast<Registration*>(ctx);
-        return c.renderer->submit(c.generation, jobs, n);
+        return c.renderer->submit(c.generation, jobs, n, quant);
     },
     [](void* ctx) -> uint8_t {
         auto& c = *static_cast<Registration*>(ctx);
@@ -693,11 +703,11 @@ const ScrctlDctCallbacks callbacks{
 };
 
 struct CoreSymbols {
-    decltype(&scrctl_dct_register) registerDct{};
+    decltype(&scrctl_dct_register_packed) registerDct{};
     decltype(&scrctl_dct_discard) discard{};
     CoreSymbols() {
         if (void* lib = dlopen("librfb_ffi.so", RTLD_NOW | RTLD_LOCAL)) {
-            registerDct = reinterpret_cast<decltype(registerDct)>(dlsym(lib, "scrctl_dct_register"));
+            registerDct = reinterpret_cast<decltype(registerDct)>(dlsym(lib, "scrctl_dct_register_packed"));
             discard = reinterpret_cast<decltype(discard)>(dlsym(lib, "scrctl_dct_discard"));
         }
     }

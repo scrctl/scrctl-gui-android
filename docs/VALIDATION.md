@@ -10,6 +10,36 @@ This document summarizes completed acceptance and remaining boundaries, rather
 than intermediate debugging attempts. Hardware results retain their tested SDK
 revision: they are not a claim that every scenario was rerun on the current pin.
 
+## Adaptive DCT offline benchmark on Xiaomi 13 Ultra
+
+On 2026-12-15 an arm64 offline harness used the Core decoder and the Android
+Vulkan compute path on Adreno 740. Core baseline `4ba66a0` and Android
+`96b7da3` were compared with packed jobs and CPU handling of repeated and
+DC-only tiles. Core `e2e64be` also includes the second writeback change below.
+The harness bypassed app registration, networking and window presentation.
+
+Each comparison used A/B/B/A order. After three warmups per run we measured
+19 iterations at 1920 × 1080 or 11 at 3008 × 1692, reversing the backend
+order on alternate iterations. Values are medians of the two run medians
+in ms. The first and last decoded buffers matched the software output
+byte for byte in each case.
+
+| Synthetic full desktop input | Before | After |
+| --- | ---: | ---: |
+| 1080p, every eighth tile starts a new predictor | 4.92 | 2.41 |
+| 1080p, DC only | 4.86 | 2.98 |
+| 1080p, AC length 16 | 5.89 | 4.86 |
+| 1080p, AC length 48 | 10.07 | 7.82 |
+| 3008 × 1692, mixed AC lengths, first comparison | 16.87 | 14.39 |
+
+In a separate paired run on the same mixed input, filling CPU gaps and
+reading back the complete frame reduced the post-fence stage from 2.51 to
+1.73 ms and total decode from 14.29 to 13.27 ms. The software path took
+14.72 ms in the latter runs. It remained faster on simple 1080p repeats
+(1.91 ms). These results do not determine live frame rate or a universal
+backend preference. Signed APK integration, live sessions and other GPUs
+require independent verification.
+
 ## Foreground VNC session recovery on Xiaomi 13 Ultra
 
 Build 134 (GUI `27026a0`, Core `deb73e0`) was installed over build 133 with

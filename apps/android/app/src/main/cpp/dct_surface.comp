@@ -4,7 +4,7 @@ layout(local_size_x = 64) in;
 layout(binding = 0) readonly buffer Jobs { uint jobs[]; };
 layout(binding = 1) writeonly buffer Pixels { uint pixels[]; };
 
-layout(push_constant) uniform Range { uint first; uint count; uint width; uint height; };
+layout(push_constant) uniform Range { uint first; uint count; uint width; uint height; uint quant[16]; };
 shared int intermediate[512];
 
 int unpack16(uint value, uint halfIndex) {
@@ -55,12 +55,19 @@ void main() {
     uint groupTile = gl_LocalInvocationID.x / 8u;
     uint relative = gl_WorkGroupID.x * 8u + groupTile;
     uint tile = first + relative;
+    uint job = tile * 19u; // tile, 16 AC words, DC/reserved, Cb/Cr
     uint base = groupTile * 64u;
     bool activeTile = relative < count;
     int samples[8], transformed[8];
     if (activeTile) {
         for (uint row = 0u; row < 8u; ++row) {
-            samples[row] = unpack16(jobs[tile * 34u + 1u + row * 4u + lane / 2u], lane % 2u);
+            uint index = row * 2u + lane / 4u;
+            int offset = int(lane % 4u * 8u);
+            int value = bitfieldExtract(int(jobs[job + 1u + index]), offset, 8);
+            if (row == 0u && lane == 0u) value = unpack16(jobs[job + 17u], 0u);
+            int q = int(bitfieldExtract(quant[index], offset, 8));
+            // Match the wrapped i16 multiplication in the software decoder.
+            samples[row] = bitfieldExtract(value * q, 0, 16);
         }
         idct(samples, 512, 10, transformed);
         for (uint row = 0u; row < 8u; ++row) {
@@ -73,7 +80,7 @@ void main() {
             samples[col] = intermediate[base + lane * 8u + col];
         }
         idct(samples, 65536 + (128 << 17), 17, transformed);
-        uint chroma = jobs[tile * 34u + 1u + 32u];
+        uint chroma = jobs[job + 18u];
         int cb = clamp(128 + ((unpack16(chroma, 0u) + 4) >> 3), 0, 255) - 128;
         int cr = clamp(128 + ((unpack16(chroma, 1u) + 4) >> 3), 0, 255) - 128;
         int blue = ((cb * (7258 << 8)) + (1 << 19)) >> 20;
@@ -81,7 +88,7 @@ void main() {
         int red = ((cr * (5743 << 8)) + (1 << 19)) >> 20;
         for (uint col = 0u; col < 8u; ++col) {
             uint cols = (width + 7u) / 8u;
-            uint location = jobs[tile * 34u];
+            uint location = jobs[job];
             uint x = (location % cols) * 8u + col;
             uint y = (location / cols) * 8u + lane;
             if (x < width && y < height) {
