@@ -227,6 +227,14 @@ fun SessionScreen(
     var clipboardFetch by remember(session) { mutableStateOf<Job?>(null) }
     var clipboardFetchRequested by remember(session) { mutableStateOf(false) }
     var clipboardSendRequested by remember(session) { mutableStateOf(false) }
+    var typingRequested by remember(session) { mutableStateOf(false) }
+    var keyboardPreview by remember(session) { mutableStateOf<KeyboardPreview?>(null) }
+
+    fun dismissTyping() {
+        typingRequested = false
+        keyboardPreview?.sending?.cancel()
+        keyboardPreview = null
+    }
 
     var status by remember { mutableStateOf(SessionStatus.Connecting) }
     var remoteWidth by remember { mutableIntStateOf(0) }
@@ -337,6 +345,7 @@ fun SessionScreen(
         session.setObserveMode(enabled)
         observing = enabled
         if (enabled) {
+            dismissTyping()
             keyboardActive = false
             modifiers = 0
             showClipboardDialog = false
@@ -484,6 +493,7 @@ fun SessionScreen(
                     status = SessionStatus.Failed
                 }
                 SessionEvent.Connecting -> {
+                    dismissTyping()
                     connectionProgress.start(login.usingGuestAccess, SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     needsMacSessionChoice = false
@@ -683,6 +693,7 @@ fun SessionScreen(
                 is SessionEvent.FileTransfer,
                 -> Unit
                 is SessionEvent.Disconnected -> {
+                    dismissTyping()
                     connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     clipboard.reset()
@@ -699,6 +710,7 @@ fun SessionScreen(
                     )
                 }
                 is SessionEvent.Failed -> {
+                    dismissTyping()
                     connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     clipboard.reset()
@@ -757,6 +769,24 @@ fun SessionScreen(
     // A popup owns its own window. Wait for the session to regain focus before
     // requesting the clipboard so an immediate reply can be copied.
     val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(session, typingRequested, windowFocused) {
+        if (!typingRequested || !windowFocused || !view.hasWindowFocus()) return@LaunchedEffect
+        typingRequested = false
+        if (observing || status != SessionStatus.Connected || isExiting || !foreground) return@LaunchedEffect
+        val target = session.keyboardInput() ?: return@LaunchedEffect
+        val content = runCatching { clipboard.localText() }.getOrNull().orEmpty()
+        if (typingIssue(content) == TypingIssue.TooLong) {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.session_type_too_long, TYPING_LIMIT))
+            }
+            return@LaunchedEffect
+        }
+        modifiers = 0
+        keyboardActive = false
+        taps.cancel()
+        twoFingerTaps.cancel()
+        keyboardPreview = KeyboardPreview(content, target)
+    }
     LaunchedEffect(session, clipboardSendRequested, windowFocused) {
         if (!clipboardSendRequested || !windowFocused || !view.hasWindowFocus()) return@LaunchedEffect
         clipboardSendRequested = false
@@ -793,6 +823,7 @@ fun SessionScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
+                    dismissTyping()
                     clipboardFetchRequested = false
                     clipboardSendRequested = false
                     clipboardFetch?.cancel()
@@ -1307,6 +1338,7 @@ fun SessionScreen(
                 clipboardSharing = clipboardSharing,
                 onClipboardSharingChange = ::setClipboardSharing,
                 onSendClipboard = { clipboardSendRequested = true },
+                onTypeClipboard = { typingRequested = true },
                 onCopyClipboard = {
                     clipboardFetch?.cancel()
                     clipboardFetchRequested = true
@@ -1487,6 +1519,9 @@ fun SessionScreen(
         )
     }
 
+    if (!observing && !isExiting && foreground && status == SessionStatus.Connected) {
+        keyboardPreview?.let { KeyboardTypingDialog(it, onDismiss = ::dismissTyping) }
+    }
     if (!observing && showClipboardDialog && status == SessionStatus.Connected) {
         ClipboardComposeDialog(
             onDismiss = { showClipboardDialog = false },

@@ -212,6 +212,14 @@
     <string name="editor_shared_clipboard_hint">Automatically exchange clipboard text, including when the remote computer requests it. Manual transfers are always available.</string>
     <string name="session_clipboard_settings_failed">Could not update clipboard sharing.</string>
     <string name="session_clipboard_send_local">Send Local Clipboard</string>
+    <string name="session_clipboard_type">Simulate Keyboard Input</string>
+    <string name="session_type">Type</string>
+    <string name="session_typing">Typing…</string>
+    <string name="session_type_hint">Review the text and check the focused remote field. Some consoles support only US keyboard layouts.</string>
+    <string name="session_type_warning">Line breaks press Enter and may run commands. Tabs may move focus to another field.</string>
+    <string name="session_type_too_long">Use at most %1$d characters. Nothing was typed.</string>
+    <string name="session_type_invalid">Remove unsupported control or invalid characters before typing.</string>
+    <string name="session_type_failed">Typing stopped. Check the remote field before trying again. Some text may already have been typed.</string>
     <string name="session_clipboard_copy_remote">Copy Remote Clipboard</string>
     <string name="session_clipboard_empty">Local clipboard has no text.</string>
     <string name="session_clipboard_requesting">Requesting remote clipboard…</string>

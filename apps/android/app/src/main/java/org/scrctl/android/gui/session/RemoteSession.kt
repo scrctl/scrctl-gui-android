@@ -55,6 +55,9 @@ interface RemoteSession {
 
     fun sendKey(keysym: Int, pressed: Boolean)
 
+    /** Bound to the current transport and control mode. Never follows a reconnect. */
+    fun keyboardInput(): KeyboardInput? = null
+
     suspend fun sendClipboard(text: String, automatic: Boolean = false)
 
     suspend fun setClipboardSharing(enabled: Boolean)

@@ -33,6 +33,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -144,7 +145,7 @@ internal class UniFfiRemoteSession(
     private var subscribedArea: PixelBounds? = null
     private var subscriptionLayout: SessionEvent.DesktopLayout? = null
 
-    private var pollJob: Job? = null
+    @Volatile private var pollJob: Job? = null
 
     // Rotating framebuffer pair. Written only by the poller; handed to the UI as
     // immutable-by-contract [SessionEvent.Frame] snapshots. Bitmaps use the
@@ -529,9 +530,44 @@ internal class UniFfiRemoteSession(
     }
 
     override fun sendKey(keysym: Int, pressed: Boolean) {
-        enqueueInput(userInput = true) { current ->
-            current.sendKey(down = pressed, keysym = keysym.toUInt())
-            if (pressed) heldKeys.add(keysym) else heldKeys.remove(keysym)
+        enqueueInput(userInput = true) { current -> sendKey(current, keysym, pressed) }
+    }
+
+    private suspend fun sendKey(current: NativeSession, keysym: Int, pressed: Boolean) {
+        current.sendKey(down = pressed, keysym = keysym.toUInt())
+        if (pressed) heldKeys.add(keysym) else heldKeys.remove(keysym)
+    }
+
+    override fun keyboardInput(): KeyboardInput? {
+        val mode = inputMode
+        val current = session ?: return null
+        val reader = pollJob ?: return null
+        fun connected() = !disposed.get() && !mode.observing && inputMode === mode &&
+            session === current && pollJob === reader && reader.isActive
+        if (!connected()) return null
+        return KeyboardInput { keysym, modifier ->
+            val caller = currentCoroutineContext()[Job]
+            fun active() = caller?.isActive != false && connected()
+            if (!active()) return@KeyboardInput false
+            val done = CompletableDeferred<Boolean>()
+            // Await each whole stroke. The queue never holds the preview or a backlog of characters.
+            val queued = inputQueue.trySend {
+                try {
+                    if (!active() || heldKeys.isNotEmpty() || heldPointer != null) {
+                        done.complete(false)
+                    } else {
+                        inputTarget = current
+                        lastUserInputAt = SystemClock.elapsedRealtime()
+                        done.complete(pressKeyboardKey(keysym, modifier, ::active) { key, down ->
+                            sendKey(current, key, down)
+                        })
+                    }
+                } catch (_: Exception) {
+                    // Never include typed characters or native error details in a log.
+                    done.complete(false)
+                }
+            }
+            queued.isSuccess && done.await()
         }
     }
 

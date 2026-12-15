@@ -128,6 +128,7 @@ internal fun SessionToolbar(
     clipboardSharing: Boolean,
     onClipboardSharingChange: (Boolean) -> Unit,
     onSendClipboard: () -> Unit,
+    onTypeClipboard: () -> Unit,
     onCopyClipboard: () -> Unit,
     onComposeClipboardText: () -> Unit,
     macTarget: Boolean,
@@ -205,6 +206,11 @@ internal fun SessionToolbar(
             enabled = connected,
             submenu = buildList {
                 add(SessionAction(stringResource(R.string.session_clipboard_send_local), enabled = !observing, onClick = onSendClipboard))
+                add(SessionAction(
+                    stringResource(R.string.session_clipboard_type),
+                    enabled = connected && !observing,
+                    onClick = onTypeClipboard,
+                ))
                 add(SessionAction(stringResource(R.string.session_clipboard_copy_remote), onClick = onCopyClipboard))
                 add(SessionAction(
                     stringResource(R.string.editor_shared_clipboard),

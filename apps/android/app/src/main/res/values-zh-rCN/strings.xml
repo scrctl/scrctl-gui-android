@@ -212,6 +212,14 @@
     <string name="editor_shared_clipboard_hint">自动同步文本，并允许远程电脑请求本地剪贴板。关闭后仍可手动发送和获取。</string>
     <string name="session_clipboard_settings_failed">无法更新剪贴板共享设置。</string>
     <string name="session_clipboard_send_local">发送本地剪贴板</string>
+    <string name="session_clipboard_type">模拟键盘输入</string>
+    <string name="session_type">输入</string>
+    <string name="session_typing">正在输入…</string>
+    <string name="session_type_hint">请确认远端输入焦点和键盘布局，再检查下方文本。部分控制台仅支持美式键盘。</string>
+    <string name="session_type_warning">换行会按下回车，可能执行命令。制表符会按下 Tab，可能切换输入焦点。</string>
+    <string name="session_type_too_long">最多输入 %1$d 个字符。未发送任何按键。</string>
+    <string name="session_type_invalid">请先移除不支持的控制字符或无效字符。</string>
+    <string name="session_type_failed">输入已停止。部分文本可能已输入，请先检查远端内容再重试。</string>
     <string name="session_clipboard_copy_remote">复制远程剪贴板</string>
     <string name="session_clipboard_empty">本地剪贴板中没有文本。</string>
     <string name="session_clipboard_requesting">正在请求远程剪贴板…</string>
