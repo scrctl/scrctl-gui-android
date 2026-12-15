@@ -122,6 +122,9 @@ import org.scrctl.android.gui.data.RemotePlatform
 import org.scrctl.android.gui.data.SessionPointerMode
 import org.scrctl.android.gui.data.SshKey
 import org.scrctl.android.gui.session.ClipboardEncodingException
+import org.scrctl.android.gui.session.CredentialChallenge
+import org.scrctl.android.gui.session.proxmoxAccount
+import org.scrctl.android.gui.ui.common.ProxmoxLoginDialog
 import org.scrctl.android.gui.session.SessionClipboard
 import org.scrctl.android.gui.session.MacSessionChoice
 import org.scrctl.android.gui.session.RemoteSession
@@ -1112,7 +1115,15 @@ fun SessionScreen(
     }
 
     login.challenge?.let { required ->
-        CredentialDialog(
+        if (login.attempt.isProxmox) ProxmoxLoginDialog(
+            account = login.attempt.proxmoxAccount,
+            expired = required == CredentialChallenge.Rejected,
+            onCancel = exitSession,
+            onAuthenticated = {
+                login.proxmoxAuthenticated()
+                status = SessionStatus.Connecting
+            },
+        ) else CredentialDialog(
             challenge = required,
             endpoint = connection.address,
             initialUsername = login.attempt.username,

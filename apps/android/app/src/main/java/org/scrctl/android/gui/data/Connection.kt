@@ -15,7 +15,7 @@ enum class ConnectionAccent {
 }
 
 enum class ConnectionProtocol {
-    Vnc, SpiceTls, Unsupported;
+    Vnc, SpiceTls, Proxmox, Unsupported;
 
     companion object {
         fun fromStored(value: String): ConnectionProtocol =
@@ -54,18 +54,26 @@ data class Connection(
     val keepScreenAwake: Boolean = false,
     val protocol: ConnectionProtocol = ConnectionProtocol.Vnc,
     val spiceCaPem: String? = null,
+    val proxmoxVmId: Int? = null,
+    val proxmoxFingerprint: String? = null,
 ) {
-    val isSpice: Boolean get() = protocol == ConnectionProtocol.SpiceTls
+    val isProxmox: Boolean get() = protocol == ConnectionProtocol.Proxmox
+    val isSpice: Boolean get() = isProxmox || protocol == ConnectionProtocol.SpiceTls
 
     val unsupportedSpiceTunnel: Boolean
         get() = isSpice && (ssh != null || !wireGuardConfig.isNullOrBlank() || !openVpnConfig.isNullOrBlank())
 
     val address: String
-        get() = if (isSpice) "SPICE TLS · $host:$port" else "$host:$port"
+        get() = when {
+            isProxmox -> "PVE · VM $proxmoxVmId · $host:$port"
+            isSpice -> "SPICE TLS · $host:$port"
+            else -> "$host:$port"
+        }
 
     companion object {
         const val DEFAULT_VNC_PORT = 5900
         const val DEFAULT_SPICE_TLS_PORT = 5901
+        const val DEFAULT_PROXMOX_PORT = 8006
     }
 }
 
@@ -77,6 +85,8 @@ internal fun looksLikeSpiceCa(text: String): Boolean {
 
 internal fun Connection.sameEndpoint(other: Connection): Boolean =
     protocol == other.protocol && port == other.port &&
+        (!isProxmox || (proxmoxVmId == other.proxmoxVmId && username == other.username &&
+            proxmoxFingerprint == other.proxmoxFingerprint)) &&
         host.trim().removeSuffix(".").equals(other.host.trim().removeSuffix("."), ignoreCase = true)
 
 /** A supplied account must match before using a saved server's password and tunnel. */

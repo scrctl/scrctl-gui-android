@@ -85,6 +85,7 @@ class ConnectionStore(
 
     @Synchronized
     fun rememberLogin(source: Connection): Boolean {
+        if (source.isProxmox) return false
         val current = find(source.id) ?: _connections.value.matchingEndpoint(source) ?: source
         if (!current.sameEndpoint(source)) return false
         val updated = current.copy(username = source.username, vncPassword = source.vncPassword)
@@ -122,7 +123,7 @@ class ConnectionStore(
     }
 
     private fun Connection.cursorModeKey(): String =
-        (if (isSpice) "spice+tls:" else "") + "${host.trim().removeSuffix(".").lowercase()}:$port"
+        if (isProxmox) "pve:$id" else (if (isSpice) "spice+tls:" else "") + "${host.trim().removeSuffix(".").lowercase()}:$port"
 
     fun setPreferredDisplay(id: String, displayId: Int?) {
         updateConnection(id) { connection ->
@@ -226,7 +227,6 @@ class ConnectionStore(
                 .put("protocol", connection.protocol.name)
                 .put("port", connection.port)
                 .put("username", connection.username)
-                .put("vncPassword", connection.vncPassword)
                 .put("quality", connection.quality.name)
                 .put("frameUpdatePolicy", connection.frameUpdatePolicy.name)
                 .put("zoomEnabled", connection.zoomEnabled)
@@ -237,7 +237,7 @@ class ConnectionStore(
                 .put("platform", connection.platform.name)
                 .put("disconnectAction", connection.disconnectAction.name)
                 .put("rememberSelectedDisplay", connection.rememberSelectedDisplay)
-            if (connection.isSpice) connection.spiceCaPem?.let { item.put("spiceCaPem", it) }
+            item.putProtocolFields(connection)
             connection.preferredDisplayId?.let { item.put("preferredDisplayId", it) }
             connection.accent?.let { item.put("accent", it.name) }
             connection.wireGuardConfig?.let { item.put("wireGuardConfig", it) }
@@ -304,12 +304,16 @@ class ConnectionStore(
                         },
                         host = item.getString("host"),
                         protocol = protocol,
-                        spiceCaPem = item.optString("spiceCaPem").takeIf { it.isNotBlank() },
-                        port = item.optInt("port", if (protocol == ConnectionProtocol.SpiceTls) {
-                            Connection.DEFAULT_SPICE_TLS_PORT
-                        } else Connection.DEFAULT_VNC_PORT),
+                        spiceCaPem = item.optString("spiceCaPem").takeIf { protocol == ConnectionProtocol.SpiceTls && it.isNotBlank() },
+                        proxmoxVmId = item.optInt("proxmoxVmId").takeIf { protocol == ConnectionProtocol.Proxmox && it > 0 },
+                        proxmoxFingerprint = item.optString("proxmoxFingerprint").takeIf { protocol == ConnectionProtocol.Proxmox && it.isNotBlank() },
+                        port = item.optInt("port", when (protocol) {
+                            ConnectionProtocol.Proxmox -> Connection.DEFAULT_PROXMOX_PORT
+                            ConnectionProtocol.SpiceTls -> Connection.DEFAULT_SPICE_TLS_PORT
+                            else -> Connection.DEFAULT_VNC_PORT
+                        }),
                         username = item.optString("username"),
-                        vncPassword = item.optString("vncPassword"),
+                        vncPassword = if (protocol == ConnectionProtocol.Proxmox) "" else item.optString("vncPassword"),
                         wireGuardConfig = item.optString("wireGuardConfig").takeIf { it.isNotBlank() },
                         openVpnConfig = item.optString("openVpnConfig").takeIf { it.isNotBlank() },
                         quality = runCatching {
@@ -443,4 +447,15 @@ private fun sampleConnections(now: Long = System.currentTimeMillis()): List<Conn
             lastConnectedAt = now - 3 * 24 * hour,
         ),
     )
+}
+
+/** PVE accounts and console tickets never use the saved VNC/SPICE secret field. */
+internal fun JSONObject.putProtocolFields(connection: Connection) {
+    if (connection.isProxmox) {
+        connection.proxmoxVmId?.let { put("proxmoxVmId", it) }
+        connection.proxmoxFingerprint?.let { put("proxmoxFingerprint", it) }
+    } else {
+        put("vncPassword", connection.vncPassword)
+        if (connection.isSpice) connection.spiceCaPem?.let { put("spiceCaPem", it) }
+    }
 }

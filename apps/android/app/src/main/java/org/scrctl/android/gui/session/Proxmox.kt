@@ -1,0 +1,64 @@
+package org.scrctl.android.gui.session
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.scrctl.android.gui.data.Connection
+import uniffi.rfb_ffi.ProxmoxClient
+import uniffi.rfb_ffi.SessionFailure
+import uniffi.rfb_ffi.SessionFailureKind
+import uniffi.rfb_ffi.SpiceViewerFile
+
+/** Neither a host alias nor another realm may reuse a login or certificate decision. */
+internal data class ProxmoxAccount(
+    val host: String,
+    val port: Int,
+    val username: String,
+    val fingerprint: String? = null,
+) {
+    val valid: Boolean
+        get() = host.isNotBlank() && !host.any { it.isWhitespace() || it in "/?#@" } &&
+            port in 1..65535 && username.indexOf('@') > 0 && !username.endsWith('@') &&
+            !username.any(Char::isWhitespace)
+}
+
+internal enum class ProxmoxTrust { Accepted, Confirm, Changed }
+
+internal fun ProxmoxAccount.checkCertificate(observed: String?, editing: Boolean): ProxmoxTrust = when {
+    fingerprint == observed -> ProxmoxTrust.Accepted
+    !editing -> ProxmoxTrust.Changed
+    else -> ProxmoxTrust.Confirm
+}
+
+internal val Connection.proxmoxAccount: ProxmoxAccount
+    get() = ProxmoxAccount(host, port, username, proxmoxFingerprint)
+
+internal val Exception.proxmoxAuthenticationFailed: Boolean
+    get() = this is SessionFailure.Session && kind == SessionFailureKind.AUTHENTICATION_FAILED
+
+internal class ProxmoxLoginRequired(val expired: Boolean) : Exception()
+
+/**
+ * Process-only logins shared by the library and detached session windows. Serialize
+ * replacement with console requests to avoid closing a UniFFI handle in use.
+ */
+internal object ProxmoxSessions {
+    private val lock = Mutex()
+    private val clients = LinkedHashMap<ProxmoxAccount, ProxmoxClient>(8, 0.75f, true)
+
+    suspend fun remember(account: ProxmoxAccount, client: ProxmoxClient) = lock.withLock {
+        clients.put(account, client)?.close()
+        if (clients.size > 8) clients.remove(clients.keys.first())?.close()
+    }
+
+    suspend fun open(connection: Connection): SpiceViewerFile = lock.withLock {
+        val account = connection.proxmoxAccount
+        val client = clients[account] ?: throw ProxmoxLoginRequired(expired = false)
+        try {
+            client.openConsole(checkNotNull(connection.proxmoxVmId).toUInt())
+        } catch (error: SessionFailure.Session) {
+            if (!error.proxmoxAuthenticationFailed) throw error
+            clients.remove(account)?.close()
+            throw ProxmoxLoginRequired(expired = true)
+        }
+    }
+}

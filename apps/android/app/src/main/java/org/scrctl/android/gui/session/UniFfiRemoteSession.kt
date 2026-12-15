@@ -333,8 +333,31 @@ internal class UniFfiRemoteSession(
         }
         val connected = try {
             if (spice) {
-                if (viewer != null) attempt.connectSpiceFile(viewer, spiceReadOnly)
-                else connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
+                when {
+                    viewer != null -> attempt.connectSpiceFile(viewer, spiceReadOnly)
+                    connection.isProxmox -> {
+                        // Each retry needs a fresh console ticket. Only the login survives.
+                        val console = try {
+                            ProxmoxSessions.open(connection)
+                        } catch (login: ProxmoxLoginRequired) {
+                            val challenge = if (login.expired) CredentialChallenge.Rejected else CredentialChallenge.MissingPassword
+                            _events.emit(SessionEvent.Failed(context.getString(R.string.pve_login), challenge))
+                            return
+                        } catch (error: SessionFailure.Session) {
+                            val network = error.kind == SessionFailureKind.NETWORK || error.kind == SessionFailureKind.CONNECTION_REFUSED
+                            val reason = if (network) R.string.pve_unreachable else R.string.pve_console_failed
+                            _events.emit(SessionEvent.Failed(context.getString(reason), retryable = network))
+                            return
+                        }
+                        try {
+                            if (disposed.get()) return
+                            attempt.connectSpiceFile(console, spiceReadOnly)
+                        } finally {
+                            console.close()
+                        }
+                    }
+                    else -> connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
+                }
             } else {
                 attempt.connect(checkNotNull(config), target)
             }
@@ -1565,11 +1588,13 @@ internal class UniFfiRemoteSession(
 
     private fun failureEvent(error: Exception): SessionEvent.Failed = when (error) {
         is SessionFailure.Session -> failureEvent(error.kind, failureText(error.kind, error.reason))
-        else -> SessionEvent.Failed(error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName)
+        else -> if (connection.isProxmox) SessionEvent.Failed(context.getString(R.string.pve_console_failed))
+            else SessionEvent.Failed(error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName)
     }
 
     private fun failureEvent(kind: SessionFailureKind, reason: String): SessionEvent.Failed {
         if (spice && (kind == SessionFailureKind.AUTHENTICATION_FAILED || kind == SessionFailureKind.MISSING_PASSWORD)) {
+            if (connection.isProxmox) return SessionEvent.Failed(context.getString(R.string.pve_console_rejected))
             val message = if (viewer != null) R.string.spice_file_expired else R.string.spice_ticket_rejected
             return SessionEvent.Failed(context.getString(message), ticketRejected = true)
         }
@@ -1590,7 +1615,7 @@ internal class UniFfiRemoteSession(
         SessionFailureKind.MAC_SESSION_CHOICE_REQUIRED -> context.getString(R.string.session_mac_choice_hint)
         SessionFailureKind.MAC_CREDENTIALS_REQUIRED -> context.getString(R.string.session_auth_required)
         SessionFailureKind.MAC_GUEST_REQUEST_FAILED -> context.getString(R.string.session_mac_guest_rejected)
-        SessionFailureKind.UNKNOWN -> reason
+        SessionFailureKind.UNKNOWN -> if (connection.isProxmox) context.getString(R.string.pve_console_failed) else reason
         SessionFailureKind.NETWORK -> context.getString(R.string.session_failure_network)
         SessionFailureKind.CONNECTION_REFUSED ->
             context.getString(R.string.session_failure_connection_refused)

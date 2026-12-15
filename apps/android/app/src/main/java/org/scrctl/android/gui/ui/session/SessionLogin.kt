@@ -27,11 +27,17 @@ internal class SessionLogin(connection: Connection, asGuest: Boolean = false) {
 
     fun retry(username: String, password: String, remember: Boolean) {
         val required = challenge ?: return
-        if (password.isEmpty() || (required.requiresUsername && username.isBlank())) return
+        if (attempt.isProxmox || password.isEmpty() || (required.requiresUsername && username.isBlank())) return
         challenge = null
         usingGuestAccess = false
         rememberLogin = remember
         attempt = attempt.copy(username = username.trim(), vncPassword = password)
+        generation++
+    }
+
+    fun proxmoxAuthenticated() {
+        check(attempt.isProxmox && challenge != null)
+        challenge = null
         generation++
     }
 

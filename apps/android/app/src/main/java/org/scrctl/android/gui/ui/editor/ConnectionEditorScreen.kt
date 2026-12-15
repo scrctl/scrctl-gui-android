@@ -87,6 +87,9 @@ import org.scrctl.android.gui.data.ConnectionGroup
 import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.SshAuthMode
+import org.scrctl.android.gui.session.ProxmoxAccount
+import org.scrctl.android.gui.session.proxmoxAccount
+import org.scrctl.android.gui.ui.common.ProxmoxLoginDialog
 import org.scrctl.android.gui.ui.common.label
 import org.scrctl.android.gui.ui.common.summary
 import org.scrctl.android.gui.data.SshCredentials
@@ -116,23 +119,37 @@ fun ConnectionEditorScreen(
     val editorKey = connection?.id ?: initialDraft?.id
     var name by rememberSaveable(editorKey) { mutableStateOf(seed?.name.orEmpty()) }
     var accent by rememberSaveable(editorKey) { mutableStateOf(seed?.accent) }
-    var host by rememberSaveable(editorKey) { mutableStateOf(seed?.host.orEmpty()) }
+    val pveSeed = seed?.takeIf { it.isProxmox }
+    var directHost by rememberSaveable(editorKey) { mutableStateOf(seed?.takeUnless { it.isProxmox }?.host.orEmpty()) }
+    var pveHost by rememberSaveable(editorKey) { mutableStateOf(pveSeed?.host.orEmpty()) }
+    var pvePort by rememberSaveable(editorKey) {
+        mutableStateOf((pveSeed?.port ?: Connection.DEFAULT_PROXMOX_PORT).toString())
+    }
+    var pveUser by rememberSaveable(editorKey) { mutableStateOf(pveSeed?.username.orEmpty()) }
+    var choosingVm by remember(editorKey) { mutableStateOf(false) }
     var protocol by rememberSaveable(editorKey) { mutableStateOf(seed?.protocol ?: ConnectionProtocol.Vnc) }
-    val spice = protocol == ConnectionProtocol.SpiceTls
+    val pve = protocol == ConnectionProtocol.Proxmox
+    val directSpice = protocol == ConnectionProtocol.SpiceTls
+    val spice = directSpice || pve
+    val host = if (pve) pveHost else directHost
     // Switching protocol never reuses the other endpoint's port or secret.
     val vncSeed = seed?.takeIf { it.protocol == ConnectionProtocol.Vnc }
-    val spiceSeed = seed?.takeIf { it.isSpice }
+    val spiceSeed = seed?.takeIf { it.protocol == ConnectionProtocol.SpiceTls }
     var vncPort by rememberSaveable(editorKey) {
         mutableStateOf((vncSeed?.port ?: Connection.DEFAULT_VNC_PORT).toString())
     }
     var tlsPort by rememberSaveable(editorKey) {
         mutableStateOf((spiceSeed?.port ?: Connection.DEFAULT_SPICE_TLS_PORT).toString())
     }
-    val port = if (spice) tlsPort else vncPort
+    val port = when {
+        pve -> pvePort
+        directSpice -> tlsPort
+        else -> vncPort
+    }
     var vncPassword by rememberSaveable(editorKey) { mutableStateOf(vncSeed?.vncPassword.orEmpty()) }
     var spiceTicket by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.vncPassword.orEmpty()) }
     var spiceCa by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.spiceCaPem.orEmpty()) }
-    val invalidCa = spice && !looksLikeSpiceCa(spiceCa)
+    val invalidCa = directSpice && !looksLikeSpiceCa(spiceCa)
     var quality by rememberSaveable(editorKey) {
         mutableStateOf(seed?.quality ?: QualityPreset.Balanced)
     }
@@ -149,7 +166,12 @@ fun ConnectionEditorScreen(
     var platform by rememberSaveable(editorKey) { mutableStateOf(seed?.platform ?: RemotePlatform.Other) }
     var sharedClipboard by rememberSaveable(editorKey) { mutableStateOf(vncSeed?.sharedClipboard ?: true) }
     var spiceClipboard by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.sharedClipboard == true) }
-    val sharing = if (spice) spiceClipboard else sharedClipboard
+    var pveClipboard by rememberSaveable(editorKey) { mutableStateOf(pveSeed?.sharedClipboard == true) }
+    val sharing = when {
+        pve -> pveClipboard
+        directSpice -> spiceClipboard
+        else -> sharedClipboard
+    }
     var keepScreenAwake by rememberSaveable(editorKey) {
         mutableStateOf(seed?.keepScreenAwake ?: false)
     }
@@ -161,7 +183,7 @@ fun ConnectionEditorScreen(
     }
     var remoteScaleMenuOpen by remember { mutableStateOf(false) }
     var username by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.username.orEmpty())
+        mutableStateOf(vncSeed?.username.orEmpty())
     }
     var groupId by rememberSaveable(editorKey) { mutableStateOf(seed?.groupId) }
     var groupMenuExpanded by remember { mutableStateOf(false) }
@@ -272,10 +294,10 @@ fun ConnectionEditorScreen(
         }
     }
 
-    val nameError = if (name.isBlank()) R.string.editor_error_required else null
+    val nameError = if (!pve && name.isBlank()) R.string.editor_error_required else null
     val hostError = when {
         host.isBlank() -> R.string.editor_error_required
-        host.any(Char::isWhitespace) || "://" in host -> R.string.editor_error_host
+        host.any(Char::isWhitespace) || "://" in host || (pve && host.any { it in "/?#@" }) -> R.string.editor_error_host
         else -> null
     }
     val portNumber = port.toIntOrNull()
@@ -308,7 +330,11 @@ fun ConnectionEditorScreen(
     val spiceTunnel = spice && (sshEnabled || hasWireGuard || hasOpenVpn)
     val tunnelConflict = wireGuardConflict || openVpnConflict || spiceTunnel
 
-    val onSaveClick: () -> Unit = {
+    val account = ProxmoxAccount(host.trim(), portNumber ?: 0, pveUser.trim())
+    val savedVm = pveSeed?.takeIf { it.proxmoxAccount.copy(fingerprint = null) == account }
+    val canChoose = pve && account.valid && hostError == null && !tunnelConflict
+    val needsVm = pve && savedVm?.proxmoxVmId == null
+    fun save(vmId: Int?, machineName: String?, fingerprint: String?) {
         validate = true
         if (tunnelConflict) {
             scope.launch {
@@ -319,8 +345,13 @@ fun ConnectionEditorScreen(
         }
         if (nameError == null && hostError == null && portError == null &&
             sshUsernameError == null && sshPortError == null && sshKeyError == null &&
-            !tunnelConflict && !invalidCa && protocol != ConnectionProtocol.Unsupported
+            !tunnelConflict && !invalidCa && protocol != ConnectionProtocol.Unsupported &&
+            (!pve || canChoose)
         ) {
+            if (pve && vmId == null) {
+                choosingVm = true
+                return
+            }
             val ssh = if (sshEnabled) {
                 SshCredentials(
                     host = sshHost.trim(),
@@ -335,14 +366,24 @@ fun ConnectionEditorScreen(
                 null
             }
             val draft = (connection ?: initialDraft ?: Connection(name = "", host = "")).copy(
-                name = name.trim(),
+                name = name.trim().ifBlank { machineName.orEmpty().ifBlank { "VM $vmId" } },
                 accent = accent,
                 host = host.trim(),
                 protocol = protocol,
                 port = checkNotNull(portNumber),
-                username = if (spice) "" else username.trim(),
-                vncPassword = if (spice) spiceTicket else vncPassword,
-                spiceCaPem = spiceCa.trim().takeIf { spice && it.isNotEmpty() },
+                username = when {
+                    pve -> account.username
+                    directSpice -> ""
+                    else -> username.trim()
+                },
+                vncPassword = when {
+                    pve -> ""
+                    directSpice -> spiceTicket
+                    else -> vncPassword
+                },
+                spiceCaPem = spiceCa.trim().takeIf { directSpice && it.isNotEmpty() },
+                proxmoxVmId = vmId.takeIf { pve },
+                proxmoxFingerprint = fingerprint.takeIf { pve },
                 quality = quality,
                 frameUpdatePolicy = frameUpdatePolicy,
                 rememberSelectedDisplay = rememberSelectedDisplay,
@@ -360,6 +401,17 @@ fun ConnectionEditorScreen(
             )
             onSave(draft)
         }
+    }
+
+    if (choosingVm && canChoose) {
+        ProxmoxLoginDialog(
+            account = savedVm?.proxmoxAccount ?: account,
+            onCancel = { choosingVm = false },
+            onSelect = { machine, fingerprint ->
+                choosingVm = false
+                save(machine.vmId.toInt(), machine.name, fingerprint)
+            },
+        )
     }
 
     Scaffold(
@@ -385,8 +437,8 @@ fun ConnectionEditorScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onSaveClick) {
-                        Text(stringResource(R.string.editor_save))
+                    TextButton(onClick = { save(savedVm?.proxmoxVmId, null, savedVm?.proxmoxFingerprint) }) {
+                        Text(stringResource(if (needsVm) R.string.pve_choose else R.string.editor_save))
                     }
                 },
             )
@@ -413,7 +465,7 @@ fun ConnectionEditorScreen(
                     onValueChange = { name = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.editor_name)) },
-                    placeholder = { Text(stringResource(R.string.editor_name_placeholder)) },
+                    placeholder = { Text(stringResource(if (pve) R.string.pve_name else R.string.editor_name_placeholder)) },
                     singleLine = true,
                     isError = validate && nameError != null,
                     supportingText = if (validate && nameError != null) {
@@ -435,9 +487,14 @@ fun ConnectionEditorScreen(
                         label = { Text("VNC") },
                     )
                     FilterChip(
-                        selected = spice,
+                        selected = directSpice,
                         onClick = { protocol = ConnectionProtocol.SpiceTls },
                         label = { Text(stringResource(R.string.editor_spice_tls)) },
+                    )
+                    FilterChip(
+                        selected = pve,
+                        onClick = { protocol = ConnectionProtocol.Proxmox },
+                        label = { Text(stringResource(R.string.pve_title)) },
                     )
                 }
                 if (protocol == ConnectionProtocol.Unsupported || spiceTunnel) {
@@ -446,14 +503,14 @@ fun ConnectionEditorScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                if (spice) {
+                if (directSpice) {
                     Text(stringResource(R.string.editor_spice_scope), style = MaterialTheme.typography.bodySmall)
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = host,
-                        onValueChange = { host = it },
+                        onValueChange = { if (pve) pveHost = it else directHost = it },
                         modifier = Modifier.weight(1f),
                         label = { Text(stringResource(R.string.editor_host)) },
                         placeholder = { Text(stringResource(R.string.editor_host_placeholder)) },
@@ -473,10 +530,14 @@ fun ConnectionEditorScreen(
                         value = port,
                         onValueChange = { value ->
                             val digits = value.filter(Char::isDigit)
-                            if (spice) tlsPort = digits else vncPort = digits
+                            when {
+                                pve -> pvePort = digits
+                                directSpice -> tlsPort = digits
+                                else -> vncPort = digits
+                            }
                         },
                         modifier = Modifier.width(112.dp),
-                        label = { Text(stringResource(if (spice) R.string.editor_tls_port else R.string.editor_port)) },
+                        label = { Text(stringResource(if (directSpice) R.string.editor_tls_port else R.string.editor_port)) },
                         singleLine = true,
                         isError = validate && portError != null,
                         supportingText = if (validate && portError != null) {
@@ -491,7 +552,27 @@ fun ConnectionEditorScreen(
                     )
                 }
 
-                if (spice) {
+                if (pve) {
+                    OutlinedTextField(
+                        value = pveUser,
+                        onValueChange = { pveUser = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.editor_username)) },
+                        placeholder = { Text("user@pam") },
+                        singleLine = true,
+                        isError = validate && !account.valid && hostError == null && portError == null,
+                        supportingText = { Text(stringResource(R.string.pve_username_hint)) },
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    )
+                    OutlinedButton(
+                        onClick = { choosingVm = true },
+                        enabled = canChoose,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(savedVm?.proxmoxVmId?.let { stringResource(R.string.pve_change, it) }
+                            ?: stringResource(R.string.pve_choose))
+                    }
+                } else if (directSpice) {
                     PasswordField(
                         value = spiceTicket,
                         onValueChange = { spiceTicket = it },
@@ -825,7 +906,11 @@ fun ConnectionEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .toggleable(value = sharing, role = Role.Switch, onValueChange = {
-                            if (spice) spiceClipboard = it else sharedClipboard = it
+                            when {
+                                pve -> pveClipboard = it
+                                directSpice -> spiceClipboard = it
+                                else -> sharedClipboard = it
+                            }
                         })
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1185,7 +1270,7 @@ fun ConnectionEditorScreen(
 }
 
 @Composable
-private fun PasswordField(
+internal fun PasswordField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
