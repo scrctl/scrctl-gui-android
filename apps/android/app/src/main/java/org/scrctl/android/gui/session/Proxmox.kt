@@ -8,6 +8,11 @@ import uniffi.rfb_ffi.SessionFailure
 import uniffi.rfb_ffi.SessionFailureKind
 import uniffi.rfb_ffi.SpiceViewerFile
 
+internal fun qualifiedProxmoxUser(input: String): String {
+    val user = input.trim()
+    return if (user.isEmpty() || '@' in user) user else "$user@pam"
+}
+
 /** Neither a host alias nor another realm may reuse a login or certificate decision. */
 internal data class ProxmoxAccount(
     val host: String,

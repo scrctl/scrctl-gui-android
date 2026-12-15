@@ -70,7 +70,8 @@
     <string name="pve_choose">选择虚拟机</string>
     <string name="pve_name">默认使用虚拟机名称</string>
     <string name="pve_change">虚拟机 %1$d · 更换</string>
-    <string name="pve_username_hint">请包含认证域，例如 user@pam。</string>
+    <string name="pve_username_hint">默认使用 Linux PAM。其他认证域请填写完整账号，例如 user@pve。</string>
+    <string name="pve_account_preview">登录账号为 %1$s</string>
     <string name="pve_login">登录</string>
     <string name="pve_password">密码</string>
     <string name="pve_memory_only">不会保存密码。</string>

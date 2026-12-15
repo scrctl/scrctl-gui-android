@@ -70,7 +70,8 @@
     <string name="pve_choose">Choose VM</string>
     <string name="pve_name">Use the VM name</string>
     <string name="pve_change">VM %1$d · Change</string>
-    <string name="pve_username_hint">Include the realm, e.g. user@pam.</string>
+    <string name="pve_username_hint">Defaults to Linux PAM. For other realms, enter user@realm.</string>
+    <string name="pve_account_preview">Sign in as %1$s</string>
     <string name="pve_login">Sign in</string>
     <string name="pve_password">Password</string>
     <string name="pve_memory_only">Your password will not be saved.</string>

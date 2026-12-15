@@ -89,6 +89,7 @@ import org.scrctl.android.gui.data.QualityPreset
 import org.scrctl.android.gui.data.SshAuthMode
 import org.scrctl.android.gui.session.ProxmoxAccount
 import org.scrctl.android.gui.session.proxmoxAccount
+import org.scrctl.android.gui.session.qualifiedProxmoxUser
 import org.scrctl.android.gui.ui.common.ProxmoxLoginDialog
 import org.scrctl.android.gui.ui.common.label
 import org.scrctl.android.gui.ui.common.summary
@@ -330,7 +331,7 @@ fun ConnectionEditorScreen(
     val spiceTunnel = spice && (sshEnabled || hasWireGuard || hasOpenVpn)
     val tunnelConflict = wireGuardConflict || openVpnConflict || spiceTunnel
 
-    val account = ProxmoxAccount(host.trim(), portNumber ?: 0, pveUser.trim())
+    val account = ProxmoxAccount(host.trim(), portNumber ?: 0, qualifiedProxmoxUser(pveUser))
     val savedVm = pveSeed?.takeIf { it.proxmoxAccount.copy(fingerprint = null) == account }
     val canChoose = pve && account.valid && hostError == null && !tunnelConflict
     val needsVm = pve && savedVm?.proxmoxVmId == null
@@ -561,7 +562,13 @@ fun ConnectionEditorScreen(
                         placeholder = { Text("user@pam") },
                         singleLine = true,
                         isError = validate && !account.valid && hostError == null && portError == null,
-                        supportingText = { Text(stringResource(R.string.pve_username_hint)) },
+                        supportingText = {
+                            if (pveUser.isNotBlank() && '@' !in pveUser) {
+                                Text(stringResource(R.string.pve_account_preview, account.username))
+                            } else {
+                                Text(stringResource(R.string.pve_username_hint))
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                     )
                     OutlinedButton(

@@ -23,6 +23,14 @@ class ProxmoxTest {
         proxmoxVmId = 110, proxmoxFingerprint = "AA:BB",
     )
 
+    @Test fun editorDefaultsToPamAndPreservesExplicitRealms() {
+        assertEquals("root@pam", qualifiedProxmoxUser(" root "))
+        assertEquals("user@pve", qualifiedProxmoxUser("user@pve"))
+        assertEquals("user@custom", qualifiedProxmoxUser("user@custom"))
+        assertEquals("", qualifiedProxmoxUser(" "))
+        assertEquals("user@", qualifiedProxmoxUser("user@"))
+    }
+
     @Test fun savedCardKeepsOnlyTheMachineAndTrustDecisionAsProtocolFields() {
         val record = JSONObject()
         record.putProtocolFields(vm.copy(vncPassword = "not-for-pve", spiceCaPem = "not-for-pve"))
