@@ -186,7 +186,9 @@ fun SessionScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val spice = remember(connection.id) { connection.isSpice }
-    var clipboardSharing by rememberSaveable(connection.id) { mutableStateOf(!spice && connection.sharedClipboard) }
+    var clipboardSharing by rememberSaveable(connection.id) {
+        mutableStateOf(viewer == null && connection.sharedClipboard)
+    }
     var observing by rememberSaveable(connection.id, observeOnly) {
         mutableStateOf(observeOnly || connection.startInObserveMode)
     }
@@ -217,10 +219,14 @@ fun SessionScreen(
     var foreground by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
+    var agent by remember(session) { mutableStateOf(SessionEvent.SpiceAgent()) }
+    fun clipboardAvailable() = !spice || (agent.clipboard && !observing)
     val manager = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val clipboard = remember(session) {
         SessionClipboard(
             shared = clipboardSharing,
+            manualOnly = viewer != null,
+            pushOnlyFallback = !spice,
             read = {
                 // Only read inline text. Coercing a URI could open a content provider.
                 manager?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
@@ -241,15 +247,16 @@ fun SessionScreen(
     }
 
     var status by remember { mutableStateOf(SessionStatus.Connecting) }
-    var remoteWidth by remember { mutableIntStateOf(0) }
-    var remoteHeight by remember { mutableIntStateOf(0) }
+    var desktopWidth by remember { mutableIntStateOf(0) }
+    var desktopHeight by remember { mutableIntStateOf(0) }
     var frame by remember { mutableStateOf<SessionEvent.Frame?>(null) }
     val viewport = remember(scope) { SessionViewport(scope) }
     var zoom by viewport::zoom
     var pan by viewport::pan
     var trackpadPosition by viewport::trackpadPosition
     var pressIndicator by remember { mutableStateOf<PressIndicator?>(null) }
-    var showClipboardDialog by remember(session) { mutableStateOf(false) }
+    var clipboardDraft by remember(session) { mutableStateOf<String?>(null) }
+    val showClipboardDialog = clipboardDraft != null
     var isFullscreen by rememberSaveable { mutableStateOf(true) }
     var showDiagnostics by remember(session) { mutableStateOf(false) }
     val presentationMeter = if (showDiagnostics && status == SessionStatus.Connected) {
@@ -282,7 +289,7 @@ fun SessionScreen(
     var liveUpdatesAvailable by remember(session) { mutableStateOf(false) }
     var selectedDisplayId by remember(session) { mutableStateOf<Int?>(null) }
     var pendingDisplayRestore by remember(session) {
-        mutableStateOf(connection.preferredDisplayId.takeIf { !spice && connection.rememberSelectedDisplay })
+        mutableStateOf(connection.preferredDisplayId.takeIf { connection.rememberSelectedDisplay })
     }
     val currentConnection by rememberUpdatedState(connection)
     val displaySwitch = remember(session) { Mutex() }
@@ -354,7 +361,10 @@ fun SessionScreen(
             dismissTyping()
             keyboardActive = false
             modifiers = 0
-            showClipboardDialog = false
+            clipboardDraft = null
+            clipboardSendRequested = false
+            clipboardFetchRequested = false
+            clipboardFetch?.cancel()
             pressIndicator = null
             taps.cancel()
             val pending = pendingUpload
@@ -455,7 +465,7 @@ fun SessionScreen(
     suspend fun selectDisplay(id: Int?, userInitiated: Boolean) {
         try {
             if (!userInitiated || id != selectedDisplayId) {
-                session.selectDisplay(id)
+                if (spice) session.releaseHeldInput() else session.selectDisplay(id)
                 resetDisplayPointer()
             }
             selectedDisplayId = id
@@ -477,16 +487,28 @@ fun SessionScreen(
     }
 
     fun shareLocalText() {
-        if (spice || observing) return
-        val text = clipboard.reply(view.hasWindowFocus()) ?: return
-        scope.launch {
+        if (viewer != null || !clipboardAvailable() || observing || !foreground ||
+            status != SessionStatus.Connected || !clipboardSharing || isExiting
+        ) return
+        val text = clipboard.reply(view.hasWindowFocus(), suppressEcho = spice) ?: return
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             try {
-                session.sendClipboard(text, automatic = true)
+                if (clipboardAvailable() && clipboardSharing && !observing && view.hasWindowFocus()) {
+                    session.sendClipboard(text, automatic = true)
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Log.d("SessionScreen", "Automatic clipboard send failed (${error.javaClass.simpleName})")
             }
         }
+    }
+
+    fun resetClipboard() {
+        clipboard.reset()
+        clipboardFetchRequested = false
+        clipboardSendRequested = false
+        clipboardFetch?.cancel()
+        clipboardDraft = null
     }
 
     LaunchedEffect(session) {
@@ -510,11 +532,13 @@ fun SessionScreen(
                     liveUpdatesAvailable = false
                     supportsFileUpload = false
                     supportsFileDownload = false
-                    clipboard.reset()
-                    clipboardFetchRequested = false
-                    clipboardSendRequested = false
-                    clipboardFetch?.cancel()
-                    showClipboardDialog = false
+                    agent = SessionEvent.SpiceAgent()
+                    resetClipboard()
+                    if (spice) {
+                        keyboardActive = false
+                        modifiers = 0
+                        resetDisplayPointer()
+                    }
                     status = SessionStatus.Connecting
                     frameRecovery.reset()
                     lastRemoteSequence = 0L
@@ -530,6 +554,13 @@ fun SessionScreen(
                     // cropped to a viewport the new session knows nothing about.
                     frame = null
                 }
+                is SessionEvent.SpiceAgent -> {
+                    if (!event.clipboard) {
+                        resetClipboard()
+                        dismissTyping()
+                    }
+                    agent = event
+                }
                 is SessionEvent.ContinuousUpdates -> {
                     liveUpdatesAvailable = true
                     frameUpdateMode = event.mode
@@ -543,8 +574,8 @@ fun SessionScreen(
                     supportsFileUpload = event.fileUpload
                     supportsFileDownload = event.fileDownload
                     status = SessionStatus.Connected
-                    remoteWidth = event.width
-                    remoteHeight = event.height
+                    desktopWidth = event.width
+                    desktopHeight = event.height
                     // The core publishes a whole-framebuffer viewport on connect and
                     // emits the new crop with its first complete frame.
                     frame = null
@@ -557,22 +588,35 @@ fun SessionScreen(
                 }
                 is SessionEvent.Resized -> {
                     canResizeDesktop = event.canResize
-                    if (remoteWidth != event.width || remoteHeight != event.height) {
+                    if (desktopWidth != event.width || desktopHeight != event.height) {
                         frame = null
                         resetDisplayPointer()
+                        if (spice) {
+                            session.releaseHeldInput()
+                            pendingDisplayRestore = selectedDisplayId ?: pendingDisplayRestore
+                            selectedDisplayId = null
+                            desktopScreens = emptyList()
+                        }
                     }
-                    remoteWidth = event.width
-                    remoteHeight = event.height
+                    desktopWidth = event.width
+                    desktopHeight = event.height
                 }
                 is SessionEvent.DesktopLayout -> {
                     canResizeDesktop = event.canResize
-                    if (remoteWidth != event.width || remoteHeight != event.height) {
+                    if (desktopWidth != event.width || desktopHeight != event.height) {
                         frame = null
                         resetDisplayPointer()
                     }
-                    remoteWidth = event.width
-                    remoteHeight = event.height
-                    desktopScreens = event.screens
+                    desktopWidth = event.width
+                    desktopHeight = event.height
+                    val previous = desktopScreens.firstOrNull { it.id == selectedDisplayId }
+                    desktopScreens = if (spice) {
+                        event.screens.spiceDisplays(desktopWidth, desktopHeight)
+                    } else event.screens
+                    if (spice && previous != null && previous !in desktopScreens) {
+                        session.releaseHeldInput()
+                        resetDisplayPointer()
+                    }
                     displaySwitch.withLock {
                         if (status == SessionStatus.Connected) {
                             val selected = selectedDisplayId
@@ -587,7 +631,10 @@ fun SessionScreen(
                     }
                 }
                 is SessionEvent.Cursor -> cursorShape = event
-                is SessionEvent.PointerPosition -> cursorPosition = IntOffset(event.x, event.y)
+                is SessionEvent.PointerPosition -> {
+                    val screen = if (spice) desktopScreens.firstOrNull { it.id == selectedDisplayId } else null
+                    cursorPosition = IntOffset(event.x, event.y) - (screen?.origin ?: IntOffset.Zero)
+                }
                 is SessionEvent.Frame -> {
                     status = SessionStatus.Connected
                     frame = event
@@ -637,9 +684,10 @@ fun SessionScreen(
                 }
                 is SessionEvent.TransferComplete -> Unit
                 is SessionEvent.RemoteClipboard -> {
+                    if (!clipboardAvailable()) return@collect
                     val requested = clipboardFetch?.isActive == true
                     clipboardFetch?.cancel()
-                    clipboard.receive(event.text, view.hasWindowFocus(), requested)
+                    clipboard.receive(event.text, foreground && view.hasWindowFocus(), requested)
                 }
                 SessionEvent.ClipboardRequest -> shareLocalText()
                 is SessionEvent.DownloadProgress -> {
@@ -706,11 +754,8 @@ fun SessionScreen(
                     dismissTyping()
                     connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
-                    clipboard.reset()
-                    clipboardFetchRequested = false
-                    clipboardSendRequested = false
-                    clipboardFetch?.cancel()
-                    showClipboardDialog = false
+                    agent = SessionEvent.SpiceAgent()
+                    resetClipboard()
                     status = SessionStatus.Disconnected
                     val unfinished = resetTransferProgress()
                     scope.launch { discardDownload(unfinished) }
@@ -723,40 +768,41 @@ fun SessionScreen(
                     dismissTyping()
                     connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
-                    clipboard.reset()
-                    clipboardFetchRequested = false
-                    clipboardSendRequested = false
-                    clipboardFetch?.cancel()
-                    showClipboardDialog = false
+                    agent = SessionEvent.SpiceAgent()
+                    resetClipboard()
                     status = SessionStatus.Failed
                     val unfinished = resetTransferProgress()
                     scope.launch { discardDownload(unfinished) }
                     login.failed(event.challenge)
-                    if (event.challenge == null) recovery.failed(event.reason, event.retryable && !login.usingGuestAccess)
+                    if (event.challenge == null) recovery.failed(
+                        event.reason, event.retryable && !login.usingGuestAccess, event.ticketRejected,
+                    )
                 }
             }
         }
     }
 
-    DisposableEffect(session, clipboardSharing, observing, status, view) {
+    DisposableEffect(session, agent.clipboard, clipboardSharing, observing, status, view, foreground) {
         val listener = ClipboardManager.OnPrimaryClipChangedListener { shareLocalText() }
-        val listen = !spice && clipboardSharing && !observing && status == SessionStatus.Connected
+        val listen = viewer == null && clipboardAvailable() && clipboardSharing && !observing &&
+            foreground && status == SessionStatus.Connected
         if (listen) manager?.addPrimaryClipChangedListener(listener)
         onDispose { if (listen) manager?.removePrimaryClipChangedListener(listener) }
     }
 
     fun sendClipboardText(text: String?) {
+        if (!clipboardAvailable() || observing || status != SessionStatus.Connected || !foreground || isExiting) return
         val content = text ?: clipboard.localText()
-        scope.launch {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             if (content.isNullOrEmpty()) {
                 snackbarHostState.showSnackbar(context.getString(R.string.session_clipboard_empty))
                 return@launch
             }
             try {
-                session.sendClipboard(content)
+                if (clipboardAvailable() && !observing && foreground) session.sendClipboard(content)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                val message = if (error is ClipboardEncodingException) R.string.session_clipboard_invalid_text
+                val message = if (!spice && error is ClipboardEncodingException) R.string.session_clipboard_invalid_text
                     else R.string.session_clipboard_send_failed
                 snackbarHostState.showSnackbar(context.getString(message))
             }
@@ -764,6 +810,7 @@ fun SessionScreen(
     }
 
     fun setClipboardSharing(enabled: Boolean) {
+        if (viewer != null || !clipboardAvailable()) return
         clipboard.shared = enabled
         clipboardSharing = enabled
         scope.launch {
@@ -771,6 +818,8 @@ fun SessionScreen(
                 session.setClipboardSharing(enabled)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                clipboard.shared = false
+                clipboardSharing = false
                 snackbarHostState.showSnackbar(context.getString(R.string.session_clipboard_settings_failed))
             }
         }
@@ -795,7 +844,7 @@ fun SessionScreen(
         keyboardActive = false
         taps.cancel()
         twoFingerTaps.cancel()
-        keyboardPreview = KeyboardPreview(content, target)
+        keyboardPreview = KeyboardPreview(content, target, spice)
     }
     LaunchedEffect(session, clipboardSendRequested, windowFocused) {
         if (!clipboardSendRequested || !windowFocused || !view.hasWindowFocus()) return@LaunchedEffect
@@ -807,17 +856,20 @@ fun SessionScreen(
             return@LaunchedEffect
         }
         clipboardFetchRequested = false
-        if (status != SessionStatus.Connected) return@LaunchedEffect
+        if (!clipboardAvailable() || !foreground || status != SessionStatus.Connected) return@LaunchedEffect
         clipboardFetch = scope.launch {
             try {
                 if (session.requestClipboard()) {
                     delay(5_000)
+                    clipboardFetch = null
                     snackbarHostState.showSnackbar(context.getString(R.string.session_clipboard_no_reply))
                 } else if (view.hasWindowFocus() && !clipboard.copyLatest()) {
+                    clipboardFetch = null
                     snackbarHostState.showSnackbar(context.getString(R.string.session_clipboard_copy_first))
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                clipboardFetch = null
                 snackbarHostState.showSnackbar(context.getString(R.string.session_clipboard_fetch_failed))
             }
         }
@@ -974,10 +1026,14 @@ fun SessionScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { retry(manual = true) }) { Text(stringResource(R.string.session_reconnect)) }
+                if (failure.ticketRejected) {
+                    TextButton(onClick = exitSession) { Text(stringResource(android.R.string.ok)) }
+                } else {
+                    TextButton(onClick = { retry(manual = true) }) { Text(stringResource(R.string.session_reconnect)) }
+                }
             },
             dismissButton = {
-                TextButton(onClick = exitSession) { Text(stringResource(R.string.library_cancel)) }
+                if (!failure.ticketRejected) TextButton(onClick = exitSession) { Text(stringResource(R.string.library_cancel)) }
             },
         )
     }
@@ -1003,7 +1059,14 @@ fun SessionScreen(
         )
     }
 
-    LaunchedEffect(remoteWidth, remoteHeight) {
+    // SPICE keeps one desktop surface. Only rendering and pointing use local coordinates.
+    val localDisplay = if (spice) desktopScreens.firstOrNull { it.id == selectedDisplayId } else null
+    val remoteWidth = localDisplay?.width ?: desktopWidth
+    val remoteHeight = localDisplay?.height ?: desktopHeight
+    val touchSession = remember(session, localDisplay) {
+        if (localDisplay == null) session else LocalPointerSession(session, localDisplay)
+    }
+    LaunchedEffect(remoteWidth, remoteHeight, localDisplay) {
         zoom = 1f
         if (!trackpadMode) pan = Offset.Zero
     }
@@ -1111,7 +1174,7 @@ fun SessionScreen(
             connected = status == SessionStatus.Connected && !isExiting,
             observing = observing,
             spice = spice,
-            supported = canResizeDesktop,
+            supported = if (spice) agent.resize else canResizeDesktop,
             appleRemote = isAppleRemote,
             displayCount = desktopScreens.size,
         )
@@ -1121,7 +1184,7 @@ fun SessionScreen(
             enabled = resizeBlock == null,
             active = foreground && !keyboardActive,
             window = screenSizePx,
-            current = IntSize(remoteWidth, remoteHeight),
+            current = IntSize(desktopWidth, desktopHeight),
             onUnconfirmed = { snackbarHostState.showSnackbar(context.getString(R.string.resolution_unconfirmed)) },
         )
         val bandSizePx = IntSize(
@@ -1196,8 +1259,8 @@ fun SessionScreen(
                     serverHeight = remoteHeight,
                 )
                 session.setViewport(
-                    rect[0],
-                    rect[1],
+                    rect[0] + (localDisplay?.x ?: 0),
+                    rect[1] + (localDisplay?.y ?: 0),
                     rect[2],
                     rect[3],
                     renderBounds.width.roundToInt(),
@@ -1210,6 +1273,23 @@ fun SessionScreen(
             HiddenKeyboardField(
                 enabled = keyboardActive,
                 focusRequester = focusRequester,
+                allowCommit = { text ->
+                    when {
+                        status != SessionStatus.Connected || isExiting || observing || !foreground -> false
+                        !spice || supportsSpiceKeys(text) -> true
+                        else -> {
+                            // SPICE only sends scan codes. Offer an explicit clipboard transfer,
+                            // never automatic paste or a partially typed mixed-script command.
+                            modifiers = 0
+                            keyboardActive = false
+                            if (clipboardAvailable()) clipboardDraft = text
+                            else scope.launch {
+                                snackbarHostState.showSnackbar(context.getString(R.string.spice_keyboard_unsupported))
+                            }
+                            false
+                        }
+                    }
+                },
                 onCodePoint = { code -> sendKeysym(x11Keysym(code)) },
                 onBackspace = { sendKeysym(KEY_BACKSPACE) },
                 onFocusChange = { focused -> if (!focused) keyboardActive = false },
@@ -1226,7 +1306,7 @@ fun SessionScreen(
                 // Gesture coordinates use the safe layout. The desktop draw
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
-                    session, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
+                    touchSession, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
                     observing || frame == null, isAppleRemote, desktopScreens, selectedDisplayId,
                     screenSizePx, bandSizePx, minimumZoom, maximumZoom,
                     scope, pointerMemory, taps, twoFingerTaps, trackPointer,
@@ -1241,6 +1321,7 @@ fun SessionScreen(
                 bandSizePx = bandSizePx,
                 remoteWidth = remoteWidth,
                 remoteHeight = remoteHeight,
+                localDisplay = localDisplay,
                 zoomed = zoomed,
                 showRemoteCursor = showRemoteCursor && (!observing || spice),
                 centeredTrackpad = centeredTrackpad,
@@ -1370,6 +1451,8 @@ fun SessionScreen(
                 onKeyboard = { keyboardActive = true },
                 connected = status == SessionStatus.Connected,
                 clipboardSharing = clipboardSharing,
+                clipboardAvailable = clipboardAvailable(),
+                manualClipboardOnly = viewer != null,
                 onClipboardSharingChange = ::setClipboardSharing,
                 onSendClipboard = { clipboardSendRequested = true },
                 onTypeClipboard = { typingRequested = true },
@@ -1377,7 +1460,7 @@ fun SessionScreen(
                     clipboardFetch?.cancel()
                     clipboardFetchRequested = true
                 },
-                onComposeClipboardText = { showClipboardDialog = true },
+                onComposeClipboardText = { clipboardDraft = "" },
                 macTarget = !spice && (isAppleRemote || connection.platform == RemotePlatform.MacOS),
                 onHotCorner = { x, y ->
                     if (!observing && status == SessionStatus.Connected && remoteWidth > 0 && remoteHeight > 0) {
@@ -1389,7 +1472,7 @@ fun SessionScreen(
                             trackpadPosition = Offset(x, y)
                             viewport.startRecentering(bandSizePx, screenSizePx)
                         }
-                        session.sendPointer(px, py, 0)
+                        touchSession.sendPointer(px, py, 0)
                     }
                 },
                 supportsFileUpload = supportsFileUpload,
@@ -1458,7 +1541,7 @@ fun SessionScreen(
                         taps.cancel()
                         twoFingerTaps.cancel()
                         request.sendConfirmedAction(
-                            currentConnection, status == SessionStatus.Connected && !observing, remoteWidth, remoteHeight,
+                            currentConnection, status == SessionStatus.Connected && !observing, desktopWidth, desktopHeight,
                             session::releaseHeldInput, session::sendPointer, session::sendKey,
                         )
                         exitSession()
@@ -1556,11 +1639,13 @@ fun SessionScreen(
     if (!observing && !isExiting && foreground && status == SessionStatus.Connected) {
         keyboardPreview?.let { KeyboardTypingDialog(it, onDismiss = ::dismissTyping) }
     }
-    if (!observing && showClipboardDialog && status == SessionStatus.Connected) {
+    if (clipboardAvailable() && !observing && showClipboardDialog && status == SessionStatus.Connected) {
         ClipboardComposeDialog(
-            onDismiss = { showClipboardDialog = false },
+            initial = clipboardDraft.orEmpty(),
+            spice = spice,
+            onDismiss = { clipboardDraft = null },
             onSend = { text ->
-                showClipboardDialog = false
+                clipboardDraft = null
                 sendClipboardText(text)
             },
         )
@@ -1589,6 +1674,7 @@ private fun ToolbarButton(
 private fun HiddenKeyboardField(
     enabled: Boolean,
     focusRequester: FocusRequester,
+    allowCommit: (String) -> Boolean,
     onCodePoint: (Int) -> Unit,
     onBackspace: () -> Unit,
     onFocusChange: (Boolean) -> Unit,
@@ -1596,7 +1682,8 @@ private fun HiddenKeyboardField(
 ) {
     val buffer = remember(enabled) { RemoteKeyboardBuffer() }
     val send by rememberUpdatedState(onCodePoint)
-    LaunchedEffect(buffer) { if (enabled) buffer.forward { send(it) } }
+    val allow by rememberUpdatedState(allowCommit)
+    LaunchedEffect(buffer) { if (enabled) buffer.forward({ allow(it) }) { send(it) } }
     BasicTextField(
         // Dialog dismissal must not move IME focus into the remote session.
         enabled = enabled,
@@ -1762,12 +1849,17 @@ private fun DownloadDialog(
 
 @Composable
 private fun ClipboardComposeDialog(
+    initial: String,
+    spice: Boolean,
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
 ) {
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
+        ),
         title = { Text(stringResource(R.string.session_clipboard_action)) },
         text = {
             OutlinedTextField(
@@ -1775,6 +1867,9 @@ private fun ClipboardComposeDialog(
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.session_clipboard_hint)) },
+                supportingText = if (spice) {
+                    { Text(stringResource(R.string.spice_send_text_hint)) }
+                } else null,
                 minLines = 3,
                 maxLines = 5,
             )

@@ -28,7 +28,7 @@ import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.KeyboardInput
 
 /** Ephemeral, deliberately neither saveable nor a data class with a text-bearing toString. */
-internal class KeyboardPreview(val initialText: String, val target: KeyboardInput) {
+internal class KeyboardPreview(val initialText: String, val target: KeyboardInput, val spice: Boolean) {
     var sending by mutableStateOf<Job?>(null)
 }
 
@@ -39,6 +39,7 @@ internal fun KeyboardTypingDialog(preview: KeyboardPreview, onDismiss: () -> Uni
     var failed by remember(preview) { mutableStateOf(false) }
     val inspected = text
     val issue = remember(inspected) { typingIssue(inspected) }
+    val unsupported = preview.spice && !supportsSpiceKeys(inspected)
     val warning = text.any { it == '\r' || it == '\n' || it == '\t' }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -59,7 +60,7 @@ internal fun KeyboardTypingDialog(preview: KeyboardPreview, onDismiss: () -> Uni
                     readOnly = preview.sending != null || failed,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
-                    isError = issue == TypingIssue.TooLong || issue == TypingIssue.InvalidCharacter,
+                    isError = unsupported || issue == TypingIssue.TooLong || issue == TypingIssue.InvalidCharacter,
                     minLines = 2,
                     maxLines = 5,
                 )
@@ -69,6 +70,7 @@ internal fun KeyboardTypingDialog(preview: KeyboardPreview, onDismiss: () -> Uni
                         stringResource(R.string.session_type_too_long, TYPING_LIMIT),
                         color = MaterialTheme.colorScheme.error,
                     )
+                    unsupported -> Text(stringResource(R.string.spice_keyboard_unsupported), color = MaterialTheme.colorScheme.error)
                     issue == TypingIssue.InvalidCharacter -> Text(
                         stringResource(R.string.session_type_invalid),
                         color = MaterialTheme.colorScheme.error,
@@ -78,9 +80,9 @@ internal fun KeyboardTypingDialog(preview: KeyboardPreview, onDismiss: () -> Uni
         },
         confirmButton = {
             TextButton(
-                enabled = issue == null && preview.sending == null && !failed,
+                enabled = issue == null && !unsupported && preview.sending == null && !failed,
                 onClick = {
-                    if (preview.sending == null && !failed && issue == null && inspected == text) {
+                    if (preview.sending == null && !failed && !unsupported && issue == null && inspected == text) {
                         preview.sending = scope.launch {
                             if (typeKeyboardText(inspected, preview.target)) onDismiss()
                             else failed = true

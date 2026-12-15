@@ -19,7 +19,7 @@ internal class RemoteKeyboardBuffer {
         }
     }
 
-    suspend fun forward(send: (Int) -> Unit) {
+    suspend fun forward(allowCommit: (String) -> Boolean = { true }, send: (Int) -> Unit) {
         while (true) {
             snapshotFlow { field.composition == null && !SENTINEL.contentEquals(field.text) }.first { it }
             // Consume from the editor itself. Pending edits can accumulate before a
@@ -29,10 +29,14 @@ internal class RemoteKeyboardBuffer {
                 replace(0, length, SENTINEL)
                 placeCursorAtEnd()
             }
-            typed.codePoints().forEachOrdered { send(it) }
+            // Validate the complete IME commit before sending even its ASCII prefix.
+            if (allowCommit(typed)) typed.codePoints().forEachOrdered { send(it) }
         }
     }
 }
+
+internal fun supportsSpiceKeys(text: String): Boolean =
+    text.all { it in ' '..'~' || it == '\n' || it == '\r' || it == '\t' }
 
 /** Maps committed characters and line breaks to their X11 keysyms. */
 internal fun x11Keysym(code: Int): Int = when (code) {

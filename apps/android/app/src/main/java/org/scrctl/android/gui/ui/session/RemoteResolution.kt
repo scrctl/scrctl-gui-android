@@ -35,8 +35,8 @@ internal fun resolutionDisabledReason(
 ): Int? = when {
     !connected -> R.string.resolution_offline
     observing -> R.string.resolution_observing
-    spice -> R.string.resolution_spice
     supported -> null
+    spice -> R.string.resolution_spice
     appleRemote -> R.string.resolution_apple
     displayCount > 1 -> R.string.resolution_multiple
     else -> R.string.resolution_unknown

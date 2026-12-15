@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
+import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.session.SessionEvent
 import org.scrctl.android.gui.session.UniFfiRemoteSession
 
@@ -46,6 +47,7 @@ internal fun BoxScope.RemoteSessionCanvas(
     bandSizePx: IntSize,
     remoteWidth: Int,
     remoteHeight: Int,
+    localDisplay: DisplayScreen?,
     zoomed: Boolean,
     showRemoteCursor: Boolean,
     centeredTrackpad: Boolean,
@@ -93,10 +95,11 @@ internal fun BoxScope.RemoteSessionCanvas(
         val crop = live.viewport
         val scaleX = desktop.width / remoteWidth
         val scaleY = desktop.height / remoteHeight
-        val left = (origin.x + crop.x * scaleX).roundToInt()
-        val top = (origin.y + crop.y * scaleY).roundToInt()
-        val right = (origin.x + (crop.x + crop.width) * scaleX).roundToInt()
-        val bottom = (origin.y + (crop.y + crop.height) * scaleY).roundToInt()
+        val local = IntOffset(crop.x, crop.y) - (localDisplay?.origin ?: IntOffset.Zero)
+        val left = (origin.x + local.x * scaleX).roundToInt()
+        val top = (origin.y + local.y * scaleY).roundToInt()
+        val right = (origin.x + (local.x + crop.width) * scaleX).roundToInt()
+        val bottom = (origin.y + (local.y + crop.height) * scaleY).roundToInt()
         fun DrawScope.drawDesktop() {
             if (hardwareActive) return
             val bitmap = live.bitmap ?: return
@@ -110,7 +113,11 @@ internal fun BoxScope.RemoteSessionCanvas(
             )
         }
         if (zoomed) {
-            drawDesktop()
+            // The bitmap may include overscan margins from a neighboring monitor.
+            if (localDisplay == null) drawDesktop()
+            else clipRect(origin.x, origin.y, origin.x + desktop.width, origin.y + desktop.height) {
+                drawDesktop()
+            }
         } else {
             val radius = CornerRadius(16.dp.toPx())
             val outline = Path().apply {
@@ -135,6 +142,9 @@ internal fun BoxScope.RemoteSessionCanvas(
             val shape = cursorShape() ?: return@Canvas
             val bitmap = shape.bitmap ?: return@Canvas
             val position = cursorPosition()
+            if (localDisplay != null && !centeredTrackpad && position != null &&
+                (position.x !in 0 until remoteWidth || position.y !in 0 until remoteHeight)
+            ) return@Canvas
             val x = position?.x?.coerceIn(0, remoteWidth - 1)?.toFloat() ?: (remoteWidth * 0.5f)
             val y = position?.y?.coerceIn(0, remoteHeight - 1)?.toFloat() ?: (remoteHeight * 0.55f)
             val pointer = if (centeredTrackpad) {

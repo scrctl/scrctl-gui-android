@@ -167,6 +167,7 @@ sealed interface SessionEvent {
         val frameUpdateMode: FrameUpdateMode? = null,
     ) : SessionEvent
     data class ContinuousUpdates(val mode: FrameUpdateMode) : SessionEvent
+    data class SpiceAgent(val clipboard: Boolean = false, val resize: Boolean = false) : SessionEvent
     data class Resized(val width: Int, val height: Int, val canResize: Boolean = false) : SessionEvent
 
     data class DesktopLayout(
@@ -248,6 +249,7 @@ sealed interface SessionEvent {
         val reason: String,
         val challenge: CredentialChallenge? = null,
         val retryable: Boolean = false,
+        val ticketRejected: Boolean = false,
     ) : SessionEvent
 }
 

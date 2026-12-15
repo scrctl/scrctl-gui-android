@@ -147,7 +147,9 @@ fun ConnectionEditorScreen(
     }
     var disconnectAction by rememberSaveable(editorKey) { mutableStateOf(seed?.disconnectAction ?: DisconnectAction.None) }
     var platform by rememberSaveable(editorKey) { mutableStateOf(seed?.platform ?: RemotePlatform.Other) }
-    var sharedClipboard by rememberSaveable(editorKey) { mutableStateOf(seed?.sharedClipboard ?: true) }
+    var sharedClipboard by rememberSaveable(editorKey) { mutableStateOf(vncSeed?.sharedClipboard ?: true) }
+    var spiceClipboard by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.sharedClipboard == true) }
+    val sharing = if (spice) spiceClipboard else sharedClipboard
     var keepScreenAwake by rememberSaveable(editorKey) {
         mutableStateOf(seed?.keepScreenAwake ?: false)
     }
@@ -350,7 +352,7 @@ fun ConnectionEditorScreen(
                 startInObserveMode = startInObserveMode,
                 platform = platform,
                 disconnectAction = disconnectAction.takeIf { it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
-                sharedClipboard = !spice && sharedClipboard,
+                sharedClipboard = sharing,
                 groupId = groupId,
                 ssh = ssh,
                 wireGuardConfig = wireGuardConfig?.takeIf { it.isNotBlank() },
@@ -687,26 +689,26 @@ fun ConnectionEditorScreen(
                             Text(policy.label(), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
+                }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = rememberSelectedDisplay,
-                                role = Role.Switch,
-                                onValueChange = { rememberSelectedDisplay = it },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_remember_selected_display),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = rememberSelectedDisplay,
+                            role = Role.Switch,
+                            onValueChange = { rememberSelectedDisplay = it },
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
-                    }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.editor_remember_selected_display),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
                 }
 
                 Row(
@@ -819,28 +821,29 @@ fun ConnectionEditorScreen(
                     Switch(checked = startInObserveMode, onCheckedChange = null)
                 }
 
-                if (spice) {
-                    Spacer(Modifier.height(24.dp))
-                    return@Column
-                }
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleable(value = sharedClipboard, role = Role.Switch, onValueChange = { sharedClipboard = it })
+                        .toggleable(value = sharing, role = Role.Switch, onValueChange = {
+                            if (spice) spiceClipboard = it else sharedClipboard = it
+                        })
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.editor_shared_clipboard), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            stringResource(R.string.editor_shared_clipboard_hint),
+                            stringResource(if (spice) R.string.spice_clipboard_hint else R.string.editor_shared_clipboard_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(checked = sharedClipboard, onCheckedChange = null)
+                    Switch(checked = sharing, onCheckedChange = null)
+                }
+                if (spice) {
+                    Spacer(Modifier.height(24.dp))
+                    return@Column
                 }
 
 

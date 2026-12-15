@@ -4527,6 +4527,16 @@ sealed class SessionEvent {
         companion object
     }
     
+    data class SpiceAgent(
+        val `clipboard`: kotlin.Boolean,
+        val `resize`: kotlin.Boolean) : SessionEvent()
+
+    {
+
+
+        companion object
+    }
+
     data class SpiceMouseMode(
         val `absolute`: kotlin.Boolean,
         val `canAbsolute`: kotlin.Boolean,
@@ -4666,42 +4676,46 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterUShort.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            10 -> SessionEvent.SpiceMouseMode(
+            10 -> SessionEvent.SpiceAgent(
+                FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            11 -> SessionEvent.SpiceMouseMode(
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            11 -> SessionEvent.PointerPosition(
+            12 -> SessionEvent.PointerPosition(
                 FfiConverterUShort.read(buf),
                 FfiConverterUShort.read(buf),
                 )
-            12 -> SessionEvent.UploadRequest(
+            13 -> SessionEvent.UploadRequest(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            13 -> SessionEvent.DragOutInfo(
+            14 -> SessionEvent.DragOutInfo(
                 FfiConverterUInt.read(buf),
                 FfiConverterSequenceTypeRemoteFileInfo.read(buf),
                 )
-            14 -> SessionEvent.FileTransfer(
+            15 -> SessionEvent.FileTransfer(
                 FfiConverterUShort.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            15 -> SessionEvent.DownloadProgress(
+            16 -> SessionEvent.DownloadProgress(
                 FfiConverterUInt.read(buf),
                 FfiConverterOptionalString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            16 -> SessionEvent.DownloadComplete(
+            17 -> SessionEvent.DownloadComplete(
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            17 -> SessionEvent.Disconnected(
+            18 -> SessionEvent.Disconnected(
                 FfiConverterTypeSessionFailureKind.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -4779,6 +4793,14 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 + FfiConverterUShort.allocationSize(value.`width`)
                 + FfiConverterUShort.allocationSize(value.`height`)
                 + FfiConverterByteArray.allocationSize(value.`pixels`)
+            )
+        }
+        is SessionEvent.SpiceAgent -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`clipboard`)
+                + FfiConverterBoolean.allocationSize(value.`resize`)
             )
         }
         is SessionEvent.SpiceMouseMode -> {
@@ -4909,40 +4931,46 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterByteArray.write(value.`pixels`, buf)
                 Unit
             }
-            is SessionEvent.SpiceMouseMode -> {
+            is SessionEvent.SpiceAgent -> {
                 buf.putInt(10)
+                FfiConverterBoolean.write(value.`clipboard`, buf)
+                FfiConverterBoolean.write(value.`resize`, buf)
+                Unit
+            }
+            is SessionEvent.SpiceMouseMode -> {
+                buf.putInt(11)
                 FfiConverterBoolean.write(value.`absolute`, buf)
                 FfiConverterBoolean.write(value.`canAbsolute`, buf)
                 FfiConverterBoolean.write(value.`canRelative`, buf)
                 Unit
             }
             is SessionEvent.PointerPosition -> {
-                buf.putInt(11)
+                buf.putInt(12)
                 FfiConverterUShort.write(value.`x`, buf)
                 FfiConverterUShort.write(value.`y`, buf)
                 Unit
             }
             is SessionEvent.UploadRequest -> {
-                buf.putInt(12)
+                buf.putInt(13)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterString.write(value.`path`, buf)
                 Unit
             }
             is SessionEvent.DragOutInfo -> {
-                buf.putInt(13)
+                buf.putInt(14)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterSequenceTypeRemoteFileInfo.write(value.`files`, buf)
                 Unit
             }
             is SessionEvent.FileTransfer -> {
-                buf.putInt(14)
+                buf.putInt(15)
                 FfiConverterUShort.write(value.`subtype`, buf)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterByteArray.write(value.`payload`, buf)
                 Unit
             }
             is SessionEvent.DownloadProgress -> {
-                buf.putInt(15)
+                buf.putInt(16)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterOptionalString.write(value.`name`, buf)
                 FfiConverterULong.write(value.`bytes`, buf)
@@ -4950,7 +4978,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.DownloadComplete -> {
-                buf.putInt(16)
+                buf.putInt(17)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterUInt.write(value.`files`, buf)
                 FfiConverterUInt.write(value.`directories`, buf)
@@ -4959,7 +4987,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.Disconnected -> {
-                buf.putInt(17)
+                buf.putInt(18)
                 FfiConverterTypeSessionFailureKind.write(value.`kind`, buf)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit

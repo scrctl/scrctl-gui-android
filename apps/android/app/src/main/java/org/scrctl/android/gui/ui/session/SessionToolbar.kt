@@ -131,6 +131,8 @@ internal fun SessionToolbar(
     onKeyboard: () -> Unit,
     connected: Boolean,
     clipboardSharing: Boolean,
+    clipboardAvailable: Boolean,
+    manualClipboardOnly: Boolean,
     onClipboardSharingChange: (Boolean) -> Unit,
     onSendClipboard: () -> Unit,
     onTypeClipboard: () -> Unit,
@@ -185,7 +187,7 @@ internal fun SessionToolbar(
                 },
             ))
         }
-        if (!spice && (displays.size > 1 || selectedDisplayId != null)) {
+        if (displays.size > 1 || selectedDisplayId != null) {
             val displayActions = buildList {
                 add(SessionAction(
                     stringResource(R.string.session_all_displays),
@@ -205,7 +207,7 @@ internal fun SessionToolbar(
         if (!observing) {
             put(SessionToolbarItem.Keyboard, SessionAction(stringResource(R.string.session_keyboard), Icons.Outlined.Keyboard, onClick = onKeyboard))
         }
-        if (!spice) put(SessionToolbarItem.Clipboard, SessionAction(
+        if (clipboardAvailable) put(SessionToolbarItem.Clipboard, SessionAction(
             stringResource(R.string.session_clipboard),
             Icons.Outlined.ContentPaste,
             enabled = connected,
@@ -217,7 +219,7 @@ internal fun SessionToolbar(
                     onClick = onTypeClipboard,
                 ))
                 add(SessionAction(stringResource(R.string.session_clipboard_copy_remote), onClick = onCopyClipboard))
-                add(SessionAction(
+                if (!manualClipboardOnly) add(SessionAction(
                     stringResource(R.string.editor_shared_clipboard),
                     checked = clipboardSharing,
                     onClick = { onClipboardSharingChange(!clipboardSharing) },

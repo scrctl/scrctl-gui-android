@@ -11,6 +11,30 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RemoteKeyboardBufferTest {
+    @Test fun spiceChecksAnEntireCommitBeforeTypingAnyPart() = runBlocking {
+        val buffer = RemoteKeyboardBuffer()
+        val sent = mutableListOf<Int>()
+        val rejected = mutableListOf<String>()
+        val forward = launch(start = CoroutineStart.UNDISPATCHED) {
+            buffer.forward({ text ->
+                supportsSpiceKeys(text).also { if (!it) rejected.add(text) }
+            }) { sent.add(it) }
+        }
+        try {
+            buffer.field.edit { insert(length, "start中文😀end\r\n") }
+            Snapshot.sendApplyNotifications()
+            yield()
+            assertEquals(listOf("start中文😀end\n"), rejected)
+            assertEquals(emptyList<Int>(), sent)
+            buffer.field.edit { insert(length, "Az2!\t\n") }
+            Snapshot.sendApplyNotifications()
+            yield()
+            assertEquals("Az2!\t\n".map(Char::code), sent)
+        } finally {
+            forward.cancelAndJoin()
+        }
+    }
+
     @Test fun cumulativeEditsAndRepeatedCommitsAreEachConsumedOnce() = runBlocking {
         val buffer = RemoteKeyboardBuffer()
         val sent = mutableListOf<Int>()

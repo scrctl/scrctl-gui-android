@@ -19,6 +19,8 @@ class RemoteResolutionTest {
         assertEquals(R.string.resolution_offline, reason(connected = false, supported = true))
         assertEquals(R.string.resolution_observing, reason(observing = true, supported = true))
         assertEquals(R.string.resolution_spice, reason(spice = true))
+        assertNull(reason(spice = true, supported = true))
+        assertEquals(R.string.resolution_observing, reason(observing = true, spice = true, supported = true))
         assertEquals(R.string.resolution_apple, reason(apple = true))
         assertEquals(R.string.resolution_multiple, reason(displays = 2))
         assertEquals(R.string.resolution_unknown, reason(displays = 0))

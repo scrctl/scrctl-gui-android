@@ -24,6 +24,16 @@ class SessionRecoveryTest {
         assertEquals(1000L, recovery.nextDelayMillis)
     }
 
+    @Test fun rejectedTicketsNeedReplacementButTransportFailuresCanRetry() {
+        val recovery = SessionRecovery()
+        recovery.failed("Closed", retryable = true)
+        assertTrue(recovery.takeRetry(manual = false))
+        recovery.failed("Ticket", retryable = true, ticketRejected = true)
+        assertNull(recovery.nextDelayMillis)
+        assertFalse(recovery.takeRetry(manual = false))
+        assertFalse(recovery.takeRetry(manual = true))
+    }
+
     @Test fun setupErrorsRequireExplicitRetry() {
         val recovery = SessionRecovery()
         recovery.failed("Tunnel settings", retryable = false)

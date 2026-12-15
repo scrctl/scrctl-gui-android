@@ -105,7 +105,9 @@ internal class UniFfiRemoteSession(
     @Volatile
     private var session: NativeSession? = null
 
-    @Volatile private var clipboardSharing = !spice && connection.sharedClipboard
+    @Volatile private var clipboardSharing = viewer == null && connection.sharedClipboard
+    @Volatile private var agent = SessionEvent.SpiceAgent()
+    private val clipboardSupported get() = !spice || (agent.clipboard && !inputMode.observing)
     @Volatile private var frameUpdatePolicy = connection.frameUpdatePolicy
     private val disposed = AtomicBoolean(false)
     private val openMutex = Mutex()
@@ -259,6 +261,7 @@ internal class UniFfiRemoteSession(
         lastUserInputAt = null
         latestUploadProgress = null
         lastPublishedRemoteFrame = 0L
+        agent = SessionEvent.SpiceAgent()
         _events.emit(SessionEvent.Connecting)
 
         // SPICE currently has its own direct TLS transport. Never bypass a saved tunnel.
@@ -509,8 +512,10 @@ internal class UniFfiRemoteSession(
         if (inputMode.observing == enabled || spiceReadOnly) return
         inputMode = InputMode(enabled)
         val current = session ?: return
-        if (!spice) inputQueue.trySend {
-            if (session === current) sendInput { current.setClipboardSharing(clipboardSharing && !inputMode.observing) }
+        if (!spice || agent.clipboard) inputQueue.trySend {
+            if (session === current && (!spice || agent.clipboard)) sendInput {
+                current.setClipboardSharing(clipboardSharing && !inputMode.observing)
+            }
         }
         if (!enabled) return
 
@@ -593,10 +598,11 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun sendClipboard(text: String, automatic: Boolean) {
-        check(!spice && !inputMode.observing)
-        if (automatic && !clipboardSharing) return
+        val current = checkNotNull(session)
+        check(clipboardSupported && !inputMode.observing)
+        if (automatic && (!clipboardSharing || viewer != null)) return
         try {
-            checkNotNull(session).sendClipboard(text, automatic)
+            current.sendClipboard(text, automatic)
         } catch (error: SessionFailure.Session) {
             if (error.kind == SessionFailureKind.INVALID_INPUT) throw ClipboardEncodingException()
             throw error
@@ -634,12 +640,21 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun setClipboardSharing(enabled: Boolean) {
-        if (spice) return
-        clipboardSharing = enabled
-        session?.setClipboardSharing(enabled && !inputMode.observing)
+        val allowed = enabled && viewer == null
+        clipboardSharing = allowed
+        try {
+            if (!spice || agent.clipboard) session?.setClipboardSharing(allowed && !inputMode.observing)
+        } catch (error: Exception) {
+            clipboardSharing = false
+            throw error
+        }
     }
 
-    override suspend fun requestClipboard(): Boolean = !spice && checkNotNull(session).requestClipboard()
+    override suspend fun requestClipboard(): Boolean {
+        val current = checkNotNull(session)
+        check(clipboardSupported)
+        return current.requestClipboard()
+    }
 
     override fun nextTransferHandle(): Int =
         session?.nextTransferHandle()?.toInt() ?: 0
@@ -735,9 +750,11 @@ internal class UniFfiRemoteSession(
 
     override suspend fun setDesktopSize(width: Int, height: Int): Boolean {
         val current = session ?: return false
-        if (spice || inputMode.observing || disposed.get() || width !in 320..8192 || height !in 200..8192) return false
+        if ((spice && !agent.resize) || inputMode.observing || disposed.get() ||
+            width !in 320..8192 || height !in 200..8192 || width * height > 16_777_216
+        ) return false
         return current.setDesktopSize(width.toUShort(), height.toUShort()) &&
-            session === current && !disposed.get()
+            session === current && !disposed.get() && (!spice || agent.resize)
     }
 
     override suspend fun selectDisplay(displayId: Int?) {
@@ -1056,7 +1073,24 @@ internal class UniFfiRemoteSession(
                         }
                         _events.emit(layout)
                     }
-                    is NativeEvent.Clipboard -> if (!spice) _events.emit(SessionEvent.RemoteClipboard(event.text))
+                    is NativeEvent.SpiceAgent -> if (spice && session === connected) {
+                        val next = SessionEvent.SpiceAgent(event.clipboard, event.resize)
+                        if (next.clipboard && !agent.clipboard) {
+                            // Agent restarts must not inherit automatic sharing from another transport.
+                            try {
+                                connected.setClipboardSharing(viewer == null && clipboardSharing && !inputMode.observing)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                agent = next.copy(clipboard = false)
+                                _events.emit(agent)
+                                continue
+                            }
+                        }
+                        agent = next
+                        _events.emit(next)
+                    }
+                    is NativeEvent.Clipboard -> if (clipboardSupported) _events.emit(SessionEvent.RemoteClipboard(event.text))
                     NativeEvent.Bell -> Log.d(TAG, "remote bell")
                     is NativeEvent.Cursor -> {
                         val width = event.width.toInt()
@@ -1079,7 +1113,7 @@ internal class UniFfiRemoteSession(
                         _events.emit(
                             SessionEvent.UploadRequest(event.handle.toInt(), event.path),
                         )
-                    NativeEvent.ClipboardRequest -> if (clipboardSharing && !inputMode.observing) {
+                    NativeEvent.ClipboardRequest -> if (viewer == null && clipboardSupported && clipboardSharing && !inputMode.observing) {
                         _events.emit(SessionEvent.ClipboardRequest)
                     }
                     is NativeEvent.DragOutInfo -> Unit
@@ -1104,7 +1138,7 @@ internal class UniFfiRemoteSession(
                             ),
                         )
                     is NativeEvent.Disconnected -> {
-                        Log.i(TAG, "remote closed the session: ${event.reason}")
+                        if (!spice) Log.i(TAG, "remote closed the session: ${event.reason}")
                         terminal = if (event.kind == SessionFailureKind.UNKNOWN || event.kind == SessionFailureKind.CLOSED) {
                             SessionEvent.Disconnected(failureText(event.kind, event.reason))
                         } else {
@@ -1117,7 +1151,7 @@ internal class UniFfiRemoteSession(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Log.w(TAG, "session poll failed", error)
+            if (!spice) Log.w(TAG, "session poll failed", error)
             if (!disposed.get()) {
                 checkpointPreview()
                 _events.emit(failureEvent(error))
@@ -1125,6 +1159,7 @@ internal class UniFfiRemoteSession(
             return
         } finally {
             refresh.cancel()
+            if (spice && session === connected) agent = SessionEvent.SpiceAgent()
         }
         if (!disposed.get()) {
             checkpointPreview()
@@ -1473,11 +1508,9 @@ internal class UniFfiRemoteSession(
     }
 
     private fun failureEvent(kind: SessionFailureKind, reason: String): SessionEvent.Failed {
-        if (viewer != null && (kind == SessionFailureKind.AUTHENTICATION_FAILED || kind == SessionFailureKind.CLOSED)) {
-            return SessionEvent.Failed(context.getString(R.string.spice_file_expired))
-        }
         if (spice && (kind == SessionFailureKind.AUTHENTICATION_FAILED || kind == SessionFailureKind.MISSING_PASSWORD)) {
-            return SessionEvent.Failed(context.getString(R.string.spice_ticket_rejected))
+            val message = if (viewer != null) R.string.spice_file_expired else R.string.spice_ticket_rejected
+            return SessionEvent.Failed(context.getString(message), ticketRejected = true)
         }
         val challenge = if (spice) null else when (kind) {
             SessionFailureKind.MAC_CREDENTIALS_REQUIRED -> CredentialChallenge.MacCredentials

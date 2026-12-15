@@ -4,6 +4,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SessionClipboardTest {
+    @Test fun temporarySpiceFileCannotAutoShareOrCopyStaleText() {
+        var local = "device"
+        var reads = 0
+        val clipboard = SessionClipboard(
+            true, { reads++; local }, { local = it }, manualOnly = true, pushOnlyFallback = false,
+        )
+        clipboard.shared = true
+        assertFalse(clipboard.shared)
+        assertNull(clipboard.reply(focused = true))
+        assertEquals(0, reads)
+        assertFalse(clipboard.receive("unsolicited", focused = true))
+        assertEquals("device", local)
+        assertTrue(clipboard.receive("requested", focused = true, requested = true))
+        assertEquals("requested", local)
+        assertFalse(clipboard.copyLatest())
+    }
+
     @Test fun disabledBlocksAutomaticTransfersAndAllowsManualTransfers() {
         var local = "local"
         var reads = 0
@@ -40,6 +57,18 @@ class SessionClipboardTest {
             assertTrue(clipboard.copyLatest())
             assertEquals("late reply", local)
         }
+    }
+
+    @Test fun spiceDoesNotReflectGuestTextOrReuseTheOldAgentClipboard() {
+        var local = "old"
+        val clipboard = SessionClipboard(true, { local }, { local = it })
+        clipboard.receive("guest", focused = true)
+        assertNull(clipboard.reply(focused = true, suppressEcho = true))
+        assertEquals("guest", clipboard.localText())
+        local = "edited"
+        assertEquals("edited", clipboard.reply(focused = true, suppressEcho = true))
+        clipboard.reset()
+        assertFalse(clipboard.copyLatest())
     }
 
     @Test fun pushOnlyCopyUsesTheLatestTextFromThisTransport() {
