@@ -98,6 +98,61 @@ class ProxmoxTest {
         assertEquals(List(4) { 110u }, requests)
     }
 
+    @Test fun rejectedHandshakeGetsOneFreshTicketAndClosesBothHandles() = runBlocking {
+        val tickets = mutableListOf<SpiceViewerFile>()
+        val result = connectProxmoxConsole({ false }, {
+            assertTrue(tickets.all { it.uniffiIsDestroyed })
+            SpiceViewerFile(NoHandle).also { tickets += it }
+        }) {
+            if (tickets.size == 1) throw SessionFailure.Session(SessionFailureKind.AUTHENTICATION_FAILED, "expired")
+            "connected"
+        }
+        assertEquals("connected", result)
+        assertEquals(2, tickets.size)
+        assertTrue(tickets.all { it.uniffiIsDestroyed })
+    }
+
+    @Test fun onlyAuthenticationFailureRenewsAndNeverMoreThanOnce() = runBlocking {
+        for (kind in listOf(
+            SessionFailureKind.AUTHENTICATION_FAILED, SessionFailureKind.NETWORK,
+            SessionFailureKind.PROTOCOL, SessionFailureKind.CONNECTION_REFUSED,
+        )) {
+            var requests = 0
+            val failure = SessionFailure.Session(kind, "fixture")
+            val caught = runCatching {
+                connectProxmoxConsole<Unit>({ false }, {
+                    check(++requests <= 2)
+                    SpiceViewerFile(NoHandle)
+                }) { throw failure }
+            }.exceptionOrNull()
+            assertSame(failure, caught)
+            assertEquals(if (kind == SessionFailureKind.AUTHENTICATION_FAILED) 2 else 1, requests)
+        }
+    }
+
+    @Test fun closeAndApiLoginChallengesDoNotRetryTheHandshake() = runBlocking {
+        var closed = false
+        var requests = 0
+        val result = connectProxmoxConsole<Unit>({ closed }, {
+            requests++
+            SpiceViewerFile(NoHandle)
+        }) {
+            closed = true
+            throw SessionFailure.Session(SessionFailureKind.AUTHENTICATION_FAILED, "cancelled")
+        }
+        assertNull(result)
+        assertEquals(1, requests)
+        val login = ProxmoxLoginRequired(expired = true)
+        val caught = runCatching {
+            connectProxmoxConsole<Unit>({ false }, {
+                requests++
+                throw login
+            }) { fail("No console was issued") }
+        }.exceptionOrNull()
+        assertSame(login, caught)
+        assertEquals(2, requests)
+    }
+
     @Test fun noDirectSpiceFallbackOrCredentialStorageOnRetry() = runBlocking {
         assertEquals(R.string.pve_invalid, vm.copy(username = "viewer").protocolError())
         assertEquals(R.string.pve_invalid, vm.copy(proxmoxVmId = null).protocolError())

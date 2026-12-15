@@ -1,5 +1,8 @@
 package org.scrctl.android.gui.session
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.scrctl.android.gui.data.Connection
@@ -55,7 +58,10 @@ internal object ProxmoxSessions {
         if (clients.size > 8) clients.remove(clients.keys.first())?.close()
     }
 
-    suspend fun open(connection: Connection): SpiceViewerFile = lock.withLock {
+    suspend fun open(connection: Connection, closed: () -> Boolean = { false }): SpiceViewerFile = lock.withLock {
+        // A detached window may have been closed while another held the login lock.
+        currentCoroutineContext().ensureActive()
+        if (closed()) throw CancellationException("Session closed")
         val account = connection.proxmoxAccount
         val client = clients[account] ?: throw ProxmoxLoginRequired(expired = false)
         try {
@@ -66,4 +72,28 @@ internal object ProxmoxSessions {
             throw ProxmoxLoginRequired(expired = true)
         }
     }
+}
+
+/** Only a rejected SPICE handshake can renew a ticket. API failures belong to login recovery. */
+internal suspend fun <T> connectProxmoxConsole(
+    closed: () -> Boolean,
+    request: suspend () -> SpiceViewerFile?,
+    connect: suspend (SpiceViewerFile) -> T,
+): T? {
+    var renewed = false
+    while (!closed()) {
+        currentCoroutineContext().ensureActive()
+        val console = request() ?: return null
+        try {
+            if (closed()) return null
+            currentCoroutineContext().ensureActive()
+            return connect(console)
+        } catch (error: SessionFailure.Session) {
+            if (renewed || !error.proxmoxAuthenticationFailed) throw error
+            renewed = true
+        } finally {
+            console.close()
+        }
+    }
+    return null
 }

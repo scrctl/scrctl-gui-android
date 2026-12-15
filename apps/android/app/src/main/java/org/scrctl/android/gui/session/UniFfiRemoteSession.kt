@@ -50,6 +50,7 @@ import uniffi.rfb_ffi.Rect
 import uniffi.rfb_ffi.SessionConfig
 import uniffi.rfb_ffi.SessionFailure
 import uniffi.rfb_ffi.SessionFailureKind
+import uniffi.rfb_ffi.SpiceViewerFile
 import uniffi.rfb_ffi.SshAuthConfig
 import uniffi.rfb_ffi.SessionEvent as NativeEvent
 import uniffi.rfb_ffi.RemoteSession as NativeSession
@@ -261,6 +262,19 @@ internal class UniFfiRemoteSession(
         }
     }
 
+    private suspend fun requestProxmoxConsole(): SpiceViewerFile? = try {
+        ProxmoxSessions.open(connection, disposed::get)
+    } catch (login: ProxmoxLoginRequired) {
+        val challenge = if (login.expired) CredentialChallenge.Rejected else CredentialChallenge.MissingPassword
+        if (!disposed.get()) _events.emit(SessionEvent.Failed(context.getString(R.string.pve_login), challenge))
+        null
+    } catch (error: SessionFailure.Session) {
+        val network = error.kind == SessionFailureKind.NETWORK || error.kind == SessionFailureKind.CONNECTION_REFUSED
+        val reason = if (network) R.string.pve_unreachable else R.string.pve_console_failed
+        if (!disposed.get()) _events.emit(SessionEvent.Failed(context.getString(reason), retryable = network))
+        null
+    }
+
     private suspend fun open(macSessionChoice: MacSessionChoice? = null) = openMutex.withLock {
         if (disposed.get()) return@withLock
         detach()
@@ -335,27 +349,9 @@ internal class UniFfiRemoteSession(
             if (spice) {
                 when {
                     viewer != null -> attempt.connectSpiceFile(viewer, spiceReadOnly)
-                    connection.isProxmox -> {
-                        // Each retry needs a fresh console ticket. Only the login survives.
-                        val console = try {
-                            ProxmoxSessions.open(connection)
-                        } catch (login: ProxmoxLoginRequired) {
-                            val challenge = if (login.expired) CredentialChallenge.Rejected else CredentialChallenge.MissingPassword
-                            _events.emit(SessionEvent.Failed(context.getString(R.string.pve_login), challenge))
-                            return
-                        } catch (error: SessionFailure.Session) {
-                            val network = error.kind == SessionFailureKind.NETWORK || error.kind == SessionFailureKind.CONNECTION_REFUSED
-                            val reason = if (network) R.string.pve_unreachable else R.string.pve_console_failed
-                            _events.emit(SessionEvent.Failed(context.getString(reason), retryable = network))
-                            return
-                        }
-                        try {
-                            if (disposed.get()) return
-                            attempt.connectSpiceFile(console, spiceReadOnly)
-                        } finally {
-                            console.close()
-                        }
-                    }
+                    connection.isProxmox -> connectProxmoxConsole(disposed::get, ::requestProxmoxConsole) {
+                        attempt.connectSpiceFile(it, spiceReadOnly)
+                    } ?: return
                     else -> connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
                 }
             } else {
