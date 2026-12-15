@@ -20,10 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.RemoteSession
+import org.scrctl.android.gui.session.SessionEvent
 
 internal fun resolutionDisabledReason(
     connected: Boolean,
@@ -32,9 +35,12 @@ internal fun resolutionDisabledReason(
     supported: Boolean,
     appleRemote: Boolean,
     displayCount: Int,
+    spiceLayoutAllowed: Boolean = true,
 ): Int? = when {
     !connected -> R.string.resolution_offline
     observing -> R.string.resolution_observing
+    spice && displayCount > 1 -> R.string.resolution_multiple
+    spice && !spiceLayoutAllowed -> R.string.resolution_spice_layout
     supported -> null
     spice -> R.string.resolution_spice
     appleRemote -> R.string.resolution_apple
@@ -42,16 +48,76 @@ internal fun resolutionDisabledReason(
     else -> R.string.resolution_unknown
 }
 
-internal class RemoteResolutionState {
+internal class RemoteResolutionState(private val spice: Boolean = false) {
     var visible by mutableStateOf(false)
     var automatic by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
+        private set
     var requested by mutableStateOf<IntSize?>(null)
+        private set
+    var spiceLayoutAllowed by mutableStateOf(true)
+        private set
+
+    // A successful response can precede the corresponding framebuffer event.
+    private var acceptedWindow by mutableStateOf<IntSize?>(null)
 
     fun choose(size: IntSize? = null, follow: Boolean = false) {
         visible = false
         automatic = follow
+        acceptedWindow = null
         requested = size
+    }
+
+    fun spiceEvent(event: SessionEvent) {
+        when (event) {
+            SessionEvent.Connecting, is SessionEvent.Disconnected, is SessionEvent.Failed -> {
+                spiceLayoutAllowed = true
+                choose()
+            }
+            is SessionEvent.DesktopLayout -> {
+                spiceLayoutAllowed = event.allowsSpiceResize
+                if (!spiceLayoutAllowed) choose()
+            }
+            is SessionEvent.SpiceAgent -> if (!event.resize) choose()
+            // A framebuffer size event alone never clears the last known monitor topology.
+            else -> Unit
+        }
+    }
+
+    fun followTarget(window: IntSize, current: IntSize): IntSize? {
+        if (!automatic || busy || visible || requested != null || !spiceLayoutAllowed ||
+            window.width <= 0 || window.height <= 0
+        ) return null
+        val target = IntSize(window.width.coerceIn(320, 4096), window.height.coerceIn(200, 4096))
+        return target.takeUnless { it == current || it == acceptedWindow }
+    }
+
+    fun followWindow(window: IntSize, current: IntSize) {
+        followTarget(window, current)?.let { requested = it }
+    }
+
+    /** Null means no request or a superseded attempt. Only a live rejection needs a notice. */
+    suspend fun submit(current: IntSize, resize: suspend (IntSize) -> Boolean): Boolean? {
+        val target = requested ?: return null
+        if (busy || !spiceLayoutAllowed) return null
+        busy = true
+        try {
+            val accepted = try {
+                target == current || resize(target)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            currentCoroutineContext().ensureActive()
+            if (requested != target) return null
+            if (!accepted) choose() else if (spice && automatic) acceptedWindow = target
+            return accepted
+        } finally {
+            busy = false
+            if (requested == target) requested = null
+        }
     }
 }
 
@@ -72,33 +138,19 @@ internal fun RemoteResolutionControl(
 ) {
     val notices = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(enabled, active, state.automatic, window, state.busy, state.visible) {
-        if (!enabled) state.choose()
-        if (enabled && active && state.automatic && !state.busy && !state.visible &&
-            window.width > 0 && window.height > 0) {
+        if (enabled && active && state.followTarget(window, current) != null) {
             delay(450)
-            val target = IntSize(window.width.coerceIn(320, 4096), window.height.coerceIn(200, 4096))
-            if (target != current) state.requested = target
+            state.followWindow(window, current)
         }
     }
-    // A viewport change can restart the debounce, never the in-flight request.
+    // Window jitter may restart the debounce, never a request already sent.
     LaunchedEffect(session, enabled, state.requested) {
-        val target = state.requested ?: return@LaunchedEffect
-        if (!enabled) return@LaunchedEffect
-        state.busy = true
-        val accepted = try {
-            target == current || session.setDesktopSize(target.width, target.height)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
-        } finally {
-            state.busy = false
+        if (!enabled) {
+            state.choose()
+            return@LaunchedEffect
         }
-        state.requested = null
-        if (!accepted) {
-            state.automatic = false
-            notices.launch { onUnconfirmed() }
-        }
+        val accepted = state.submit(current) { session.setDesktopSize(it.width, it.height) }
+        if (accepted == false) notices.launch { onUnconfirmed() }
     }
     if (enabled && state.visible) RemoteResolutionDialog(state, current)
 }

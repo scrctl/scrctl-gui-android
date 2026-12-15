@@ -199,7 +199,12 @@ sealed interface SessionEvent {
         val height: Int,
         val screens: List<DisplayScreen>,
         val canResize: Boolean = false,
-    ) : SessionEvent
+    ) : SessionEvent {
+        // Use the raw active heads. The crop picker intentionally drops single
+        // displays (including a non-primary one) and ambiguous layouts.
+        val allowsSpiceResize: Boolean
+            get() = screens.singleOrNull()?.let { it.id == 0 && it.width > 0 && it.height > 0 } == true
+    }
 
     /**
      * A completed framebuffer update. [sequence] increases with every update so Compose

@@ -472,6 +472,7 @@
     <string name="remote_resolution">远程分辨率</string>
     <string name="resolution_offline">尚未连接</string>
     <string name="resolution_observing">仅观看模式</string>
+    <string name="resolution_spice_layout">SPICE 仅支持单独启用主显示器（ID 0）</string>
     <string name="resolution_spice">来宾代理尚未提供分辨率调整</string>
     <string name="resolution_apple">Mac 屏幕共享暂不支持</string>
     <string name="resolution_multiple">仅支持单屏桌面</string>

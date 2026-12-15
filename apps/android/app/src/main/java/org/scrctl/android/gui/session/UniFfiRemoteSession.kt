@@ -108,6 +108,7 @@ internal class UniFfiRemoteSession(
 
     @Volatile private var clipboardSharing = viewer == null && connection.sharedClipboard
     @Volatile private var agent = SessionEvent.SpiceAgent()
+    @Volatile private var spiceLayoutAllowsResize = true
     private val nextSpiceUpload = AtomicInteger()
     private val audioLock = Mutex()
     private val clipboardSupported get() = !spice || (agent.clipboard && !inputMode.observing)
@@ -283,6 +284,7 @@ internal class UniFfiRemoteSession(
         latestUploadProgress = null
         lastPublishedRemoteFrame = 0L
         agent = SessionEvent.SpiceAgent()
+        spiceLayoutAllowsResize = true // no layout received on this transport yet
         _events.emit(SessionEvent.Connecting)
 
         // SPICE currently has its own direct TLS transport. Never bypass a saved tunnel.
@@ -827,11 +829,13 @@ internal class UniFfiRemoteSession(
 
     override suspend fun setDesktopSize(width: Int, height: Int): Boolean {
         val current = session ?: return false
-        if ((spice && !agent.resize) || inputMode.observing || disposed.get() ||
+        val mode = inputMode
+        if ((spice && (!agent.resize || !spiceLayoutAllowsResize)) || mode.observing || disposed.get() ||
             width !in 320..8192 || height !in 200..8192 || width * height > 16_777_216
         ) return false
         return current.setDesktopSize(width.toUShort(), height.toUShort()) &&
-            session === current && !disposed.get() && (!spice || agent.resize)
+            session === current && !disposed.get() &&
+            (!spice || (agent.resize && spiceLayoutAllowsResize && inputMode === mode))
     }
 
     override suspend fun selectDisplay(displayId: Int?) {
@@ -1124,6 +1128,7 @@ internal class UniFfiRemoteSession(
                                 )
                             },
                         )
+                        if (spice && session === connected) spiceLayoutAllowsResize = layout.allowsSpiceResize
                         frameMutex.withLock {
                             applySizeLocked(layout.width, layout.height)
                             if (previewLayout != layout) {

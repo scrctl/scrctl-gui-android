@@ -312,7 +312,7 @@ fun SessionScreen(
     var changingQuality by remember(session) { mutableStateOf(false) }
     var changingFrameMode by remember(session) { mutableStateOf(false) }
     var canResizeDesktop by remember(session) { mutableStateOf(false) }
-    val resolution = remember(session) { RemoteResolutionState() }
+    val resolution = remember(session) { RemoteResolutionState(spice) }
     var frameUpdateMode by remember(session) { mutableStateOf<FrameUpdateMode?>(null) }
     var liveUpdatesAvailable by remember(session) { mutableStateOf(false) }
     var selectedDisplayId by remember(session) { mutableStateOf<Int?>(null) }
@@ -428,6 +428,7 @@ fun SessionScreen(
         session.setObserveMode(enabled)
         observing = enabled
         if (enabled) {
+            if (spice) resolution.choose()
             dismissTyping()
             keyboardActive = false
             modifiers = 0
@@ -585,6 +586,7 @@ fun SessionScreen(
     LaunchedEffect(session) {
         session.events.collect { event ->
             if (isExiting) return@collect
+            if (spice) resolution.spiceEvent(event)
             when (event) {
                 SessionEvent.MacSessionChoiceRequired -> {
                     disconnectRequest = null
@@ -1256,9 +1258,10 @@ fun SessionScreen(
         )
         val resizeBlock = resolutionDisabledReason(
             connected = status == SessionStatus.Connected && !isExiting,
-            observing = observing,
+            observing = observing || spiceReadOnly,
             spice = spice,
             supported = if (spice) agent.resize else canResizeDesktop,
+            spiceLayoutAllowed = resolution.spiceLayoutAllowed,
             appleRemote = isAppleRemote,
             displayCount = desktopScreens.size,
         )

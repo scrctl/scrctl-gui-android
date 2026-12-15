@@ -474,6 +474,7 @@
     <string name="remote_resolution">Remote resolution</string>
     <string name="resolution_offline">Not connected</string>
     <string name="resolution_observing">View-only mode</string>
+    <string name="resolution_spice_layout">SPICE requires the primary display (ID 0) alone</string>
     <string name="resolution_spice">Guest agent has not enabled resizing</string>
     <string name="resolution_apple">Unavailable with Mac Screen Sharing</string>
     <string name="resolution_multiple">Requires a single display</string>
