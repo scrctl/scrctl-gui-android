@@ -3,7 +3,9 @@ package org.scrctl.android.gui.ui.session
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,7 +25,8 @@ import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.UniFfiRemoteSession
 
-private data class Rates(
+private data class DiagnosticsSample(
+    val seconds: Double? = null,
     val received: Double? = null,
     val published: Double? = null,
     val pendingBytes: Long? = null,
@@ -45,12 +48,11 @@ internal fun SessionDiagnosticsPanel(
     meter: FrameSubmissionMeter?,
     modifier: Modifier = Modifier,
 ) {
-    var sample by remember(session) { mutableStateOf(Rates()) }
+    var sample by remember(session) { mutableStateOf(DiagnosticsSample()) }
     val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
     LaunchedEffect(session, meter) {
         session.setFrameDiagnosticsEnabled(true)
         var previous = session.frameDiagnostics()
-        var pauseBaseline = previous?.livePauseCount
         val vulkan = (session as? UniFfiRemoteSession)?.vulkanSubmission
         var previousSubmission = meter?.takeSnapshot()?.takeIf { vulkan?.value == null }
         var previousTime = SystemClock.elapsedRealtime()
@@ -61,17 +63,12 @@ internal fun SessionDiagnosticsPanel(
                 val current = session.frameDiagnostics()
                 val hardware = vulkan?.value
                 val submission = meter?.takeSnapshot()?.takeIf { hardware == null }
-                val pauseCount = current?.livePauseCount
-                val baseline = pauseBaseline
-                if (baseline == null || (pauseCount != null && pauseCount < baseline)) {
-                    pauseBaseline = pauseCount
-                }
-                val pauses = pauseCount?.minus(pauseBaseline ?: pauseCount)
                 val seconds = (now - previousTime) / 1000.0
                 fun rate(value: Long?, base: Long?): Double? =
                     if (value != null && base != null && value >= base && seconds > 0) (value - base) / seconds
                     else null
-                sample = Rates(
+                sample = DiagnosticsSample(
+                    seconds = seconds,
                     received = rate(current?.received, previous?.received),
                     published = rate(current?.published, previous?.published),
                     submitted = if (submission != null && previousSubmission != null &&
@@ -84,7 +81,8 @@ internal fun SessionDiagnosticsPanel(
                     pendingBytes = current?.pendingTcpBytes,
                     bytesPerSecond = rate(current?.receivedBytes, previous?.receivedBytes),
                     coalesced = rate(current?.coalescedUpdates, previous?.coalescedUpdates),
-                    livePauseCount = pauses?.takeIf { current?.livePaused != null || it > 0 },
+                    // Core counts pauses for the whole connection, even while this panel is closed.
+                    livePauseCount = current?.livePauseCount,
                     livePaused = current?.livePaused == true,
                     encodings = current?.recentPixelEncodings,
                     hardwareDecoded = hardware?.hardwareDecoded,
@@ -104,8 +102,42 @@ internal fun SessionDiagnosticsPanel(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.93f),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 7.dp)) {
             Text(stringResource(R.string.session_debug_info), style = MaterialTheme.typography.labelMedium)
+            DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { byteSize(it.toDouble(), format) } ?: unknown)
+            val drainMillis = queueDrainMillis(sample.pendingBytes, sample.bytesPerSecond)
+            DiagnosticLine(R.string.session_debug_queue_drain, drainMillis?.let(format::format) ?: unknown)
+            if (sample.livePaused) {
+                Text(
+                    stringResource(R.string.session_debug_live_draining),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+            DiagnosticLine(R.string.session_debug_live_pauses, sample.livePauseCount?.let(format::format) ?: unknown)
+
+            Text(
+                stringResource(R.string.session_debug_window, sample.seconds?.let(format::format) ?: unknown),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            DiagnosticLine(R.string.session_debug_long_intervals, sample.intervals?.longCount?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_max_interval, sample.intervals?.maxMillis?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
+            sample.missedSamples?.takeIf { it > 0 }?.let {
+                DiagnosticLine(R.string.session_debug_missed_samples, format.format(it))
+            }
+
+            Text(
+                stringResource(R.string.session_debug_rates),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            DiagnosticLine(R.string.session_debug_throughput, sample.bytesPerSecond?.let { "${byteSize(it, format)}/s" } ?: unknown)
+            DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_coalesced, sample.coalesced?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_replaced, sample.replaced?.let(format::format) ?: unknown)
             val encodingNames = sample.encodings?.let {
                 if (it.isEmpty()) stringResource(R.string.session_debug_no_pixels) else it.joinToString(", ")
             }
@@ -116,30 +148,6 @@ internal fun SessionDiagnosticsPanel(
                 null -> R.string.settings_frame_renderer_software
             }
             DiagnosticLine(R.string.settings_frame_renderer, stringResource(renderer))
-            DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_max_interval, sample.intervals?.maxMillis?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_long_intervals, sample.intervals?.longCount?.let(format::format) ?: unknown)
-            sample.missedSamples?.takeIf { it > 0 }?.let {
-                DiagnosticLine(R.string.session_debug_missed_samples, format.format(it))
-            }
-            DiagnosticLine(R.string.session_debug_throughput, sample.bytesPerSecond?.let { "${byteSize(it, format)}/s" } ?: unknown)
-            DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { byteSize(it.toDouble(), format) } ?: unknown)
-            val drainMillis = queueDrainMillis(sample.pendingBytes, sample.bytesPerSecond)
-            DiagnosticLine(R.string.session_debug_queue_drain, drainMillis?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_coalesced, sample.coalesced?.let(format::format) ?: unknown)
-            DiagnosticLine(R.string.session_debug_replaced, sample.replaced?.let(format::format) ?: unknown)
-            sample.livePauseCount?.let {
-                DiagnosticLine(R.string.session_debug_live_pauses, format.format(it))
-            }
-            if (sample.livePaused) {
-                Text(
-                    stringResource(R.string.session_debug_live_draining),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
         }
     }
 }
