@@ -74,6 +74,7 @@ internal class UniFfiRemoteSession(
     startInObserveMode: Boolean,
     private val previews: ConnectionPreviewStore? = null,
     enableVulkan: Boolean = false,
+    private val viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) : RemoteSession {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -322,7 +323,8 @@ internal class UniFfiRemoteSession(
         }
         val connected = try {
             if (spice) {
-                connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
+                if (viewer != null) attempt.connectSpiceFile(viewer, spiceReadOnly)
+                else connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
             } else {
                 attempt.connect(checkNotNull(config), target)
             }
@@ -1469,6 +1471,9 @@ internal class UniFfiRemoteSession(
     }
 
     private fun failureEvent(kind: SessionFailureKind, reason: String): SessionEvent.Failed {
+        if (viewer != null && (kind == SessionFailureKind.AUTHENTICATION_FAILED || kind == SessionFailureKind.CLOSED)) {
+            return SessionEvent.Failed(context.getString(R.string.spice_file_expired))
+        }
         if (spice && (kind == SessionFailureKind.AUTHENTICATION_FAILED || kind == SessionFailureKind.MISSING_PASSWORD)) {
             return SessionEvent.Failed(context.getString(R.string.spice_ticket_rejected))
         }

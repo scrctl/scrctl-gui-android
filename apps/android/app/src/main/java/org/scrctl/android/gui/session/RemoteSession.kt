@@ -263,13 +263,15 @@ object SessionProvider {
         sshKey: SshKey? = null,
         startInObserveMode: Boolean = connection.startInObserveMode,
         enableVulkan: Boolean = false,
+        viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
     ): RemoteSession = UniFfiRemoteSession(
         context.applicationContext,
         connection,
         quality,
         sshKey,
         startInObserveMode,
-        previews = ConnectionStore.shared(context).previews,
+        previews = if (viewer == null) ConnectionStore.shared(context).previews else null,
+        viewer = viewer,
         enableVulkan = enableVulkan && NativeVulkanSurface.isAvailable(context),
     )
 }

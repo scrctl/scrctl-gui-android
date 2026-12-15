@@ -76,6 +76,10 @@
     <string name="spice_invalid_ca">Paste a PEM certificate without a private key, or leave blank for public CAs.</string>
     <string name="spice_tunnel_unsupported">SPICE cannot use SSH, WireGuard or OpenVPN. To connect directly, switch to VNC in the editor and remove the tunnel first.</string>
     <string name="spice_observe_hint">A view-only SPICE connection cannot switch to control until you reconnect with viewing restrictions off.</string>
+    <string name="spice_file_open">Open SPICE file…</string>
+    <string name="spice_file_invalid">Choose a valid TLS SPICE .vv file up to 256 KB.</string>
+    <string name="spice_file_expired">Download a fresh .vv file and open it again.</string>
+    <string name="spice_file_confirm">%1$s\nOnly open trusted files. This connection will not be saved.</string>
     <string name="spice_ticket_rejected">SPICE authentication failed. Check the ticket in Edit Connection.</string>
     <string name="protocol_unsupported">Choose a supported protocol in Edit Connection.</string>
     <string name="editor_username">Username</string>

@@ -1,5 +1,10 @@
 package org.scrctl.android.gui.ui.library
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import org.scrctl.android.gui.SpiceViewerActivity
 import android.graphics.BitmapFactory
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
@@ -871,6 +876,17 @@ private fun QuickConnectDialog(
 ) {
     var url by rememberSaveable { mutableStateOf("") }
     val target = remember(url) { parseQuickConnectUrl(url) }
+    val context = LocalContext.current
+    val pickViewer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            onDismiss()
+            context.startActivity(
+                Intent(context, SpiceViewerActivity::class.java)
+                    .setAction(Intent.ACTION_VIEW).setData(uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+        }
+    }
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -921,6 +937,9 @@ private fun QuickConnectDialog(
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
                 )
+                TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
+                    Text(stringResource(R.string.spice_file_open))
+                }
             }
         },
         confirmButton = {

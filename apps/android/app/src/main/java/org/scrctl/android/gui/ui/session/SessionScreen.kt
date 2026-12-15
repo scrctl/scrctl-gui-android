@@ -172,6 +172,7 @@ fun SessionScreen(
     asGuest: Boolean = false,
     initialPointerMode: SessionPointerMode,
     onPointerModeChanged: (SessionPointerMode) -> Unit,
+    viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
     val context = LocalContext.current
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
@@ -196,6 +197,7 @@ fun SessionScreen(
         SessionProvider.create(
             context, attempt, quality, sshKey, startInObserveMode = observing,
             enableVulkan = !spice && frameRenderer == FrameRenderer.Hardware,
+            viewer = viewer,
         )
     }
 
