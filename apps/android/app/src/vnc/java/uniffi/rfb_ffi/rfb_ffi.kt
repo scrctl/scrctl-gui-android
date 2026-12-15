@@ -702,6 +702,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_connectionattempt_connect(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_connectionattempt_connect_spice(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_announce_upload(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_begin_drag_out(
@@ -833,6 +835,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_method_connectionattempt_cancel(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_rfb_ffi_fn_method_connectionattempt_connect(`ptr`: Long,`config`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_connectionattempt_connect_spice(`ptr`: Long,`host`: RustBuffer.ByValue,`port`: Short,`ticket`: RustBuffer.ByValue,`caPem`: RustBuffer.ByValue,`viewOnly`: Byte,
     ): Long
     external fun uniffi_rfb_ffi_fn_clone_remotesession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -1089,6 +1093,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_connectionattempt_connect() and 0xFFFF) != 36600) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_connectionattempt_connect_spice() and 0xFFFF) != 38646) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_announce_upload() and 0xFFFF) != 54961) {
@@ -1783,6 +1790,11 @@ public interface ConnectionAttemptInterface {
     
     suspend fun `connect`(`config`: SessionConfig, `target`: MacSessionTarget?): RemoteSession
     
+    /**
+     * Experimental SPICE 2.2. All channels require verified TLS.
+     */
+    suspend fun `connectSpice`(`host`: kotlin.String, `port`: kotlin.UShort, `ticket`: kotlin.String, `caPem`: kotlin.String?, `viewOnly`: kotlin.Boolean): RemoteSession
+
     companion object
 }
 
@@ -1922,6 +1934,35 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
                 
         FfiConverterTypeSessionConfig.lower(`config`),
         FfiConverterOptionalTypeMacSessionTarget.lower(`target`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeRemoteSession.lift(it) },
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
+    /**
+     * Experimental SPICE 2.2. All channels require verified TLS.
+     */
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `connectSpice`(`host`: kotlin.String, `port`: kotlin.UShort, `ticket`: kotlin.String, `caPem`: kotlin.String?, `viewOnly`: kotlin.Boolean) : RemoteSession {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_connectionattempt_connect_spice(
+                uniffiHandle,
+
+        FfiConverterString.lower(`host`),
+        FfiConverterUShort.lower(`port`),
+        FfiConverterString.lower(`ticket`),
+        FfiConverterOptionalString.lower(`caPem`),
+        FfiConverterBoolean.lower(`viewOnly`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_u64(future, callback, continuation) },
