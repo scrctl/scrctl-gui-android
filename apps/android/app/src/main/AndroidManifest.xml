@@ -43,6 +43,26 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" android:mimeType="application/x-virt-viewer" />
             </intent-filter>
+            <!-- SEND normally puts the URI in EXTRA_STREAM, so only claim the
+                 dedicated MIME without a path. Never register all binary shares. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-virt-viewer" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+                <data android:pathPattern=".*\\.vv" />
+                <data android:pathPattern=".*\\..*\\.vv" />
+                <data android:pathPattern=".*\\.VV" />
+                <data android:pathSuffix=".vv" />
+                <data android:pathSuffix=".VV" />
+            </intent-filter>
         </activity>
 
         <activity

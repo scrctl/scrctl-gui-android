@@ -1,7 +1,10 @@
 package org.scrctl.android.gui
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.core.content.IntentCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,8 +33,18 @@ import uniffi.rfb_ffi.SpiceViewerFile
 class SpiceViewerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent.data
-        if (intent.action != Intent.ACTION_VIEW || uri?.scheme != "content" ||
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> {
+                val clip = intent.clipData
+                if (clip != null && clip.itemCount > 1) null
+                else IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    ?: clip?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+                    ?: intent.data
+            }
+            else -> null
+        }
+        if (uri?.scheme != "content" ||
             intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION == 0 ||
             uri.authority?.startsWith(packageName) == true
         ) {
@@ -47,6 +60,14 @@ class SpiceViewerActivity : ComponentActivity() {
             LaunchedEffect(uri) {
                 try {
                     viewer = withContext(Dispatchers.IO) {
+                        // Document providers often use an opaque ID as the last path segment.
+                        val name = contentResolver.query(
+                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+                        )?.use { cursor ->
+                            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+                        }
+                        require(isSpiceViewerDocument(name, uri.lastPathSegment))
                         val data = contentResolver.openInputStream(uri)?.use { stream ->
                             val buffer = ByteArray(256 * 1024 + 1)
                             try {
@@ -128,4 +149,9 @@ class SpiceViewerActivity : ComponentActivity() {
             }
         }
     }
+}
+
+internal fun isSpiceViewerDocument(displayName: String?, pathName: String?): Boolean {
+    val name = displayName?.takeIf { it.isNotBlank() } ?: pathName ?: return false
+    return name.length > 3 && name.endsWith(".vv", ignoreCase = true)
 }
