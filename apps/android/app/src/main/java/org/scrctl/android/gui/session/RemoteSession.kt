@@ -105,6 +105,7 @@ interface RemoteSession {
 
     suspend fun requestCurtainMode(enabled: Boolean)
 
+    suspend fun setDesktopSize(width: Int, height: Int): Boolean = false
     suspend fun selectDisplay(displayId: Int?)
 }
 
@@ -166,12 +167,13 @@ sealed interface SessionEvent {
         val frameUpdateMode: FrameUpdateMode? = null,
     ) : SessionEvent
     data class ContinuousUpdates(val mode: FrameUpdateMode) : SessionEvent
-    data class Resized(val width: Int, val height: Int) : SessionEvent
+    data class Resized(val width: Int, val height: Int, val canResize: Boolean = false) : SessionEvent
 
     data class DesktopLayout(
         val width: Int,
         val height: Int,
         val screens: List<DisplayScreen>,
+        val canResize: Boolean = false,
     ) : SessionEvent
 
     /**

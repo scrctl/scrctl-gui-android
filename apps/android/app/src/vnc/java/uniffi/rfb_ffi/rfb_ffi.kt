@@ -750,6 +750,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_dct_backend(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_set_desktop_size(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates(
@@ -765,6 +767,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_start_drag_out(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_curtain_mode(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_desktop_resize(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_file_download(
     ): Int
@@ -888,6 +892,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_dct_backend(`ptr`: Long,`token`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
+    external fun uniffi_rfb_ffi_fn_method_remotesession_set_desktop_size(`ptr`: Long,`width`: Short,`height`: Short,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_on_demand_updates(`ptr`: Long,`enabled`: Byte,
@@ -903,6 +909,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_method_remotesession_start_drag_out(`ptr`: Long,`handle`: Int,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_curtain_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    external fun uniffi_rfb_ffi_fn_method_remotesession_supports_desktop_resize(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_download(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
@@ -1155,6 +1163,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_dct_backend() and 0xFFFF) != 33640) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_desktop_size() and 0xFFFF) != 1021) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled() and 0xFFFF) != 51971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1177,6 +1188,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_curtain_mode() and 0xFFFF) != 26734) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_desktop_resize() and 0xFFFF) != 25729) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_file_download() and 0xFFFF) != 2911) {
@@ -2169,6 +2183,8 @@ public interface RemoteSessionInterface {
      */
     fun `setDctBackend`(`token`: kotlin.ULong): kotlin.Boolean
 
+    suspend fun `setDesktopSize`(`width`: kotlin.UShort, `height`: kotlin.UShort): kotlin.Boolean
+
     fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
     
     /**
@@ -2199,6 +2215,8 @@ public interface RemoteSessionInterface {
     suspend fun `startDragOut`(`handle`: kotlin.UInt)
     
     fun `supportsCurtainMode`(): kotlin.Boolean
+
+    fun `supportsDesktopResize`(): kotlin.Boolean
     
     /**
      * Reports whether the Apple server advertised drag-out support.
@@ -2831,6 +2849,29 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
 
 
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setDesktopSize`(`width`: kotlin.UShort, `height`: kotlin.UShort) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_desktop_size(
+                uniffiHandle,
+
+        FfiConverterUShort.lower(`width`),
+        FfiConverterUShort.lower(`height`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
     override fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
         = 
     callWithHandle {
@@ -2997,6 +3038,19 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_supports_curtain_mode(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+    override fun `supportsDesktopResize`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_supports_desktop_resize(
         it,
         _status)
 }

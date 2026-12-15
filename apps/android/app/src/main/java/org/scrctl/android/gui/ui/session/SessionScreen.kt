@@ -272,6 +272,8 @@ fun SessionScreen(
     var supportsFileDownload by remember(session) { mutableStateOf(false) }
     var changingQuality by remember(session) { mutableStateOf(false) }
     var changingFrameMode by remember(session) { mutableStateOf(false) }
+    var canResizeDesktop by remember(session) { mutableStateOf(false) }
+    val resolution = remember(session) { RemoteResolutionState() }
     var frameUpdateMode by remember(session) { mutableStateOf<FrameUpdateMode?>(null) }
     var liveUpdatesAvailable by remember(session) { mutableStateOf(false) }
     var selectedDisplayId by remember(session) { mutableStateOf<Int?>(null) }
@@ -549,6 +551,7 @@ fun SessionScreen(
                     onConnected()
                 }
                 is SessionEvent.Resized -> {
+                    canResizeDesktop = event.canResize
                     if (remoteWidth != event.width || remoteHeight != event.height) {
                         frame = null
                         resetDisplayPointer()
@@ -557,6 +560,7 @@ fun SessionScreen(
                     remoteHeight = event.height
                 }
                 is SessionEvent.DesktopLayout -> {
+                    canResizeDesktop = event.canResize
                     if (remoteWidth != event.width || remoteHeight != event.height) {
                         frame = null
                         resetDisplayPointer()
@@ -1095,6 +1099,16 @@ fun SessionScreen(
             screenPixelWidth.roundToInt(),
             screenPixelHeight.roundToInt(),
         )
+        val canSetResolution = canResizeDesktop && !observing && status == SessionStatus.Connected && !isExiting
+        RemoteResolutionControl(
+            session = session,
+            state = resolution,
+            enabled = canSetResolution,
+            active = foreground && !keyboardActive,
+            window = screenSizePx,
+            current = IntSize(remoteWidth, remoteHeight),
+            onUnconfirmed = { snackbarHostState.showSnackbar(context.getString(R.string.resolution_unconfirmed)) },
+        )
         val bandSizePx = IntSize(
             canvasPixelWidth.roundToInt(),
             canvasPixelHeight.roundToInt(),
@@ -1308,6 +1322,9 @@ fun SessionScreen(
                 pointerMode = pointerMode,
                 onPointerModeSelected = selectPointerMode,
                 vertical = verticalToolbar,
+                onResolution = if (canSetResolution && !resolution.busy) {
+                    { resolution.visible = true }
+                } else null,
                 onFit = { applyZoom(minimumZoom) },
                 onFill = { applyZoom(fillZoom) },
                 onActualSize = if (remoteWidth > 0) {{ applyZoom(actualSizeZoom) }} else null,

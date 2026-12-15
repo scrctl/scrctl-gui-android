@@ -420,4 +420,13 @@
     <string name="session_debug_live_draining">推流已暂停，正在排空积压</string>
     <string name="session_debug_replaced">提交前被替换的更新（次/秒）</string>
     <string name="session_debug_unknown">未知</string>
+    <string name="remote_resolution">远程分辨率</string>
+    <string name="resolution_keep">保持当前分辨率</string>
+    <string name="resolution_auto">自动适应窗口</string>
+    <string name="resolution_custom">自定义分辨率…</string>
+    <string name="resolution_width">宽度（像素）</string>
+    <string name="resolution_height">高度（像素）</string>
+    <string name="resolution_apply">应用分辨率</string>
+    <string name="resolution_limits">宽度 320～8192，高度 200～8192，总像素不超过 16,777,216。</string>
+    <string name="resolution_unconfirmed">服务器未确认新分辨率，请核对远端画面。</string>
 </resources>

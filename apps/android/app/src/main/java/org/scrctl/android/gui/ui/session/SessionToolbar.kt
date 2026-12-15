@@ -103,6 +103,7 @@ internal fun SessionToolbar(
     onObserveModeChange: (Boolean) -> Unit,
     pointerMode: SessionPointerMode,
     onPointerModeSelected: (SessionPointerMode) -> Unit,
+    onResolution: (() -> Unit)?,
     onFit: () -> Unit,
     onFill: () -> Unit,
     onActualSize: (() -> Unit)?,
@@ -256,6 +257,9 @@ internal fun SessionToolbar(
                     enabled = connected,
                     onClick = onToggleDiagnostics,
                 ))
+                onResolution?.let {
+                    add(SessionAction(stringResource(R.string.remote_resolution), enabled = connected && !observing, onClick = it))
+                }
                 add(SessionAction(stringResource(R.string.session_scaling), sectionHeader = true))
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
                 add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))

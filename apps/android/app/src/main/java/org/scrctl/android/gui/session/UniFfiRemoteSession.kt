@@ -709,6 +709,13 @@ internal class UniFfiRemoteSession(
         session?.requestCurtainMode(enabled)
     }
 
+    override suspend fun setDesktopSize(width: Int, height: Int): Boolean {
+        val current = session ?: return false
+        if (inputMode.observing || disposed.get() || width !in 320..8192 || height !in 200..8192) return false
+        return current.setDesktopSize(width.toUShort(), height.toUShort()) &&
+            session === current && !disposed.get()
+    }
+
     override suspend fun selectDisplay(displayId: Int?) {
         displaySubscriptionMutex.withLock {
             val current = checkNotNull(session)
@@ -981,6 +988,7 @@ internal class UniFfiRemoteSession(
                     }
                     is NativeEvent.DesktopLayout -> {
                         val layout = SessionEvent.DesktopLayout(
+                            canResize = connected.supportsDesktopResize(),
                             width = event.width.toInt(),
                             height = event.height.toInt(),
                             screens = event.screens.map { screen ->
@@ -1129,7 +1137,7 @@ internal class UniFfiRemoteSession(
         // The UI resets its crop to the whole framebuffer on resize.
         cachedFrameGeneration = null
         viewportEmitted = true
-        _events.emit(SessionEvent.Resized(width, height))
+        _events.emit(SessionEvent.Resized(width, height, session?.supportsDesktopResize() == true))
     }
 
     private suspend fun installViewport(
