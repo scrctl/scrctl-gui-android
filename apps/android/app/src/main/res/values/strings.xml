@@ -402,6 +402,7 @@
     <string name="session_debug_missed_samples">Unsampled submissions/s</string>
     <string name="session_debug_throughput">Receive speed</string>
     <string name="session_debug_queue">Receive queue (TCP)</string>
+    <string name="session_debug_queue_drain">Est. TCP drain time (ms)</string>
     <string name="session_debug_coalesced">Core updates coalesced/s</string>
     <string name="session_debug_live_pauses">Push pauses (count)</string>
     <string name="session_debug_live_draining">Push paused · draining backlog</string>

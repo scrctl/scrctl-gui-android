@@ -122,6 +122,8 @@ internal fun SessionDiagnosticsPanel(
             }
             DiagnosticLine(R.string.session_debug_throughput, sample.bytesPerSecond?.let { "${byteSize(it, format)}/s" } ?: unknown)
             DiagnosticLine(R.string.session_debug_queue, sample.pendingBytes?.let { byteSize(it.toDouble(), format) } ?: unknown)
+            val drainMillis = queueDrainMillis(sample.pendingBytes, sample.bytesPerSecond)
+            DiagnosticLine(R.string.session_debug_queue_drain, drainMillis?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_coalesced, sample.coalesced?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_replaced, sample.replaced?.let(format::format) ?: unknown)
             sample.livePauseCount?.let {

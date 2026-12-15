@@ -400,6 +400,7 @@
     <string name="session_debug_missed_samples">未采样的提交（次/秒）</string>
     <string name="session_debug_throughput">接收速度</string>
     <string name="session_debug_queue">接收队列（TCP）</string>
+    <string name="session_debug_queue_drain">预计读完 TCP 队列（毫秒）</string>
     <string name="session_debug_coalesced">Core 合并更新（次/秒）</string>
     <string name="session_debug_live_pauses">推流暂停（次）</string>
     <string name="session_debug_live_draining">推流已暂停，正在排空积压</string>
