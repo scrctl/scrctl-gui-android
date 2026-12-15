@@ -98,7 +98,11 @@ android {
 
     buildTypes {
         debug {
-            if (xdbEnabled) applicationIdSuffix = ".xdb.debug"
+            if (xdbEnabled) {
+                applicationIdSuffix = ".xdb.debug"
+            } else if (providers.gradleProperty("scrctl.isolatedDebug").orNull == "true") {
+                applicationIdSuffix = ".vnc.debug"
+            }
         }
         release {
             isMinifyEnabled = false
