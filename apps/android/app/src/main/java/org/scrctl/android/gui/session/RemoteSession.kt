@@ -191,6 +191,7 @@ sealed interface SessionEvent {
 
     /** A null bitmap means the remote server hid its cursor. */
     data class Cursor(val bitmap: Bitmap?, val hotspotX: Int, val hotspotY: Int) : SessionEvent
+    data class PointerPosition(val x: Int, val y: Int) : SessionEvent
 
     /** The region stored in the bitmap, in server pixels. */
     data class Viewport(

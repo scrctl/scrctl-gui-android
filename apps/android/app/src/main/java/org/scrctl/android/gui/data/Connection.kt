@@ -14,6 +14,15 @@ enum class ConnectionAccent {
     Sky,
 }
 
+enum class ConnectionProtocol {
+    Vnc, SpiceTls, Unsupported;
+
+    companion object {
+        fun fromStored(value: String): ConnectionProtocol =
+            if (value.isBlank()) Vnc else entries.firstOrNull { it.name == value } ?: Unsupported
+    }
+}
+
 data class Connection(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -43,17 +52,32 @@ data class Connection(
     val disconnectAction: DisconnectAction = DisconnectAction.None,
     val sharedClipboard: Boolean = true,
     val keepScreenAwake: Boolean = false,
+    val protocol: ConnectionProtocol = ConnectionProtocol.Vnc,
+    val spiceCaPem: String? = null,
 ) {
+    val isSpice: Boolean get() = protocol == ConnectionProtocol.SpiceTls
+
+    val unsupportedSpiceTunnel: Boolean
+        get() = isSpice && (ssh != null || !wireGuardConfig.isNullOrBlank() || !openVpnConfig.isNullOrBlank())
+
     val address: String
-        get() = "$host:$port"
+        get() = if (isSpice) "SPICE TLS · $host:$port" else "$host:$port"
 
     companion object {
         const val DEFAULT_VNC_PORT = 5900
+        const val DEFAULT_SPICE_TLS_PORT = 5901
     }
 }
 
+internal fun looksLikeSpiceCa(text: String): Boolean {
+    val pem = text.trim()
+    return pem.isEmpty() || (pem.startsWith("-----BEGIN CERTIFICATE-----") &&
+        pem.endsWith("-----END CERTIFICATE-----") && "PRIVATE KEY" !in pem)
+}
+
 internal fun Connection.sameEndpoint(other: Connection): Boolean =
-    port == other.port && host.trim().removeSuffix(".").equals(other.host.trim().removeSuffix("."), ignoreCase = true)
+    protocol == other.protocol && port == other.port &&
+        host.trim().removeSuffix(".").equals(other.host.trim().removeSuffix("."), ignoreCase = true)
 
 /** A supplied account must match before using a saved server's password and tunnel. */
 internal fun List<Connection>.matchingEndpoint(target: Connection): Connection? = firstOrNull {

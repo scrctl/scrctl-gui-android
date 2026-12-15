@@ -498,7 +498,7 @@ internal fun LibraryScreen(
                                     previewVersion = previewState.version(connection.id),
                                     onClick = { onOpenConnection(connection) },
                                     onObserve = { onObserveConnection(connection) },
-                                    onConnectAsGuest = if (connection.platform == RemotePlatform.MacOS) {
+                                    onConnectAsGuest = if (!connection.isSpice && connection.platform == RemotePlatform.MacOS) {
                                         { onConnectAsGuest(connection) }
                                     } else null,
                                     onEdit = { onEditConnection(connection) },
@@ -534,7 +534,7 @@ internal fun LibraryScreen(
                                     connection = connection,
                                     onClick = { onOpenConnection(connection) },
                                     onObserve = { onObserveConnection(connection) },
-                                    onConnectAsGuest = if (connection.platform == RemotePlatform.MacOS) {
+                                    onConnectAsGuest = if (!connection.isSpice && connection.platform == RemotePlatform.MacOS) {
                                         { onConnectAsGuest(connection) }
                                     } else null,
                                     onEdit = { onEditConnection(connection) },

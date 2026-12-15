@@ -122,7 +122,7 @@ class ConnectionStore(
     }
 
     private fun Connection.cursorModeKey(): String =
-        "${host.trim().removeSuffix(".").lowercase()}:$port"
+        (if (isSpice) "spice+tls:" else "") + "${host.trim().removeSuffix(".").lowercase()}:$port"
 
     fun setPreferredDisplay(id: String, displayId: Int?) {
         updateConnection(id) { connection ->
@@ -223,6 +223,7 @@ class ConnectionStore(
                 .put("id", connection.id)
                 .put("name", connection.name)
                 .put("host", connection.host)
+                .put("protocol", connection.protocol.name)
                 .put("port", connection.port)
                 .put("username", connection.username)
                 .put("vncPassword", connection.vncPassword)
@@ -236,6 +237,7 @@ class ConnectionStore(
                 .put("platform", connection.platform.name)
                 .put("disconnectAction", connection.disconnectAction.name)
                 .put("rememberSelectedDisplay", connection.rememberSelectedDisplay)
+            if (connection.isSpice) connection.spiceCaPem?.let { item.put("spiceCaPem", it) }
             connection.preferredDisplayId?.let { item.put("preferredDisplayId", it) }
             connection.accent?.let { item.put("accent", it.name) }
             connection.wireGuardConfig?.let { item.put("wireGuardConfig", it) }
@@ -292,6 +294,7 @@ class ConnectionStore(
                         keyId = it.optString("keyId"),
                     )
                 }
+                val protocol = ConnectionProtocol.fromStored(item.optString("protocol"))
                 add(
                     Connection(
                         id = item.getString("id"),
@@ -300,7 +303,11 @@ class ConnectionStore(
                             it.name == item.optString("accent")
                         },
                         host = item.getString("host"),
-                        port = item.optInt("port", Connection.DEFAULT_VNC_PORT),
+                        protocol = protocol,
+                        spiceCaPem = item.optString("spiceCaPem").takeIf { it.isNotBlank() },
+                        port = item.optInt("port", if (protocol == ConnectionProtocol.SpiceTls) {
+                            Connection.DEFAULT_SPICE_TLS_PORT
+                        } else Connection.DEFAULT_VNC_PORT),
                         username = item.optString("username"),
                         vncPassword = item.optString("vncPassword"),
                         wireGuardConfig = item.optString("wireGuardConfig").takeIf { it.isNotBlank() },

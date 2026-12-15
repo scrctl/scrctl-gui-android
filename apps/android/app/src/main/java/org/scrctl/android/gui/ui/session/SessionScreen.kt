@@ -184,20 +184,22 @@ fun SessionScreen(
     val focusManager = LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var clipboardSharing by rememberSaveable(connection.id) { mutableStateOf(connection.sharedClipboard) }
+    val spice = remember(connection.id) { connection.isSpice }
+    var clipboardSharing by rememberSaveable(connection.id) { mutableStateOf(!spice && connection.sharedClipboard) }
     var observing by rememberSaveable(connection.id, observeOnly) {
         mutableStateOf(observeOnly || connection.startInObserveMode)
     }
     var frameUpdatePolicy by rememberSaveable(connection.id) { mutableStateOf(connection.frameUpdatePolicy) }
-    val login = remember(connection.id) { SessionLogin(connection, asGuest) }
+    val login = remember(connection.id) { SessionLogin(connection, !spice && asGuest) }
     val session: RemoteSession = remember(connection.id, observeOnly, login.generation, frameRenderer) {
         val attempt = login.attempt.copy(sharedClipboard = clipboardSharing, frameUpdatePolicy = frameUpdatePolicy)
         SessionProvider.create(
             context, attempt, quality, sshKey, startInObserveMode = observing,
-            enableVulkan = frameRenderer == FrameRenderer.Hardware,
+            enableVulkan = !spice && frameRenderer == FrameRenderer.Hardware,
         )
     }
 
+    val spiceReadOnly = remember(session) { spice && observing }
     val recovery = remember(session) { SessionRecovery() }
     val connectionProgress = remember(session) {
         SessionConnectionProgress(login.usingGuestAccess, SystemClock.elapsedRealtime())
@@ -278,7 +280,7 @@ fun SessionScreen(
     var liveUpdatesAvailable by remember(session) { mutableStateOf(false) }
     var selectedDisplayId by remember(session) { mutableStateOf<Int?>(null) }
     var pendingDisplayRestore by remember(session) {
-        mutableStateOf(connection.preferredDisplayId.takeIf { connection.rememberSelectedDisplay })
+        mutableStateOf(connection.preferredDisplayId.takeIf { !spice && connection.rememberSelectedDisplay })
     }
     val currentConnection by rememberUpdatedState(connection)
     val displaySwitch = remember(session) { Mutex() }
@@ -473,7 +475,7 @@ fun SessionScreen(
     }
 
     fun shareLocalText() {
-        if (observing) return
+        if (spice || observing) return
         val text = clipboard.reply(view.hasWindowFocus()) ?: return
         scope.launch {
             try {
@@ -582,6 +584,7 @@ fun SessionScreen(
                     }
                 }
                 is SessionEvent.Cursor -> cursorShape = event
+                is SessionEvent.PointerPosition -> cursorPosition = IntOffset(event.x, event.y)
                 is SessionEvent.Frame -> {
                     status = SessionStatus.Connected
                     frame = event
@@ -734,7 +737,7 @@ fun SessionScreen(
 
     DisposableEffect(session, clipboardSharing, observing, status, view) {
         val listener = ClipboardManager.OnPrimaryClipChangedListener { shareLocalText() }
-        val listen = clipboardSharing && !observing && status == SessionStatus.Connected
+        val listen = !spice && clipboardSharing && !observing && status == SessionStatus.Connected
         if (listen) manager?.addPrimaryClipChangedListener(listener)
         onDispose { if (listen) manager?.removePrimaryClipChangedListener(listener) }
     }
@@ -879,7 +882,9 @@ fun SessionScreen(
     }
 
     LaunchedEffect(session, status, foreground, isExiting, disconnectRequest, login.usingGuestAccess) {
-        if (status != SessionStatus.Connected || !foreground || isExiting ||
+        // SPICE pushes damage and cannot answer RFB refresh probes. A quiet desktop
+        // must not start the stale-transport recovery timer.
+        if (spice || status != SessionStatus.Connected || !foreground || isExiting ||
             disconnectRequest != null || login.usingGuestAccess
         ) {
             if (frameRecovery.probing) probeRequested = true
@@ -1099,7 +1104,7 @@ fun SessionScreen(
             screenPixelWidth.roundToInt(),
             screenPixelHeight.roundToInt(),
         )
-        val canSetResolution = canResizeDesktop && !observing && status == SessionStatus.Connected && !isExiting
+        val canSetResolution = !spice && canResizeDesktop && !observing && status == SessionStatus.Connected && !isExiting
         RemoteResolutionControl(
             session = session,
             state = resolution,
@@ -1227,7 +1232,7 @@ fun SessionScreen(
                 remoteWidth = remoteWidth,
                 remoteHeight = remoteHeight,
                 zoomed = zoomed,
-                showRemoteCursor = showRemoteCursor && !observing,
+                showRemoteCursor = showRemoteCursor && (!observing || spice),
                 centeredTrackpad = centeredTrackpad,
                 cursorPosition = { cursorPosition },
                 cursorShape = { cursorShape },
@@ -1300,6 +1305,8 @@ fun SessionScreen(
         } else if (showControls) {
             SessionToolbar(
                 toolbarItems = toolbarItems,
+                spice = spice,
+                spiceReadOnly = spiceReadOnly,
                 platform = if (isAppleRemote) RemotePlatform.MacOS else connection.platform,
                 onCommand = { command ->
                     if (!observing && status == SessionStatus.Connected) {
@@ -1361,7 +1368,7 @@ fun SessionScreen(
                     clipboardFetchRequested = true
                 },
                 onComposeClipboardText = { showClipboardDialog = true },
-                macTarget = isAppleRemote || connection.platform == RemotePlatform.MacOS,
+                macTarget = !spice && (isAppleRemote || connection.platform == RemotePlatform.MacOS),
                 onHotCorner = { x, y ->
                     if (!observing && status == SessionStatus.Connected && remoteWidth > 0 && remoteHeight > 0) {
                         viewport.stopRecentering()

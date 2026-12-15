@@ -97,6 +97,8 @@ private data class SessionAction(
 @Composable
 internal fun SessionToolbar(
     toolbarItems: List<SessionToolbarItem>,
+    spice: Boolean,
+    spiceReadOnly: Boolean,
     platform: RemotePlatform,
     onCommand: (DesktopCommand) -> Unit,
     observing: Boolean,
@@ -181,7 +183,7 @@ internal fun SessionToolbar(
                 },
             ))
         }
-        if (displays.size > 1 || selectedDisplayId != null) {
+        if (!spice && (displays.size > 1 || selectedDisplayId != null)) {
             val displayActions = buildList {
                 add(SessionAction(
                     stringResource(R.string.session_all_displays),
@@ -201,7 +203,7 @@ internal fun SessionToolbar(
         if (!observing) {
             put(SessionToolbarItem.Keyboard, SessionAction(stringResource(R.string.session_keyboard), Icons.Outlined.Keyboard, onClick = onKeyboard))
         }
-        put(SessionToolbarItem.Clipboard, SessionAction(
+        if (!spice) put(SessionToolbarItem.Clipboard, SessionAction(
             stringResource(R.string.session_clipboard),
             Icons.Outlined.ContentPaste,
             enabled = connected,
@@ -223,7 +225,7 @@ internal fun SessionToolbar(
                 }
             },
         ))
-        if (connected && (supportsFileUpload || supportsFileDownload)) {
+        if (!spice && connected && (supportsFileUpload || supportsFileDownload)) {
             put(SessionToolbarItem.FileTransfers, SessionAction(
                 stringResource(R.string.session_file_transfers),
                 Icons.Outlined.SwapVert,
@@ -251,7 +253,7 @@ internal fun SessionToolbar(
                     if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
                     onClick = onToggleFullscreen,
                 ))
-                add(SessionAction(
+                if (!spice) add(SessionAction(
                     stringResource(R.string.session_debug_info),
                     checked = showDiagnostics,
                     enabled = connected,
@@ -264,6 +266,7 @@ internal fun SessionToolbar(
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
                 add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))
                 onActualSize?.let { add(SessionAction(stringResource(R.string.session_actual_size), onClick = it)) }
+                if (spice) return@buildList
                 add(SessionAction(stringResource(R.string.session_quality), sectionHeader = true))
                 addAll(QualityPreset.entries.map { preset ->
                     SessionAction(preset.label(), enabled = connected && !changingQuality, checked = preset == quality, onClick = { onQualitySelected(preset) })
@@ -307,6 +310,7 @@ internal fun SessionToolbar(
             stringResource(if (observing) R.string.session_observe_on else R.string.session_observe_off),
             Icons.Outlined.Visibility,
             checked = observing,
+            enabled = !spiceReadOnly,
             onClick = { onObserveModeChange(!observing) },
         ))
         put(SessionToolbarItem.Screenshot, SessionAction(stringResource(R.string.session_screenshot), Icons.Outlined.PhotoCamera, onClick = onScreenshot))

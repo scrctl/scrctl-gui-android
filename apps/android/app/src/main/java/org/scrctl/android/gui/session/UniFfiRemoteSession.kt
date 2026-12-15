@@ -77,6 +77,8 @@ internal class UniFfiRemoteSession(
 ) : RemoteSession {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val spice = connection.isSpice
+    private val spiceReadOnly = spice && startInObserveMode
 
     // A single consumer keeps FFI sends ordered even when a call suspends.
     private val inputQueue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -102,7 +104,7 @@ internal class UniFfiRemoteSession(
     @Volatile
     private var session: NativeSession? = null
 
-    @Volatile private var clipboardSharing = connection.sharedClipboard
+    @Volatile private var clipboardSharing = !spice && connection.sharedClipboard
     @Volatile private var frameUpdatePolicy = connection.frameUpdatePolicy
     private val disposed = AtomicBoolean(false)
     private val openMutex = Mutex()
@@ -219,6 +221,7 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun requestRecoveryFrame() {
+        if (spice) return
         displaySubscriptionMutex.withLock {
             val current = session ?: return
             current.requestRefresh()
@@ -257,6 +260,13 @@ internal class UniFfiRemoteSession(
         lastPublishedRemoteFrame = 0L
         _events.emit(SessionEvent.Connecting)
 
+        // SPICE currently has its own direct TLS transport. Never bypass a saved tunnel.
+        val errorRes = connection.protocolError()
+        if (errorRes != null) {
+            _events.emit(SessionEvent.Failed(context.getString(errorRes)))
+            return
+        }
+
         val ssh = connection.ssh
         val sshAuth = when {
             ssh == null -> null
@@ -275,7 +285,7 @@ internal class UniFfiRemoteSession(
             }
             else -> SshAuthConfig.Password(password = ssh.password)
         }
-        val config = SessionConfig(
+        val config = if (spice) null else SessionConfig(
             host = connection.host,
             port = connection.port.toUShort(),
             username = connection.username.ifBlank { null },
@@ -303,21 +313,25 @@ internal class UniFfiRemoteSession(
         val frameUpdateMode = frameUpdatePolicy.initialMode
         val attempt = synchronized(attemptLock) {
             if (disposed.get()) return
-            val candidate = if (frameUpdatePolicy == FrameUpdatePolicy.Auto) {
+            val candidate = if (!spice && frameUpdatePolicy == FrameUpdatePolicy.Auto) {
                 ConnectionAttempt.withAutomaticFrameUpdates()
             } else {
-                ConnectionAttempt.withFrameUpdates(frameUpdateMode == FrameUpdateMode.OnDemand)
+                ConnectionAttempt.withFrameUpdates(!spice && frameUpdateMode == FrameUpdateMode.OnDemand)
             }
             candidate.also { pendingAttempt = it }
         }
         val connected = try {
-            attempt.connect(config, target)
+            if (spice) {
+                connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
+            } else {
+                attempt.connect(checkNotNull(config), target)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             if (disposed.get()) return
-            Log.w(TAG, "connect to ${connection.address} failed", error)
-            if (error is SessionFailure.Session && error.kind == SessionFailureKind.MAC_SESSION_CHOICE_REQUIRED) {
+            if (!spice) Log.w(TAG, "connect to ${connection.address} failed", error)
+            if (!spice && error is SessionFailure.Session && error.kind == SessionFailureKind.MAC_SESSION_CHOICE_REQUIRED) {
                 _events.emit(SessionEvent.MacSessionChoiceRequired)
             } else {
                 _events.emit(failureEvent(error))
@@ -361,7 +375,7 @@ internal class UniFfiRemoteSession(
             viewportEmitted = true
 
             try {
-                connected.setClipboardSharing(clipboardSharing && !inputMode.observing)
+                if (!spice) connected.setClipboardSharing(clipboardSharing && !inputMode.observing)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 _events.emit(failureEvent(error))
@@ -370,9 +384,14 @@ internal class UniFfiRemoteSession(
             session = connected
             _events.emit(
                 SessionEvent.Connected(
-                    width, height, connected.supportsCurtainMode(),
-                    connected.isAppleRemote(), connected.supportsFileUpload(), connected.supportsFileDownload(),
-                    if (connected.isAppleRemote()) frameUpdateMode else FrameUpdateMode.OnDemand,
+                    width, height, !spice && connected.supportsCurtainMode(),
+                    !spice && connected.isAppleRemote(),
+                    !spice && connected.supportsFileUpload(), !spice && connected.supportsFileDownload(),
+                    when {
+                        spice -> null
+                        connected.isAppleRemote() -> frameUpdateMode
+                        else -> FrameUpdateMode.OnDemand
+                    },
                 ),
             )
             Log.i(
@@ -485,10 +504,10 @@ internal class UniFfiRemoteSession(
 
     @Synchronized
     override fun setObserveMode(enabled: Boolean) {
-        if (inputMode.observing == enabled) return
+        if (inputMode.observing == enabled || spiceReadOnly) return
         inputMode = InputMode(enabled)
         val current = session ?: return
-        inputQueue.trySend {
+        if (!spice) inputQueue.trySend {
             if (session === current) sendInput { current.setClipboardSharing(clipboardSharing && !inputMode.observing) }
         }
         if (!enabled) return
@@ -572,7 +591,7 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun sendClipboard(text: String, automatic: Boolean) {
-        check(!inputMode.observing)
+        check(!spice && !inputMode.observing)
         if (automatic && !clipboardSharing) return
         try {
             checkNotNull(session).sendClipboard(text, automatic)
@@ -613,11 +632,12 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun setClipboardSharing(enabled: Boolean) {
+        if (spice) return
         clipboardSharing = enabled
         session?.setClipboardSharing(enabled && !inputMode.observing)
     }
 
-    override suspend fun requestClipboard(): Boolean = checkNotNull(session).requestClipboard()
+    override suspend fun requestClipboard(): Boolean = !spice && checkNotNull(session).requestClipboard()
 
     override fun nextTransferHandle(): Int =
         session?.nextTransferHandle()?.toInt() ?: 0
@@ -683,6 +703,7 @@ internal class UniFfiRemoteSession(
     }
 
     private fun uploadSession(): NativeSession {
+        check(!spice)
         check(!inputMode.observing) { context.getString(R.string.session_observe_mode) }
         return checkNotNull(session)
     }
@@ -700,23 +721,25 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun startDownload(handle: Int, path: String, root: String) {
+        check(!spice)
         Log.i(TAG, "startDownload handle=$handle path=$path root=$root")
         checkNotNull(session).startDownload(handle.toUInt(), path, root)
     }
 
     override suspend fun requestCurtainMode(enabled: Boolean) {
-        check(!inputMode.observing)
+        check(!spice && !inputMode.observing)
         session?.requestCurtainMode(enabled)
     }
 
     override suspend fun setDesktopSize(width: Int, height: Int): Boolean {
         val current = session ?: return false
-        if (inputMode.observing || disposed.get() || width !in 320..8192 || height !in 200..8192) return false
+        if (spice || inputMode.observing || disposed.get() || width !in 320..8192 || height !in 200..8192) return false
         return current.setDesktopSize(width.toUShort(), height.toUShort()) &&
             session === current && !disposed.get()
     }
 
     override suspend fun selectDisplay(displayId: Int?) {
+        check(!spice)
         displaySubscriptionMutex.withLock {
             val current = checkNotNull(session)
             previewSwitchingDisplay = true
@@ -785,12 +808,14 @@ internal class UniFfiRemoteSession(
     }
 
     override suspend fun setQuality(quality: QualityPreset) {
+        check(!spice)
         val current = checkNotNull(session)
         current.setQuality(quality.jpegLevel)
         this.quality = quality
     }
 
     override suspend fun setFrameUpdatePolicy(policy: FrameUpdatePolicy): FrameUpdateMode = openMutex.withLock {
+        check(!spice)
         val current = checkNotNull(session)
         val mode = policy.initialMode
         if (policy == FrameUpdatePolicy.Auto) {
@@ -869,7 +894,7 @@ internal class UniFfiRemoteSession(
             (x + width.coerceAtLeast(1)).coerceIn(left + 1, widthAtStart),
             (y + height.coerceAtLeast(1)).coerceIn(top + 1, heightAtStart),
         )
-        updateSubscription(current, generation, visible, widthAtStart, heightAtStart)
+        if (!spice) updateSubscription(current, generation, visible, widthAtStart, heightAtStart)
         frameMutex.withLock {
             if (session !== current || disposed.get() || generation != previewDisplayGeneration.get() ||
                 widthAtStart != serverWidth || heightAtStart != serverHeight
@@ -930,6 +955,7 @@ internal class UniFfiRemoteSession(
         var waitingForFirstFrame = true
         val deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_MS
         val refresh = scope.launch {
+            if (spice) return@launch
             delay(FIRST_FRAME_REFRESH_MS)
             try {
                 displaySubscriptionMutex.withLock {
@@ -965,7 +991,7 @@ internal class UniFfiRemoteSession(
                 } ?: break
                 when (event) {
                     is NativeEvent.Connected -> applySize(event.width.toInt(), event.height.toInt())
-                    is NativeEvent.ContinuousUpdates -> {
+                    is NativeEvent.ContinuousUpdates -> if (!spice) {
                         val mode = if (event.live) FrameUpdateMode.Live else FrameUpdateMode.OnDemand
                         Log.i(TAG, "Frame delivery changed to $mode")
                         _events.emit(SessionEvent.ContinuousUpdates(mode))
@@ -988,7 +1014,7 @@ internal class UniFfiRemoteSession(
                     }
                     is NativeEvent.DesktopLayout -> {
                         val layout = SessionEvent.DesktopLayout(
-                            canResize = connected.supportsDesktopResize(),
+                            canResize = !spice && connected.supportsDesktopResize(),
                             width = event.width.toInt(),
                             height = event.height.toInt(),
                             screens = event.screens.map { screen ->
@@ -1028,7 +1054,7 @@ internal class UniFfiRemoteSession(
                         }
                         _events.emit(layout)
                     }
-                    is NativeEvent.Clipboard -> _events.emit(SessionEvent.RemoteClipboard(event.text))
+                    is NativeEvent.Clipboard -> if (!spice) _events.emit(SessionEvent.RemoteClipboard(event.text))
                     NativeEvent.Bell -> Log.d(TAG, "remote bell")
                     is NativeEvent.Cursor -> {
                         val width = event.width.toInt()
@@ -1042,7 +1068,9 @@ internal class UniFfiRemoteSession(
                             _events.emit(SessionEvent.Cursor(bitmap, event.hotspotX.toInt(), event.hotspotY.toInt()))
                         }
                     }
-                    is NativeEvent.PointerPosition -> Unit
+                    is NativeEvent.PointerPosition -> if (spice) {
+                        _events.emit(SessionEvent.PointerPosition(event.x.toInt(), event.y.toInt()))
+                    }
                     is NativeEvent.UploadRequest ->
                         _events.emit(
                             SessionEvent.UploadRequest(event.handle.toInt(), event.path),
@@ -1137,7 +1165,7 @@ internal class UniFfiRemoteSession(
         // The UI resets its crop to the whole framebuffer on resize.
         cachedFrameGeneration = null
         viewportEmitted = true
-        _events.emit(SessionEvent.Resized(width, height, session?.supportsDesktopResize() == true))
+        _events.emit(SessionEvent.Resized(width, height, !spice && session?.supportsDesktopResize() == true))
     }
 
     private suspend fun installViewport(
@@ -1441,7 +1469,10 @@ internal class UniFfiRemoteSession(
     }
 
     private fun failureEvent(kind: SessionFailureKind, reason: String): SessionEvent.Failed {
-        val challenge = when (kind) {
+        if (spice && (kind == SessionFailureKind.AUTHENTICATION_FAILED || kind == SessionFailureKind.MISSING_PASSWORD)) {
+            return SessionEvent.Failed(context.getString(R.string.spice_ticket_rejected))
+        }
+        val challenge = if (spice) null else when (kind) {
             SessionFailureKind.MAC_CREDENTIALS_REQUIRED -> CredentialChallenge.MacCredentials
             SessionFailureKind.MAC_GUEST_REQUEST_FAILED -> CredentialChallenge.MacGuestRejected
             SessionFailureKind.MISSING_USERNAME -> CredentialChallenge.MissingUsername

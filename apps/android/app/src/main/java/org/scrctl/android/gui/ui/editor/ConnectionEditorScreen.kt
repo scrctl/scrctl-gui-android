@@ -78,6 +78,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.Connection
+import org.scrctl.android.gui.data.ConnectionProtocol
+import org.scrctl.android.gui.data.looksLikeSpiceCa
 import org.scrctl.android.gui.data.DisconnectAction
 import org.scrctl.android.gui.data.RemotePlatform
 import org.scrctl.android.gui.data.ConnectionAccent
@@ -115,12 +117,22 @@ fun ConnectionEditorScreen(
     var name by rememberSaveable(editorKey) { mutableStateOf(seed?.name.orEmpty()) }
     var accent by rememberSaveable(editorKey) { mutableStateOf(seed?.accent) }
     var host by rememberSaveable(editorKey) { mutableStateOf(seed?.host.orEmpty()) }
-    var port by rememberSaveable(editorKey) {
-        mutableStateOf((seed?.port ?: Connection.DEFAULT_VNC_PORT).toString())
+    var protocol by rememberSaveable(editorKey) { mutableStateOf(seed?.protocol ?: ConnectionProtocol.Vnc) }
+    val spice = protocol == ConnectionProtocol.SpiceTls
+    // Switching protocol never reuses the other endpoint's port or secret.
+    val vncSeed = seed?.takeIf { it.protocol == ConnectionProtocol.Vnc }
+    val spiceSeed = seed?.takeIf { it.isSpice }
+    var vncPort by rememberSaveable(editorKey) {
+        mutableStateOf((vncSeed?.port ?: Connection.DEFAULT_VNC_PORT).toString())
     }
-    var vncPassword by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.vncPassword.orEmpty())
+    var tlsPort by rememberSaveable(editorKey) {
+        mutableStateOf((spiceSeed?.port ?: Connection.DEFAULT_SPICE_TLS_PORT).toString())
     }
+    val port = if (spice) tlsPort else vncPort
+    var vncPassword by rememberSaveable(editorKey) { mutableStateOf(vncSeed?.vncPassword.orEmpty()) }
+    var spiceTicket by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.vncPassword.orEmpty()) }
+    var spiceCa by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.spiceCaPem.orEmpty()) }
+    val invalidCa = spice && !looksLikeSpiceCa(spiceCa)
     var quality by rememberSaveable(editorKey) {
         mutableStateOf(seed?.quality ?: QualityPreset.Balanced)
     }
@@ -291,18 +303,21 @@ fun ConnectionEditorScreen(
     val hasOpenVpn = !openVpnConfig.isNullOrBlank()
     val wireGuardConflict = hasWireGuard && (sshEnabled || hasOpenVpn)
     val openVpnConflict = hasOpenVpn && (sshEnabled || hasWireGuard)
-    val tunnelConflict = wireGuardConflict || openVpnConflict
+    val spiceTunnel = spice && (sshEnabled || hasWireGuard || hasOpenVpn)
+    val tunnelConflict = wireGuardConflict || openVpnConflict || spiceTunnel
 
     val onSaveClick: () -> Unit = {
         validate = true
         if (tunnelConflict) {
             scope.launch {
-                snackbarHostState.showSnackbar(context.getString(R.string.editor_tunnel_conflict))
+                snackbarHostState.showSnackbar(context.getString(
+                    if (spiceTunnel) R.string.spice_tunnel_unsupported else R.string.editor_tunnel_conflict,
+                ))
             }
         }
         if (nameError == null && hostError == null && portError == null &&
             sshUsernameError == null && sshPortError == null && sshKeyError == null &&
-            !tunnelConflict
+            !tunnelConflict && !invalidCa && protocol != ConnectionProtocol.Unsupported
         ) {
             val ssh = if (sshEnabled) {
                 SshCredentials(
@@ -321,9 +336,11 @@ fun ConnectionEditorScreen(
                 name = name.trim(),
                 accent = accent,
                 host = host.trim(),
-                port = portNumber ?: Connection.DEFAULT_VNC_PORT,
-                username = username.trim(),
-                vncPassword = vncPassword,
+                protocol = protocol,
+                port = checkNotNull(portNumber),
+                username = if (spice) "" else username.trim(),
+                vncPassword = if (spice) spiceTicket else vncPassword,
+                spiceCaPem = spiceCa.trim().takeIf { spice && it.isNotEmpty() },
                 quality = quality,
                 frameUpdatePolicy = frameUpdatePolicy,
                 rememberSelectedDisplay = rememberSelectedDisplay,
@@ -333,7 +350,7 @@ fun ConnectionEditorScreen(
                 startInObserveMode = startInObserveMode,
                 platform = platform,
                 disconnectAction = disconnectAction.takeIf { it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
-                sharedClipboard = sharedClipboard,
+                sharedClipboard = !spice && sharedClipboard,
                 groupId = groupId,
                 ssh = ssh,
                 wireGuardConfig = wireGuardConfig?.takeIf { it.isNotBlank() },
@@ -408,6 +425,29 @@ fun ConnectionEditorScreen(
                     ),
                 )
 
+                Text(stringResource(R.string.editor_protocol), style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = protocol == ConnectionProtocol.Vnc,
+                        onClick = { protocol = ConnectionProtocol.Vnc },
+                        label = { Text("VNC") },
+                    )
+                    FilterChip(
+                        selected = spice,
+                        onClick = { protocol = ConnectionProtocol.SpiceTls },
+                        label = { Text(stringResource(R.string.editor_spice_tls)) },
+                    )
+                }
+                if (protocol == ConnectionProtocol.Unsupported || spiceTunnel) {
+                    Text(
+                        stringResource(if (spiceTunnel) R.string.spice_tunnel_unsupported else R.string.protocol_unsupported),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (spice) {
+                    Text(stringResource(R.string.editor_spice_scope), style = MaterialTheme.typography.bodySmall)
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = host,
@@ -429,9 +469,12 @@ fun ConnectionEditorScreen(
                     )
                     OutlinedTextField(
                         value = port,
-                        onValueChange = { value -> port = value.filter(Char::isDigit) },
+                        onValueChange = { value ->
+                            val digits = value.filter(Char::isDigit)
+                            if (spice) tlsPort = digits else vncPort = digits
+                        },
                         modifier = Modifier.width(112.dp),
-                        label = { Text(stringResource(R.string.editor_port)) },
+                        label = { Text(stringResource(if (spice) R.string.editor_tls_port else R.string.editor_port)) },
                         singleLine = true,
                         isError = validate && portError != null,
                         supportingText = if (validate && portError != null) {
@@ -446,7 +489,27 @@ fun ConnectionEditorScreen(
                     )
                 }
 
-                OutlinedTextField(
+                if (spice) {
+                    PasswordField(
+                        value = spiceTicket,
+                        onValueChange = { spiceTicket = it },
+                        label = stringResource(R.string.editor_spice_ticket),
+                        supportingText = stringResource(R.string.editor_optional),
+                    )
+                    OutlinedTextField(
+                        value = spiceCa,
+                        onValueChange = { spiceCa = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.editor_spice_ca)) },
+                        supportingText = {
+                            Text(stringResource(if (invalidCa) R.string.spice_invalid_ca else R.string.editor_spice_ca_hint))
+                        },
+                        isError = invalidCa,
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                        minLines = 2,
+                        maxLines = 5,
+                    )
+                } else OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -506,7 +569,7 @@ fun ConnectionEditorScreen(
                     DisconnectActionPicker(platform, disconnectAction) { disconnectAction = it }
                 }
 
-                PasswordField(
+                if (!spice) PasswordField(
                     value = vncPassword,
                     onValueChange = { vncPassword = it },
                     label = stringResource(R.string.editor_vnc_password),
@@ -565,83 +628,85 @@ fun ConnectionEditorScreen(
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.settings_streaming),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                QualityPreset.entries.forEach { preset ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = quality == preset,
-                                role = Role.RadioButton,
-                                onClick = { quality = preset },
-                            )
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = quality == preset, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                if (!spice) {
+                    Text(
+                        text = stringResource(R.string.settings_streaming),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    QualityPreset.entries.forEach { preset ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = quality == preset,
+                                    role = Role.RadioButton,
+                                    onClick = { quality = preset },
+                                )
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(preset.label(), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                preset.summary(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            RadioButton(selected = quality == preset, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(preset.label(), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    preset.summary(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
-                }
 
-                Text(
-                    text = stringResource(R.string.frame_update_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = stringResource(R.string.frame_update_availability),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FrameUpdatePolicy.entries.forEach { policy ->
+                    Text(
+                        text = stringResource(R.string.frame_update_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.frame_update_availability),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FrameUpdatePolicy.entries.forEach { policy ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = frameUpdatePolicy == policy,
+                                    role = Role.RadioButton,
+                                    onClick = { frameUpdatePolicy = policy },
+                                )
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = frameUpdatePolicy == policy, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(policy.label(), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectable(
-                                selected = frameUpdatePolicy == policy,
-                                role = Role.RadioButton,
-                                onClick = { frameUpdatePolicy = policy },
+                            .toggleable(
+                                value = rememberSelectedDisplay,
+                                role = Role.Switch,
+                                onValueChange = { rememberSelectedDisplay = it },
                             )
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = frameUpdatePolicy == policy, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(policy.label(), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = rememberSelectedDisplay,
-                            role = Role.Switch,
-                            onValueChange = { rememberSelectedDisplay = it },
+                        Text(
+                            text = stringResource(R.string.editor_remember_selected_display),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
                         )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.editor_remember_selected_display),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
+                    }
                 }
 
                 Row(
@@ -745,13 +810,18 @@ fun ConnectionEditorScreen(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         Text(
-                            text = stringResource(R.string.editor_observe_description),
+                            text = stringResource(if (spice) R.string.spice_observe_hint else R.string.editor_observe_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Switch(checked = startInObserveMode, onCheckedChange = null)
+                }
+
+                if (spice) {
+                    Spacer(Modifier.height(24.dp))
+                    return@Column
                 }
 
                 Row(
