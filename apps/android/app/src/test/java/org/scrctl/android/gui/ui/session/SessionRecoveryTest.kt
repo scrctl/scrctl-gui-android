@@ -34,6 +34,30 @@ class SessionRecoveryTest {
         assertFalse(recovery.takeRetry(manual = true))
     }
 
+    @Test fun importedFileKeepsTheOriginalFailureAndCannotRetryEvenAfterStablePlayback() {
+        for (reason in listOf("Network", "Server closed", "TLS", "Ticket rejected")) {
+            val recovery = SessionRecovery(singleUseViewer = true)
+            recovery.stable()
+            recovery.failed(reason, retryable = reason != "TLS", ticketRejected = reason == "Ticket rejected")
+            recovery.failed("Disconnected", retryable = true)
+            assertEquals(reason, recovery.failure?.message)
+            assertFalse(checkNotNull(recovery.failure).canReconnect)
+            assertNull(recovery.nextDelayMillis)
+            assertFalse(recovery.takeRetry(manual = false))
+            assertFalse(recovery.takeRetry(manual = true))
+        }
+    }
+
+    @Test fun savedPveCardsCanRequestFreshConsoleTickets() {
+        val recovery = SessionRecovery()
+        recovery.failed("Network", retryable = true)
+        assertEquals(1000L, recovery.nextDelayMillis)
+        assertTrue(recovery.takeRetry(manual = false))
+        recovery.failed("Console rejected", retryable = false)
+        assertNull(recovery.nextDelayMillis)
+        assertTrue(recovery.takeRetry(manual = true))
+    }
+
     @Test fun setupErrorsRequireExplicitRetry() {
         val recovery = SessionRecovery()
         recovery.failed("Tunnel settings", retryable = false)

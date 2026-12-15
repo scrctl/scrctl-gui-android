@@ -115,6 +115,8 @@ internal class UniFfiRemoteSession(
     @Volatile private var frameUpdatePolicy = connection.frameUpdatePolicy
     private val disposed = AtomicBoolean(false)
     private val openMutex = Mutex()
+    // Protected by openMutex. Core consumes an imported file even on handshake failure.
+    private var viewerConsumed = false
     private val attemptLock = Any()
     private var pendingAttempt: ConnectionAttempt? = null
     // Serializes viewport reallocation against frame rendering: the UI may
@@ -277,7 +279,7 @@ internal class UniFfiRemoteSession(
     }
 
     private suspend fun open(macSessionChoice: MacSessionChoice? = null) = openMutex.withLock {
-        if (disposed.get()) return@withLock
+        if (disposed.get() || viewerConsumed) return@withLock
         detach()
         if (disposed.get()) return
         lastUserInputAt = null
@@ -350,7 +352,10 @@ internal class UniFfiRemoteSession(
         val connected = try {
             if (spice) {
                 when {
-                    viewer != null -> attempt.connectSpiceFile(viewer, spiceReadOnly)
+                    viewer != null -> {
+                        viewerConsumed = true
+                        attempt.connectSpiceFile(viewer, spiceReadOnly)
+                    }
                     connection.isProxmox -> connectProxmoxConsole(disposed::get, ::requestProxmoxConsole) {
                         attempt.connectSpiceFile(it, spiceReadOnly)
                     } ?: return

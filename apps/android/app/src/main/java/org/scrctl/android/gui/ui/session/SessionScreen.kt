@@ -211,7 +211,7 @@ fun SessionScreen(
     }
 
     val spiceReadOnly = remember(session) { spice && observing }
-    val recovery = remember(session) { SessionRecovery() }
+    val recovery = remember(session) { SessionRecovery(singleUseViewer = viewer != null) }
     val connectionProgress = remember(session) {
         SessionConnectionProgress(login.usingGuestAccess, SystemClock.elapsedRealtime())
     }
@@ -1095,6 +1095,7 @@ fun SessionScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(failure.message)
+                    if (recovery.singleUseViewer) Text(stringResource(R.string.spice_file_replace))
                     connectionProgress.lastWait?.let {
                         Text(stringResource(R.string.session_last_stage, stringResource(it.stage.titleRes), it.seconds))
                     }
@@ -1104,14 +1105,14 @@ fun SessionScreen(
                 }
             },
             confirmButton = {
-                if (failure.ticketRejected) {
+                if (!failure.canReconnect) {
                     TextButton(onClick = exitSession) { Text(stringResource(android.R.string.ok)) }
                 } else {
                     TextButton(onClick = { retry(manual = true) }) { Text(stringResource(R.string.session_reconnect)) }
                 }
             },
             dismissButton = {
-                if (!failure.ticketRejected) TextButton(onClick = exitSession) { Text(stringResource(R.string.library_cancel)) }
+                if (failure.canReconnect) TextButton(onClick = exitSession) { Text(stringResource(R.string.library_cancel)) }
             },
         )
     }

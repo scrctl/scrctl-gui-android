@@ -111,7 +111,8 @@
     <string name="spice_observe_hint">以仅观看模式启动 SPICE 后，本次连接不能切换为控制模式。</string>
     <string name="spice_file_open">打开 SPICE 文件…</string>
     <string name="spice_file_invalid">请选择不超过 256 KB 且支持 TLS 的 SPICE .vv 文件。</string>
-    <string name="spice_file_expired">SPICE 票据被拒绝，可能已过期。请重新下载并打开 .vv 文件。</string>
+    <string name="spice_file_expired">SPICE 票据被拒绝，可能已过期。</string>
+    <string name="spice_file_replace">此连接文件仅可使用一次。请重新下载并打开新的 .vv 文件以连接。</string>
     <string name="spice_file_confirm">%1$s\n请确认文件来源可信。本次连接不会保存到连接库。</string>
     <string name="spice_ticket_rejected">SPICE 票据被拒绝，可能已过期。请在编辑连接中更新票据。</string>
     <string name="protocol_unsupported">请在编辑连接中选择支持的协议。</string>
