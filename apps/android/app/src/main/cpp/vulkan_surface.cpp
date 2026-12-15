@@ -35,6 +35,7 @@ struct Buffer {
     VkDeviceMemory memory{};
     void* data{};
     VkDeviceSize bytes{};
+    bool nonCoherent{};
 };
 struct Framebuffer {
     Buffer pixels;
@@ -106,7 +107,21 @@ class Renderer {
         b = {};
     }
 
-    bool mapped(Buffer& b, VkDeviceSize bytes, VkBufferUsageFlags usage) {
+    // Readback may use a cached heap without host coherence on mobile GPUs.
+    // Every buffer owns a dedicated, fully mapped allocation, so the entire
+    // range is valid even when its size is not a multiple of nonCoherentAtomSize.
+    enum class PixelSync { Flush, Invalidate };
+    bool syncPixels(const Buffer& b, PixelSync operation) {
+        if (!b.nonCoherent) return true;
+        VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};
+        range.memory = b.memory;
+        range.size = VK_WHOLE_SIZE;
+        if (operation == PixelSync::Flush)
+            return ok(vkFlushMappedMemoryRanges(device, 1, &range), "flush pixels");
+        return ok(vkInvalidateMappedMemoryRanges(device, 1, &range), "invalidate pixels");
+    }
+
+    bool mapped(Buffer& b, VkDeviceSize bytes, VkBufferUsageFlags usage, bool readback = false) {
         if (!bytes || bytes > SIZE_MAX || bytes > properties.limits.maxStorageBufferRange)
             return false;
         if (b.bytes >= bytes) return true;
@@ -121,10 +136,19 @@ class Renderer {
         alloc.allocationSize = req.size;
         alloc.memoryTypeIndex = memoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
+        // Only decoded pixels are copied back to Core. Keep uploads coherent.
+        if (readback) {
+            auto cached = memoryType(req.memoryTypeBits,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            if (cached != UINT32_MAX) alloc.memoryTypeIndex = cached;
+        }
         if (alloc.memoryTypeIndex == UINT32_MAX) return false;
+        b.nonCoherent = !(memory.memoryTypes[alloc.memoryTypeIndex].propertyFlags &
+                          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
         CHECK(vkAllocateMemory(device, &alloc, nullptr, &b.memory));
         CHECK(vkBindBufferMemory(device, b.vk, b.memory, 0));
-        CHECK(vkMapMemory(device, b.memory, 0, bytes, 0, &b.data));
+        CHECK(vkMapMemory(device, b.memory, 0, VK_WHOLE_SIZE, 0, &b.data));
         b.bytes = bytes;
         return true;
     }
@@ -141,13 +165,19 @@ class Renderer {
         if (!w || !h || w > properties.limits.maxImageDimension2D ||
             h > properties.limits.maxImageDimension2D) return false;
         if (f.pixels.vk && f.pixels.vk == presentedBuffer && !waitPresentation()) return false;
+        const bool readback = &f != &software;
         if (!mapped(f.pixels, uint64_t(w) * h * 4,
-                    VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT)) return false;
+                    VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                    readback)) return false;
         if (w != f.width || h != f.height) {
             f.width = w;
             f.height = h;
             f.sequence = 0;
             std::memset(f.pixels.data, 0, size_t(w) * h * 4);
+            if (!syncPixels(f.pixels, PixelSync::Flush)) {
+                dead = true;
+                return false;
+            }
         }
         return true;
     }
@@ -571,11 +601,16 @@ public:
                 break;
             }
         }
+        // The compute-to-host barrier and every submitted fence precede CPU reads.
+        if (!dead && !syncPixels(frames[active].pixels, PixelSync::Invalidate)) dead = true;
         return !dead && generation == registration;
     }
     void end(uint64_t generation, bool valid) {
         std::lock_guard lock(mutex);
         if (!writing || writer != generation) return;
+        // Core fills non-DCT tiles on the host between finish and end.
+        // Flush before presentation or reusing the allocation for a new frame.
+        if (valid && !dead && !syncPixels(frames[active].pixels, PixelSync::Flush)) dead = true;
         complete = valid && !dead && generation == registration;
         writing = false;
     }
