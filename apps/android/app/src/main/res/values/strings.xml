@@ -399,6 +399,8 @@
     <string name="session_debug_received">Received RFB updates/s</string>
     <string name="session_debug_published">Core updates published/s</string>
     <string name="session_debug_presented">Distinct submitted frames (sampled FPS)</string>
+    <string name="session_debug_max_interval">Max sampled submit gap (≤500 ms)</string>
+    <string name="session_debug_long_intervals">Sampled submit gaps (100, 500] ms (count)</string>
     <string name="session_debug_missed_samples">Unsampled submissions/s</string>
     <string name="session_debug_throughput">Receive speed</string>
     <string name="session_debug_queue">Receive queue (TCP)</string>

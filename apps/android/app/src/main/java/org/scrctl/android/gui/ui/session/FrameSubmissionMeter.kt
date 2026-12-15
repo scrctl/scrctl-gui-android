@@ -1,6 +1,7 @@
 package org.scrctl.android.gui.ui.session
 
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.annotation.RequiresApi
@@ -42,7 +43,13 @@ internal class FrameSubmissionMeter(
     private val view: View,
     private val session: UniFfiRemoteSession,
 ) : ViewTreeObserver.OnPreDrawListener {
-    data class Snapshot(val distinct: Long, val replaced: Long, val measured: Long, val unmeasured: Long)
+    data class Snapshot(
+        val distinct: Long,
+        val replaced: Long,
+        val measured: Long,
+        val unmeasured: Long,
+        val intervals: SubmissionIntervals.Window?,
+    )
 
     private class DrawPass(var sample: Sample? = null)
     private data class Sample(
@@ -59,6 +66,7 @@ internal class FrameSubmissionMeter(
     private var distinct = 0L
     private var replaced = 0L
     private val samples = FrameSamples()
+    private val intervals = SubmissionIntervals()
 
     override fun onPreDraw(): Boolean {
         // Register before ViewRoot starts drawing; the canvas fills in the sample
@@ -78,8 +86,9 @@ internal class FrameSubmissionMeter(
         scope.cancel()
     }
 
-    fun snapshot(): Snapshot? =
-        if (lastSequence != null) Snapshot(distinct, replaced, measured, unmeasured) else null
+    fun takeSnapshot(): Snapshot? = if (lastSequence != null) {
+        Snapshot(distinct, replaced, measured, unmeasured, intervals.takeWindow())
+    } else null
 
     fun record(frame: SessionEvent.Frame, left: Int, top: Int, right: Int, bottom: Int, canvas: Size) {
         val current = pass ?: return
@@ -110,6 +119,9 @@ internal class FrameSubmissionMeter(
             unmeasured++
             return
         }
+        // Timestamp the commit callback, before the asynchronous pixel comparison.
+        val commitNanos = SystemClock.elapsedRealtimeNanos()
+        val ordinal = measured + unmeasured
         sampling = true
         scope.launch {
             try {
@@ -120,6 +132,7 @@ internal class FrameSubmissionMeter(
                         )
                     }
                 }
+                intervals.observe(ordinal, commitNanos, if (sample.frame.fromRemote) changed else null)
                 if (changed == null) {
                     unmeasured++
                 } else {

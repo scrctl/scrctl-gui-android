@@ -29,6 +29,7 @@ private data class Rates(
     val pendingBytes: Long? = null,
     val bytesPerSecond: Double? = null,
     val submitted: Double? = null,
+    val intervals: SubmissionIntervals.Window? = null,
     val missedSamples: Double? = null,
     val replaced: Double? = null,
     val coalesced: Double? = null,
@@ -51,7 +52,7 @@ internal fun SessionDiagnosticsPanel(
         var previous = session.frameDiagnostics()
         var pauseBaseline = previous?.livePauseCount
         val vulkan = (session as? UniFfiRemoteSession)?.vulkanSubmission
-        var previousSubmission = meter?.snapshot()?.takeIf { vulkan?.value == null }
+        var previousSubmission = meter?.takeSnapshot()?.takeIf { vulkan?.value == null }
         var previousTime = SystemClock.elapsedRealtime()
         try {
             while (isActive) {
@@ -59,7 +60,7 @@ internal fun SessionDiagnosticsPanel(
                 val now = SystemClock.elapsedRealtime()
                 val current = session.frameDiagnostics()
                 val hardware = vulkan?.value
-                val submission = meter?.snapshot()?.takeIf { hardware == null }
+                val submission = meter?.takeSnapshot()?.takeIf { hardware == null }
                 val pauseCount = current?.livePauseCount
                 val baseline = pauseBaseline
                 if (baseline == null || (pauseCount != null && pauseCount < baseline)) {
@@ -77,6 +78,7 @@ internal fun SessionDiagnosticsPanel(
                         (submission.measured > previousSubmission.measured ||
                             (submission.measured > 0 && submission.unmeasured == previousSubmission.unmeasured))
                     ) rate(submission.distinct, previousSubmission.distinct) else null,
+                    intervals = submission?.intervals,
                     missedSamples = rate(submission?.unmeasured, previousSubmission?.unmeasured),
                     replaced = rate(submission?.replaced, previousSubmission?.replaced),
                     pendingBytes = current?.pendingTcpBytes,
@@ -117,6 +119,8 @@ internal fun SessionDiagnosticsPanel(
             DiagnosticLine(R.string.session_debug_received, sample.received?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_published, sample.published?.let(format::format) ?: unknown)
             DiagnosticLine(R.string.session_debug_presented, sample.submitted?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_max_interval, sample.intervals?.maxMillis?.let(format::format) ?: unknown)
+            DiagnosticLine(R.string.session_debug_long_intervals, sample.intervals?.longCount?.let(format::format) ?: unknown)
             sample.missedSamples?.takeIf { it > 0 }?.let {
                 DiagnosticLine(R.string.session_debug_missed_samples, format.format(it))
             }
