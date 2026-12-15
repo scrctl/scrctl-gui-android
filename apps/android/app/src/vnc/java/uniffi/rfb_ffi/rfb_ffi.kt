@@ -736,6 +736,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_request_refresh(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_request_spice_mouse_mode(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_select_display(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_send_clipboard(
@@ -745,6 +747,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_send_pointer(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_send_scroll(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_send_spice_relative(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_server_name(
     ): Int
@@ -890,6 +894,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_request_refresh(`ptr`: Long,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_request_spice_mouse_mode(`ptr`: Long,`absolute`: Byte,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_select_display(`ptr`: Long,`displayId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_send_clipboard(`ptr`: Long,`text`: RustBuffer.ByValue,`automatic`: Byte,
@@ -899,6 +905,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_method_remotesession_send_pointer(`ptr`: Long,`mask`: Byte,`x`: Short,`y`: Short,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_send_scroll(`ptr`: Long,`x`: Short,`y`: Short,`stepsX`: Int,`stepsY`: Int,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_send_spice_relative(`ptr`: Long,`mask`: Byte,`dx`: Int,`dy`: Int,`wheel`: Int,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_server_name(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1170,6 +1178,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_request_refresh() and 0xFFFF) != 18496) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_request_spice_mouse_mode() and 0xFFFF) != 60262) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_select_display() and 0xFFFF) != 55335) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1183,6 +1194,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_send_scroll() and 0xFFFF) != 30956) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_send_spice_relative() and 0xFFFF) != 2737) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_server_name() and 0xFFFF) != 53654) {
@@ -2264,6 +2278,8 @@ public interface RemoteSessionInterface {
     
     suspend fun `requestRefresh`()
     
+    suspend fun `requestSpiceMouseMode`(`absolute`: kotlin.Boolean)
+
     /**
      * Selects an Apple display by id; `None` shows all displays.
      */
@@ -2276,6 +2292,8 @@ public interface RemoteSessionInterface {
     suspend fun `sendPointer`(`mask`: kotlin.UByte, `x`: kotlin.UShort, `y`: kotlin.UShort)
     
     suspend fun `sendScroll`(`x`: kotlin.UShort, `y`: kotlin.UShort, `stepsX`: kotlin.Int, `stepsY`: kotlin.Int)
+
+    suspend fun `sendSpiceRelative`(`mask`: kotlin.UByte, `dx`: kotlin.Int, `dy`: kotlin.Int, `wheel`: kotlin.Int)
     
     fun `serverName`(): kotlin.String
     
@@ -2755,6 +2773,29 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
 
     
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `requestSpiceMouseMode`(`absolute`: kotlin.Boolean) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_request_spice_mouse_mode(
+                uniffiHandle,
+
+        FfiConverterBoolean.lower(`absolute`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
     /**
      * Selects an Apple display by id; `None` shows all displays.
      */
@@ -2866,6 +2907,32 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         FfiConverterUShort.lower(`y`),
         FfiConverterInt.lower(`stepsX`),
         FfiConverterInt.lower(`stepsY`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sendSpiceRelative`(`mask`: kotlin.UByte, `dx`: kotlin.Int, `dy`: kotlin.Int, `wheel`: kotlin.Int) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_send_spice_relative(
+                uniffiHandle,
+
+        FfiConverterUByte.lower(`mask`),
+        FfiConverterInt.lower(`dx`),
+        FfiConverterInt.lower(`dy`),
+        FfiConverterInt.lower(`wheel`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
@@ -4460,6 +4527,17 @@ sealed class SessionEvent {
         companion object
     }
     
+    data class SpiceMouseMode(
+        val `absolute`: kotlin.Boolean,
+        val `canAbsolute`: kotlin.Boolean,
+        val `canRelative`: kotlin.Boolean) : SessionEvent()
+
+    {
+
+
+        companion object
+    }
+
     data class PointerPosition(
         val `x`: kotlin.UShort, 
         val `y`: kotlin.UShort) : SessionEvent()
@@ -4588,37 +4666,42 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterUShort.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            10 -> SessionEvent.PointerPosition(
+            10 -> SessionEvent.SpiceMouseMode(
+                FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            11 -> SessionEvent.PointerPosition(
                 FfiConverterUShort.read(buf),
                 FfiConverterUShort.read(buf),
                 )
-            11 -> SessionEvent.UploadRequest(
+            12 -> SessionEvent.UploadRequest(
                 FfiConverterUInt.read(buf),
                 FfiConverterString.read(buf),
                 )
-            12 -> SessionEvent.DragOutInfo(
+            13 -> SessionEvent.DragOutInfo(
                 FfiConverterUInt.read(buf),
                 FfiConverterSequenceTypeRemoteFileInfo.read(buf),
                 )
-            13 -> SessionEvent.FileTransfer(
+            14 -> SessionEvent.FileTransfer(
                 FfiConverterUShort.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterByteArray.read(buf),
                 )
-            14 -> SessionEvent.DownloadProgress(
+            15 -> SessionEvent.DownloadProgress(
                 FfiConverterUInt.read(buf),
                 FfiConverterOptionalString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            15 -> SessionEvent.DownloadComplete(
+            16 -> SessionEvent.DownloadComplete(
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            16 -> SessionEvent.Disconnected(
+            17 -> SessionEvent.Disconnected(
                 FfiConverterTypeSessionFailureKind.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -4696,6 +4779,15 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 + FfiConverterUShort.allocationSize(value.`width`)
                 + FfiConverterUShort.allocationSize(value.`height`)
                 + FfiConverterByteArray.allocationSize(value.`pixels`)
+            )
+        }
+        is SessionEvent.SpiceMouseMode -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`absolute`)
+                + FfiConverterBoolean.allocationSize(value.`canAbsolute`)
+                + FfiConverterBoolean.allocationSize(value.`canRelative`)
             )
         }
         is SessionEvent.PointerPosition -> {
@@ -4817,33 +4909,40 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 FfiConverterByteArray.write(value.`pixels`, buf)
                 Unit
             }
-            is SessionEvent.PointerPosition -> {
+            is SessionEvent.SpiceMouseMode -> {
                 buf.putInt(10)
+                FfiConverterBoolean.write(value.`absolute`, buf)
+                FfiConverterBoolean.write(value.`canAbsolute`, buf)
+                FfiConverterBoolean.write(value.`canRelative`, buf)
+                Unit
+            }
+            is SessionEvent.PointerPosition -> {
+                buf.putInt(11)
                 FfiConverterUShort.write(value.`x`, buf)
                 FfiConverterUShort.write(value.`y`, buf)
                 Unit
             }
             is SessionEvent.UploadRequest -> {
-                buf.putInt(11)
+                buf.putInt(12)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterString.write(value.`path`, buf)
                 Unit
             }
             is SessionEvent.DragOutInfo -> {
-                buf.putInt(12)
+                buf.putInt(13)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterSequenceTypeRemoteFileInfo.write(value.`files`, buf)
                 Unit
             }
             is SessionEvent.FileTransfer -> {
-                buf.putInt(13)
+                buf.putInt(14)
                 FfiConverterUShort.write(value.`subtype`, buf)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterByteArray.write(value.`payload`, buf)
                 Unit
             }
             is SessionEvent.DownloadProgress -> {
-                buf.putInt(14)
+                buf.putInt(15)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterOptionalString.write(value.`name`, buf)
                 FfiConverterULong.write(value.`bytes`, buf)
@@ -4851,7 +4950,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.DownloadComplete -> {
-                buf.putInt(15)
+                buf.putInt(16)
                 FfiConverterUInt.write(value.`handle`, buf)
                 FfiConverterUInt.write(value.`files`, buf)
                 FfiConverterUInt.write(value.`directories`, buf)
@@ -4860,7 +4959,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 Unit
             }
             is SessionEvent.Disconnected -> {
-                buf.putInt(16)
+                buf.putInt(17)
                 FfiConverterTypeSessionFailureKind.write(value.`kind`, buf)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit

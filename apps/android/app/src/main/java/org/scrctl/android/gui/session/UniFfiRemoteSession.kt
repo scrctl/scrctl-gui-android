@@ -1070,6 +1070,8 @@ internal class UniFfiRemoteSession(
                             _events.emit(SessionEvent.Cursor(bitmap, event.hotspotX.toInt(), event.hotspotY.toInt()))
                         }
                     }
+                    // Physical cursor capture is currently a desktop feature.
+                    is NativeEvent.SpiceMouseMode -> Unit
                     is NativeEvent.PointerPosition -> if (spice) {
                         _events.emit(SessionEvent.PointerPosition(event.x.toInt(), event.y.toInt()))
                     }
