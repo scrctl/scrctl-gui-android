@@ -433,6 +433,13 @@
     <string name="session_debug_replaced">提交前被替换的更新（次/秒）</string>
     <string name="session_debug_unknown">未知</string>
     <string name="remote_resolution">远程分辨率</string>
+    <string name="resolution_offline">尚未连接</string>
+    <string name="resolution_observing">仅观看模式</string>
+    <string name="resolution_spice">SPICE 会话暂不支持</string>
+    <string name="resolution_apple">Mac 屏幕共享暂不支持</string>
+    <string name="resolution_multiple">仅支持单屏桌面</string>
+    <string name="resolution_unknown">尚未确认服务器支持</string>
+    <string name="resolution_busy">正在调整…</string>
     <string name="resolution_keep">保持当前分辨率</string>
     <string name="resolution_auto">自动适应窗口</string>
     <string name="resolution_custom">自定义分辨率…</string>

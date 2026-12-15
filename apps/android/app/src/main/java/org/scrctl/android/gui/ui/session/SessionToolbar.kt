@@ -90,6 +90,7 @@ private data class SessionAction(
     val sectionHeader: Boolean = false,
     val dividerBefore: Boolean = false,
     val inlineStatus: String? = null,
+    val supportingText: String? = null,
     val accessibilityState: String? = null,
     val onClick: () -> Unit = {},
 )
@@ -105,7 +106,8 @@ internal fun SessionToolbar(
     onObserveModeChange: (Boolean) -> Unit,
     pointerMode: SessionPointerMode,
     onPointerModeSelected: (SessionPointerMode) -> Unit,
-    onResolution: (() -> Unit)?,
+    resolutionBlock: Int?,
+    onResolution: () -> Unit,
     onFit: () -> Unit,
     onFill: () -> Unit,
     onActualSize: (() -> Unit)?,
@@ -259,9 +261,12 @@ internal fun SessionToolbar(
                     enabled = connected,
                     onClick = onToggleDiagnostics,
                 ))
-                onResolution?.let {
-                    add(SessionAction(stringResource(R.string.remote_resolution), enabled = connected && !observing, onClick = it))
-                }
+                add(SessionAction(
+                    stringResource(R.string.remote_resolution),
+                    enabled = resolutionBlock == null,
+                    supportingText = resolutionBlock?.let { stringResource(it) },
+                    onClick = onResolution,
+                ))
                 add(SessionAction(stringResource(R.string.session_scaling), sectionHeader = true))
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
                 add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))
@@ -507,7 +512,12 @@ private fun SessionActionMenu(root: SessionAction, onDismiss: () -> Unit) {
             }
             DropdownMenuItem(
                 text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.supportingText != null) {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            Text(item.label)
+                            Text(item.supportingText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.label)
                         item.inlineStatus?.let { status ->
                             Text(

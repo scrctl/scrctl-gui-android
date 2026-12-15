@@ -503,6 +503,7 @@ fun SessionScreen(
                     needsMacSessionChoice = false
                     supportsCurtainMode = false
                     isAppleRemote = false
+                    canResizeDesktop = false
                     frameUpdateMode = null
                     liveUpdatesAvailable = false
                     supportsFileUpload = false
@@ -1104,11 +1105,18 @@ fun SessionScreen(
             screenPixelWidth.roundToInt(),
             screenPixelHeight.roundToInt(),
         )
-        val canSetResolution = !spice && canResizeDesktop && !observing && status == SessionStatus.Connected && !isExiting
+        val resizeBlock = resolutionDisabledReason(
+            connected = status == SessionStatus.Connected && !isExiting,
+            observing = observing,
+            spice = spice,
+            supported = canResizeDesktop,
+            appleRemote = isAppleRemote,
+            displayCount = desktopScreens.size,
+        )
         RemoteResolutionControl(
             session = session,
             state = resolution,
-            enabled = canSetResolution,
+            enabled = resizeBlock == null,
             active = foreground && !keyboardActive,
             window = screenSizePx,
             current = IntSize(remoteWidth, remoteHeight),
@@ -1329,9 +1337,9 @@ fun SessionScreen(
                 pointerMode = pointerMode,
                 onPointerModeSelected = selectPointerMode,
                 vertical = verticalToolbar,
-                onResolution = if (canSetResolution && !resolution.busy) {
-                    { resolution.visible = true }
-                } else null,
+                // A pending request disables the menu only. Keep its response handler active.
+                resolutionBlock = resizeBlock ?: if (resolution.busy) R.string.resolution_busy else null,
+                onResolution = { resolution.visible = true },
                 onFit = { applyZoom(minimumZoom) },
                 onFill = { applyZoom(fillZoom) },
                 onActualSize = if (remoteWidth > 0) {{ applyZoom(actualSizeZoom) }} else null,

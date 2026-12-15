@@ -6,8 +6,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.scrctl.android.gui.R
 
 class RemoteResolutionTest {
+    @Test
+    fun availabilityUsesNegotiatedSupportAndSessionState() {
+        fun reason(
+            connected: Boolean = true, observing: Boolean = false, spice: Boolean = false,
+            supported: Boolean = false, apple: Boolean = false, displays: Int = 1,
+        ) = resolutionDisabledReason(connected, observing, spice, supported, apple, displays)
+
+        assertEquals(R.string.resolution_offline, reason(connected = false, supported = true))
+        assertEquals(R.string.resolution_observing, reason(observing = true, supported = true))
+        assertEquals(R.string.resolution_spice, reason(spice = true))
+        assertEquals(R.string.resolution_apple, reason(apple = true))
+        assertEquals(R.string.resolution_multiple, reason(displays = 2))
+        assertEquals(R.string.resolution_unknown, reason(displays = 0))
+        assertEquals(R.string.resolution_unknown, reason())
+        assertNull(reason(supported = true))
+    }
+
     @Test
     fun limitsFollowCore() {
         assertTrue(validDesktopSize(320, 200))

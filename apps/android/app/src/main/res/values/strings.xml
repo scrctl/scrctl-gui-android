@@ -435,6 +435,13 @@
     <string name="session_debug_replaced">Updates replaced before submission/s</string>
     <string name="session_debug_unknown">Unknown</string>
     <string name="remote_resolution">Remote resolution</string>
+    <string name="resolution_offline">Not connected</string>
+    <string name="resolution_observing">View-only mode</string>
+    <string name="resolution_spice">Unavailable in SPICE sessions</string>
+    <string name="resolution_apple">Unavailable with Mac Screen Sharing</string>
+    <string name="resolution_multiple">Requires a single display</string>
+    <string name="resolution_unknown">Server support unconfirmed</string>
+    <string name="resolution_busy">Resizing…</string>
     <string name="resolution_keep">Keep current resolution</string>
     <string name="resolution_auto">Fit remote desktop to window</string>
     <string name="resolution_custom">Custom resolution…</string>

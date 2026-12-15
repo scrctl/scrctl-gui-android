@@ -25,6 +25,23 @@ import kotlinx.coroutines.launch
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.RemoteSession
 
+internal fun resolutionDisabledReason(
+    connected: Boolean,
+    observing: Boolean,
+    spice: Boolean,
+    supported: Boolean,
+    appleRemote: Boolean,
+    displayCount: Int,
+): Int? = when {
+    !connected -> R.string.resolution_offline
+    observing -> R.string.resolution_observing
+    spice -> R.string.resolution_spice
+    supported -> null
+    appleRemote -> R.string.resolution_apple
+    displayCount > 1 -> R.string.resolution_multiple
+    else -> R.string.resolution_unknown
+}
+
 internal class RemoteResolutionState {
     var visible by mutableStateOf(false)
     var automatic by mutableStateOf(false)
