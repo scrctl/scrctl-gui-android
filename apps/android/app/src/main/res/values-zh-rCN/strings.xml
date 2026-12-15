@@ -72,7 +72,12 @@
     <string name="editor_spice_ticket">SPICE 票据</string>
     <string name="editor_spice_ca">CA 证书（PEM）</string>
     <string name="editor_spice_ca_hint">留空使用公共 CA。使用自建 CA 时，请粘贴其 PEM 证书。</string>
-    <string name="editor_spice_scope">使用 TLS 直连和单个显示通道。剪贴板和分辨率调整需来宾代理支持，暂不支持文件传输。</string>
+    <string name="editor_spice_scope">使用 TLS 直连和单个显示通道。剪贴板、分辨率调整和单文件上传需来宾代理支持。来宾声音默认关闭。</string>
+    <string name="spice_playback">播放来宾声音</string>
+    <string name="spice_playback_failed">无法播放来宾声音。</string>
+    <string name="spice_upload_pending">正在发送到来宾…</string>
+    <string name="spice_upload_failed">未收到上传成功确认，请检查文件和来宾代理。</string>
+    <string name="spice_guest">SPICE 来宾系统</string>
     <string name="spice_clipboard_hint">来宾代理可用且当前窗口获得焦点时自动同步文本。关闭后仍可手动传输。</string>
     <string name="spice_keyboard_unsupported">SPICE 键盘无法输入其中部分字符。若来宾代理支持剪贴板，请使用「发送文本」后在远端手动粘贴。</string>
     <string name="spice_send_text_hint">确认后仅发送到来宾剪贴板，需在远端手动粘贴。</string>

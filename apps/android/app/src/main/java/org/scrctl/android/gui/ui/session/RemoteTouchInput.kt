@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.scrctl.android.gui.data.SessionPointerMode
 import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.session.RemoteSession
+import org.scrctl.android.gui.session.WheelStep
 import org.scrctl.android.gui.session.sendChord
 
 internal fun Modifier.remoteTouchInput(
@@ -155,11 +156,9 @@ internal fun Modifier.remoteTouchInput(
         }
     }
 
-    fun sendWheel(target: IntOffset, mask: Int) {
-        val (x, y) = target
+    fun sendWheel(target: IntOffset, step: WheelStep) {
         onWheelPosition(target)
-        session.sendPointer(x, y, mask)
-        session.sendPointer(x, y, 0)
+        session.sendWheel(target.x, target.y, step)
     }
 
     awaitEachGesture {
@@ -365,7 +364,7 @@ internal fun Modifier.remoteTouchInput(
                     // Natural touch scrolling: content follows fingers.
                     sendWheel(
                         wheelTarget,
-                        if (fingersUp) WHEEL_DOWN else WHEEL_UP,
+                        if (fingersUp) WheelStep.Down else WheelStep.Up,
                     )
                     scrollAccum = Offset(
                         scrollAccum.x,
@@ -376,7 +375,7 @@ internal fun Modifier.remoteTouchInput(
                     val fingersLeft = scrollAccum.x < 0f
                     sendWheel(
                         wheelTarget,
-                        if (fingersLeft) WHEEL_RIGHT else WHEEL_LEFT,
+                        if (fingersLeft) WheelStep.Right else WheelStep.Left,
                     )
                     scrollAccum = Offset(
                         scrollAccum.x -
@@ -837,10 +836,6 @@ private const val TAP_TIMEOUT_MS = 500L
 private const val DOUBLE_TAP_CLICK_MARGIN_MS = 32L
 private const val MAX_WHEEL_STEPS_PER_EVENT = 4
 private const val MAX_APPLE_WHEEL_STEPS_PER_EVENT = 16
-private const val WHEEL_UP = 1 shl 3
-private const val WHEEL_DOWN = 1 shl 4
-private const val WHEEL_LEFT = 1 shl 5
-private const val WHEEL_RIGHT = 1 shl 6
 
 internal data class PendingTap(
     val x: Int,

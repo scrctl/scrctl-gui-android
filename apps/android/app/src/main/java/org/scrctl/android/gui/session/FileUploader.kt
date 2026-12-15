@@ -4,6 +4,11 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.InputStream
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -75,7 +80,7 @@ suspend fun uploadPickedFiles(
     }
 }
 
-private fun describe(resolver: ContentResolver, uri: Uri, cacheDir: File): PickedFile {
+private suspend fun describe(resolver: ContentResolver, uri: Uri, cacheDir: File): PickedFile {
     var name = "file"
     var size = -1L
     resolver.query(
@@ -103,10 +108,82 @@ private fun describe(resolver: ContentResolver, uri: Uri, cacheDir: File): Picke
     val temp = File.createTempFile("scrctl-upload-", null, cacheDir)
     try {
         val input = resolver.openInputStream(uri) ?: throw IOException("cannot open $name")
-        input.use { source -> temp.outputStream().use { output -> source.copyTo(output) } }
+        input.use { source ->
+            temp.outputStream().use { output ->
+                val buffer = ByteArray(CHUNK_SIZE)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val n = source.read(buffer)
+                    if (n < 0) break
+                    output.write(buffer, 0, n)
+                }
+            }
+        }
     } catch (error: Exception) {
         temp.delete()
         throw error
     }
     return PickedFile(Uri.fromFile(temp), name, temp.length(), temp)
+}
+
+/** One transfer on one transport. A rejected or abandoned transfer cannot resume on another guest. */
+interface SpiceUploadTarget {
+    val id: UInt
+    suspend fun start(name: String, size: ULong)
+    suspend fun write(chunk: ByteArray)
+    suspend fun finish()
+    suspend fun cancel()
+}
+
+internal suspend fun uploadSpiceDocument(
+    target: SpiceUploadTarget,
+    uri: Uri,
+    resolver: ContentResolver,
+    cacheDir: File,
+): String = withContext(Dispatchers.IO) {
+    require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+    val file = describe(resolver, uri, cacheDir)
+    try {
+        currentCoroutineContext().ensureActive()
+        val stream = file.temp?.inputStream() ?: resolver.openInputStream(file.uri) ?: throw IOException()
+        stream.use { uploadSpiceStream(target, file.name, file.size, it) }
+        file.name
+    } finally {
+        file.temp?.delete()
+    }
+}
+
+internal suspend fun uploadSpiceStream(
+    target: SpiceUploadTarget,
+    name: String,
+    size: Long,
+    stream: InputStream,
+) {
+    require(target.id != 0u && size >= 0L)
+    require(name.isNotBlank() && name != "." && name != ".." && name.toByteArray().size <= 255)
+    require(name.none { it.isISOControl() || it == '/' || it == '\\' || it == ':' })
+    currentCoroutineContext().ensureActive()
+    var finished = false
+    try {
+        target.start(name, size.toULong())
+        val buffer = ByteArray(CHUNK_SIZE)
+        var remaining = size
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = stream.read(buffer)
+            if (count < 0) break
+            if (count == 0 || count > remaining) throw IOException()
+            currentCoroutineContext().ensureActive()
+            target.write(buffer.copyOf(count))
+            remaining -= count.toLong()
+        }
+        if (remaining != 0L) throw IOException()
+        currentCoroutineContext().ensureActive()
+        target.finish() // The guest's final acknowledgement is the only success signal.
+        finished = true
+    } finally {
+        if (!finished) withContext(NonCancellable) {
+            runCatching { withTimeoutOrNull(2_000) { target.cancel() } }
+        }
+    }
 }

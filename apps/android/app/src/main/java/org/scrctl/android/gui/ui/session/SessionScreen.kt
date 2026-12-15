@@ -128,7 +128,9 @@ import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.sendChord
 import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.session.SessionEvent
+import org.scrctl.android.gui.session.SpiceUploadTarget
 import org.scrctl.android.gui.session.uploadPickedFiles
+import org.scrctl.android.gui.session.uploadSpiceDocument
 import org.scrctl.android.gui.session.SessionProvider
 import org.scrctl.android.gui.session.UniFfiRemoteSession
 import org.scrctl.android.gui.ui.theme.SystemBarIconAppearance
@@ -136,6 +138,8 @@ import org.scrctl.android.gui.ui.theme.findActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -198,7 +202,7 @@ fun SessionScreen(
         val attempt = login.attempt.copy(sharedClipboard = clipboardSharing, frameUpdatePolicy = frameUpdatePolicy)
         SessionProvider.create(
             context, attempt, quality, sshKey, startInObserveMode = observing,
-            enableVulkan = !spice && frameRenderer == FrameRenderer.Hardware,
+            enableVulkan = frameRenderer == FrameRenderer.Hardware,
             viewer = viewer,
         )
     }
@@ -280,6 +284,27 @@ fun SessionScreen(
     var supportsCurtainMode by remember(session) { mutableStateOf(false) }
     var isAppleRemote by remember(session) { mutableStateOf(false) }
     var supportsFileUpload by remember(session) { mutableStateOf(false) }
+    var audioSupported by remember(session) { mutableStateOf(false) }
+    var playAudio by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(session, playAudio, foreground, isExiting, audioSupported, status) {
+        if (!playAudio) return@LaunchedEffect
+        if (!audioSupported || !foreground || isExiting || status != SessionStatus.Connected) {
+            playAudio = false
+            return@LaunchedEffect
+        }
+        try {
+            session.playSpiceAudio()
+            playAudio = false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (playAudio && !isExiting && status == SessionStatus.Connected) {
+                playAudio = false
+                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.spice_playback_failed)) }
+            }
+        }
+    }
     var supportsFileDownload by remember(session) { mutableStateOf(false) }
     var changingQuality by remember(session) { mutableStateOf(false) }
     var changingFrameMode by remember(session) { mutableStateOf(false) }
@@ -304,7 +329,18 @@ fun SessionScreen(
     var uploadJob by remember { mutableStateOf<Job?>(null) }
     var uploadLabel by remember { mutableStateOf<String?>(null) }
 
+    var spicePickerTarget by remember(session) { mutableStateOf<SpiceUploadTarget?>(null) }
+
+    fun cancelSpiceUpload() {
+        spicePickerTarget = null
+        uploadJob?.cancel()
+        uploadJob = null
+        pendingUpload = null
+        uploadLabel = null
+    }
+
     fun resetTransferProgress(): PendingDownload? {
+        spicePickerTarget = null
         val unfinished = pendingDownload
         uploadJob?.cancel()
         uploadJob = null
@@ -315,10 +351,41 @@ fun SessionScreen(
         return unfinished
     }
 
+    val spiceFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = spicePickerTarget
+        spicePickerTarget = null
+        if (target == null || uri == null || !spice || !agent.upload || observing || spiceReadOnly ||
+            pendingUpload != null || status != SessionStatus.Connected || isExiting
+        ) return@rememberLauncherForActivityResult
+        val pending = PendingUpload(target.id.toInt(), listOf(uri))
+        pendingUpload = pending
+        uploadLabel = context.getString(R.string.spice_upload_pending)
+        uploadJob = scope.launch {
+            val message = try {
+                val name = uploadSpiceDocument(target, uri, context.contentResolver, context.cacheDir)
+                if (pendingUpload !== pending || observing || isExiting) return@launch
+                sentFiles = listOf(SessionTransferItem(name, context.getString(R.string.spice_guest))) + sentFiles
+                context.getString(R.string.session_upload_done, 1)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (pendingUpload !== pending || isExiting) return@launch
+                context.getString(R.string.spice_upload_failed)
+            } finally {
+                if (pendingUpload === pending) {
+                    pendingUpload = null
+                    uploadLabel = null
+                    uploadJob = null
+                }
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     val sendFilePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
-        if (observing || !supportsFileUpload || uris.isEmpty() || pendingUpload != null || status != SessionStatus.Connected) {
+        if (spice || observing || !supportsFileUpload || uris.isEmpty() || pendingUpload != null || status != SessionStatus.Connected) {
             return@rememberLauncherForActivityResult
         }
         val handle = session.nextTransferHandle()
@@ -367,6 +434,7 @@ fun SessionScreen(
             clipboardFetch?.cancel()
             pressIndicator = null
             taps.cancel()
+            if (spice) cancelSpiceUpload()
             val pending = pendingUpload
             pendingUpload = null
             if (pending != null) {
@@ -530,6 +598,8 @@ fun SessionScreen(
                     canResizeDesktop = false
                     frameUpdateMode = null
                     liveUpdatesAvailable = false
+                    audioSupported = false
+                    playAudio = false
                     supportsFileUpload = false
                     supportsFileDownload = false
                     agent = SessionEvent.SpiceAgent()
@@ -555,6 +625,8 @@ fun SessionScreen(
                     frame = null
                 }
                 is SessionEvent.SpiceAgent -> {
+                    supportsFileUpload = event.upload && !spiceReadOnly
+                    if (!event.upload) cancelSpiceUpload()
                     if (!event.clipboard) {
                         resetClipboard()
                         dismissTyping()
@@ -571,6 +643,7 @@ fun SessionScreen(
                     isAppleRemote = event.appleRemote
                     frameUpdateMode = event.frameUpdateMode
                     liveUpdatesAvailable = event.appleRemote
+                    audioSupported = event.spiceAudio
                     supportsFileUpload = event.fileUpload
                     supportsFileDownload = event.fileDownload
                     status = SessionStatus.Connected
@@ -646,7 +719,7 @@ fun SessionScreen(
                     }
                 }
                 is SessionEvent.UploadRequest -> {
-                    val pending = pendingUpload?.takeIf { it.handle == event.handle }
+                    val pending = pendingUpload?.takeIf { !spice && it.handle == event.handle }
                     if (pending != null && uploadJob == null) {
                         uploadJob = scope.launch {
                             val message = try {
@@ -1328,7 +1401,7 @@ fun SessionScreen(
                 cursorPosition = { cursorPosition },
                 cursorShape = { cursorShape },
                 presentationMeter = presentationMeter,
-                vulkan = (session as? UniFfiRemoteSession)?.takeIf { it.vulkanSubmission != null },
+                vulkan = (session as? UniFfiRemoteSession)?.takeIf { it.usesVulkanTexture(localDisplay) },
             )
         }
 
@@ -1373,11 +1446,16 @@ fun SessionScreen(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Text(
-                    text = transferLabels.joinToString("\n"),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = transferLabels.joinToString("\n"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (spice && pendingUpload != null) {
+                        TextButton(onClick = ::cancelSpiceUpload) { Text(stringResource(android.R.string.cancel)) }
+                    }
+                }
             }
         }
 
@@ -1475,11 +1553,21 @@ fun SessionScreen(
                         touchSession.sendPointer(px, py, 0)
                     }
                 },
+                audioSupported = audioSupported,
+                playAudio = playAudio,
+                onTogglePlayback = { playAudio = !playAudio },
                 supportsFileUpload = supportsFileUpload,
                 supportsFileDownload = supportsFileDownload,
-                onUpload = { sendFilePicker.launch(arrayOf("*/*")) },
+                onUpload = {
+                    if (spice) {
+                        session.spiceUploadTarget()?.let {
+                            spicePickerTarget = it
+                            spiceFilePicker.launch(arrayOf("*/*"))
+                        }
+                    } else sendFilePicker.launch(arrayOf("*/*"))
+                },
                 onDownload = { showDownloadDialog = true },
-                canUpload = status == SessionStatus.Connected && pendingUpload == null,
+                canUpload = status == SessionStatus.Connected && pendingUpload == null && spicePickerTarget == null,
                 canDownload = status == SessionStatus.Connected && pendingDownload == null,
                 onShowFileTransfers = { showFileTransfers = true },
                 onScreenshot = {

@@ -72,7 +72,12 @@
     <string name="editor_spice_ticket">SPICE ticket</string>
     <string name="editor_spice_ca">CA certificate (PEM)</string>
     <string name="editor_spice_ca_hint">Leave blank for public CAs. For a private CA, paste its PEM certificate.</string>
-    <string name="editor_spice_scope">Direct TLS with one display channel. Clipboard and resolution controls require guest agent support. File transfer is unavailable.</string>
+    <string name="editor_spice_scope">Direct TLS with one display channel. Clipboard, resizing and single-file uploads require guest agent support. Guest audio starts off.</string>
+    <string name="spice_playback">Play guest audio</string>
+    <string name="spice_playback_failed">Could not play guest audio.</string>
+    <string name="spice_upload_pending">Sending to guest…</string>
+    <string name="spice_upload_failed">The guest did not confirm the upload. Check the file and guest agent.</string>
+    <string name="spice_guest">SPICE guest</string>
     <string name="spice_clipboard_hint">Allow automatic text exchange while the guest agent is available and this window has focus. Manual transfers also work with sharing off.</string>
     <string name="spice_keyboard_unsupported">The SPICE keyboard cannot type some of these characters. If the guest agent supports text, use Send Text and paste it in the guest.</string>
     <string name="spice_send_text_hint">Send this text to the guest clipboard only. Paste it yourself in the guest.</string>

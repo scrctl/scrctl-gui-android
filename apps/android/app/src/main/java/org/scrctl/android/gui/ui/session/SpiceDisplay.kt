@@ -3,6 +3,7 @@ package org.scrctl.android.gui.ui.session
 import androidx.compose.ui.unit.IntOffset
 import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.session.RemoteSession
+import org.scrctl.android.gui.session.WheelStep
 
 /** A stale or ambiguous layout cannot safely identify a crop on the primary surface. */
 internal fun List<DisplayScreen>.spiceDisplays(width: Int, height: Int): List<DisplayScreen> {
@@ -25,6 +26,11 @@ internal class LocalPointerSession(
     private val session: RemoteSession,
     private val display: DisplayScreen,
 ) : RemoteSession by session {
+    override fun sendWheel(x: Int, y: Int, step: WheelStep) {
+        val point = display.desktopPointer(x, y)
+        session.sendWheel(point.x, point.y, step)
+    }
+
     override fun sendPointer(x: Int, y: Int, buttonMask: Int) {
         val point = display.desktopPointer(x, y)
         session.sendPointer(point.x, point.y, buttonMask)

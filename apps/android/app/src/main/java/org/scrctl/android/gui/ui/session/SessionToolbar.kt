@@ -140,6 +140,9 @@ internal fun SessionToolbar(
     onComposeClipboardText: () -> Unit,
     macTarget: Boolean,
     onHotCorner: (Float, Float) -> Unit,
+    audioSupported: Boolean,
+    playAudio: Boolean,
+    onTogglePlayback: () -> Unit,
     supportsFileUpload: Boolean,
     supportsFileDownload: Boolean,
     onUpload: () -> Unit,
@@ -229,7 +232,7 @@ internal fun SessionToolbar(
                 }
             },
         ))
-        if (!spice && connected && (supportsFileUpload || supportsFileDownload)) {
+        if (connected && (supportsFileUpload || supportsFileDownload)) {
             put(SessionToolbarItem.FileTransfers, SessionAction(
                 stringResource(R.string.session_file_transfers),
                 Icons.Outlined.SwapVert,
@@ -256,6 +259,12 @@ internal fun SessionToolbar(
                     stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
                     if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
                     onClick = onToggleFullscreen,
+                ))
+                if (spice && audioSupported) add(SessionAction(
+                    stringResource(R.string.spice_playback),
+                    checked = playAudio,
+                    enabled = connected,
+                    onClick = onTogglePlayback,
                 ))
                 if (!spice) add(SessionAction(
                     stringResource(R.string.session_debug_info),

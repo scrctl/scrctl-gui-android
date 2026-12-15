@@ -710,6 +710,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_begin_drag_out(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_cancel_spice_upload(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_cancel_transfer(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_copy_region(
@@ -718,6 +720,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_disconnect(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_enable_spice_audio(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_finish_spice_upload(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_frame_diagnostics(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_frame_pixels_scaled(
@@ -725,6 +731,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_is_apple_remote(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_next_event(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_next_spice_audio(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_next_transfer_handle(
     ): Int
@@ -774,6 +782,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_start_drag_out(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_start_spice_upload(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_curtain_mode(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_desktop_resize(
@@ -781,6 +791,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_file_download(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_file_upload(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_spice_audio(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_upload_complete(
     ): Int
@@ -791,6 +803,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_remotesession_upload_entry(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_upload_summary(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_write_spice_upload(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_spiceviewerfile_address(
     ): Int
@@ -868,6 +882,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_begin_drag_out(`ptr`: Long,`handle`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_cancel_spice_upload(`ptr`: Long,`id`: Int,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_cancel_transfer(`ptr`: Long,`handle`: Int,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_copy_region(`ptr`: Long,`rect`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -876,6 +892,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_method_remotesession_disconnect(`ptr`: Long,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_enable_spice_audio(`ptr`: Long,`enabled`: Byte,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_finish_spice_upload(`ptr`: Long,`id`: Int,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_frame_diagnostics(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_method_remotesession_frame_pixels_scaled(`ptr`: Long,`rect`: RustBuffer.ByValue,`scale`: Short,uniffi_out_err: UniffiRustCallStatus, 
@@ -883,6 +903,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_method_remotesession_is_apple_remote(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_next_event(`ptr`: Long,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_next_spice_audio(`ptr`: Long,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_next_transfer_handle(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
@@ -932,6 +954,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_start_drag_out(`ptr`: Long,`handle`: Int,
     ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_start_spice_upload(`ptr`: Long,`id`: Int,`name`: RustBuffer.ByValue,`size`: Long,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_curtain_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_desktop_resize(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
@@ -939,6 +963,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_download(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_file_upload(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    external fun uniffi_rfb_ffi_fn_method_remotesession_supports_spice_audio(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_upload_complete(`ptr`: Long,`handle`: Int,
     ): Long
@@ -949,6 +975,8 @@ internal object UniffiLib {
     external fun uniffi_rfb_ffi_fn_method_remotesession_upload_entry(`ptr`: Long,`handle`: Int,`entry`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_upload_summary(`ptr`: Long,`handle`: Int,`totalBytes`: Long,`files`: Int,`directories`: Int,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_remotesession_write_spice_upload(`ptr`: Long,`id`: Int,`chunk`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_rfb_ffi_fn_clone_spiceviewerfile(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
@@ -1139,6 +1167,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_begin_drag_out() and 0xFFFF) != 61368) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_cancel_spice_upload() and 0xFFFF) != 50652) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_cancel_transfer() and 0xFFFF) != 22553) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1151,6 +1182,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_disconnect() and 0xFFFF) != 3357) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_enable_spice_audio() and 0xFFFF) != 27185) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_finish_spice_upload() and 0xFFFF) != 22017) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_frame_diagnostics() and 0xFFFF) != 62232) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1161,6 +1198,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_next_event() and 0xFFFF) != 40415) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_next_spice_audio() and 0xFFFF) != 61156) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_next_transfer_handle() and 0xFFFF) != 13031) {
@@ -1235,6 +1275,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_start_drag_out() and 0xFFFF) != 1458) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_start_spice_upload() and 0xFFFF) != 60032) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_curtain_mode() and 0xFFFF) != 26734) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1245,6 +1288,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_file_upload() and 0xFFFF) != 49819) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_spice_audio() and 0xFFFF) != 53978) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_upload_complete() and 0xFFFF) != 6976) {
@@ -1260,6 +1306,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_upload_summary() and 0xFFFF) != 45751) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_write_spice_upload() and 0xFFFF) != 27436) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_spiceviewerfile_address() and 0xFFFF) != 30167) {
@@ -2236,6 +2285,8 @@ public interface RemoteSessionInterface {
      */
     suspend fun `beginDragOut`(`handle`: kotlin.UInt?): kotlin.UInt
     
+    suspend fun `cancelSpiceUpload`(`id`: kotlin.UInt)
+
     suspend fun `cancelTransfer`(`handle`: kotlin.UInt)
     
     /**
@@ -2250,6 +2301,10 @@ public interface RemoteSessionInterface {
     
     suspend fun `disconnect`()
     
+    suspend fun `enableSpiceAudio`(`enabled`: kotlin.Boolean)
+
+    suspend fun `finishSpiceUpload`(`id`: kotlin.UInt)
+
     fun `frameDiagnostics`(): FrameDiagnostics?
     
     /**
@@ -2263,6 +2318,8 @@ public interface RemoteSessionInterface {
     fun `isAppleRemote`(): kotlin.Boolean
     
     suspend fun `nextEvent`(): SessionEvent?
+
+    suspend fun `nextSpiceAudio`(): SpiceAudioPacket?
     
     fun `nextTransferHandle`(): kotlin.UInt
     
@@ -2337,6 +2394,8 @@ public interface RemoteSessionInterface {
     
     suspend fun `startDragOut`(`handle`: kotlin.UInt)
     
+    suspend fun `startSpiceUpload`(`id`: kotlin.UInt, `name`: kotlin.String, `size`: kotlin.ULong)
+
     fun `supportsCurtainMode`(): kotlin.Boolean
 
     fun `supportsDesktopResize`(): kotlin.Boolean
@@ -2351,6 +2410,8 @@ public interface RemoteSessionInterface {
      */
     fun `supportsFileUpload`(): kotlin.Boolean
     
+    fun `supportsSpiceAudio`(): kotlin.Boolean
+
     suspend fun `uploadComplete`(`handle`: kotlin.UInt)
     
     suspend fun `uploadData`(`handle`: kotlin.UInt, `chunk`: kotlin.ByteArray)
@@ -2360,6 +2421,8 @@ public interface RemoteSessionInterface {
     suspend fun `uploadEntry`(`handle`: kotlin.UInt, `entry`: TransferEntry)
     
     suspend fun `uploadSummary`(`handle`: kotlin.UInt, `totalBytes`: kotlin.ULong, `files`: kotlin.UInt, `directories`: kotlin.UInt)
+
+    suspend fun `writeSpiceUpload`(`id`: kotlin.UInt, `chunk`: kotlin.ByteArray)
     
     companion object
 }
@@ -2522,6 +2585,29 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     
     @Throws(SessionFailure::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `cancelSpiceUpload`(`id`: kotlin.UInt) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_cancel_spice_upload(
+                uniffiHandle,
+
+        FfiConverterUInt.lower(`id`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `cancelTransfer`(`handle`: kotlin.UInt) {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -2598,6 +2684,52 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     )
     }
 
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `enableSpiceAudio`(`enabled`: kotlin.Boolean) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_enable_spice_audio(
+                uniffiHandle,
+
+        FfiConverterBoolean.lower(`enabled`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `finishSpiceUpload`(`id`: kotlin.UInt) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_finish_spice_upload(
+                uniffiHandle,
+
+        FfiConverterUInt.lower(`id`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
     override fun `frameDiagnostics`(): FrameDiagnostics? {
             return FfiConverterOptionalTypeFrameDiagnostics.lift(
     callWithHandle {
@@ -2660,6 +2792,26 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterOptionalTypeSessionEvent.lift(it) },
+        // Error FFI converter
+        UniffiNullRustCallStatusErrorHandler,
+    )
+    }
+
+
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `nextSpiceAudio`() : SpiceAudioPacket? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_next_spice_audio(
+                uniffiHandle,
+
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeSpiceAudioPacket.lift(it) },
         // Error FFI converter
         UniffiNullRustCallStatusErrorHandler,
     )
@@ -3205,6 +3357,31 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     )
     }
 
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `startSpiceUpload`(`id`: kotlin.UInt, `name`: kotlin.String, `size`: kotlin.ULong) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_start_spice_upload(
+                uniffiHandle,
+
+        FfiConverterUInt.lower(`id`),
+        FfiConverterString.lower(`name`),
+        FfiConverterULong.lower(`size`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
     override fun `supportsCurtainMode`(): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithHandle {
@@ -3255,6 +3432,19 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_supports_file_upload(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+    override fun `supportsSpiceAudio`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_supports_spice_audio(
         it,
         _status)
 }
@@ -3371,6 +3561,30 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
         FfiConverterULong.lower(`totalBytes`),
         FfiConverterUInt.lower(`files`),
         FfiConverterUInt.lower(`directories`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
+
+
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `writeSpiceUpload`(`id`: kotlin.UInt, `chunk`: kotlin.ByteArray) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_write_spice_upload(
+                uniffiHandle,
+
+        FfiConverterUInt.lower(`id`),
+        FfiConverterByteArray.lower(`chunk`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
@@ -4255,6 +4469,54 @@ public object FfiConverterTypeSessionSize: FfiConverterRustBuffer<SessionSize> {
 
 
 
+data class SpiceAudioPacket (
+    var `timeMs`: kotlin.UInt
+    ,
+    var `sampleRate`: kotlin.UInt
+    ,
+    var `channels`: kotlin.UByte
+    ,
+    var `pcm`: kotlin.ByteArray
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSpiceAudioPacket: FfiConverterRustBuffer<SpiceAudioPacket> {
+    override fun read(buf: ByteBuffer): SpiceAudioPacket {
+        return SpiceAudioPacket(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SpiceAudioPacket) = (
+            FfiConverterUInt.allocationSize(value.`timeMs`) +
+            FfiConverterUInt.allocationSize(value.`sampleRate`) +
+            FfiConverterUByte.allocationSize(value.`channels`) +
+            FfiConverterByteArray.allocationSize(value.`pcm`)
+    )
+
+    override fun write(value: SpiceAudioPacket, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`timeMs`, buf)
+            FfiConverterUInt.write(value.`sampleRate`, buf)
+            FfiConverterUByte.write(value.`channels`, buf)
+            FfiConverterByteArray.write(value.`pcm`, buf)
+    }
+}
+
+
+
 data class TransferEntry (
     var `kind`: TransferEntryKind
     , 
@@ -4529,7 +4791,8 @@ sealed class SessionEvent {
     
     data class SpiceAgent(
         val `clipboard`: kotlin.Boolean,
-        val `resize`: kotlin.Boolean) : SessionEvent()
+        val `resize`: kotlin.Boolean,
+        val `upload`: kotlin.Boolean) : SessionEvent()
 
     {
 
@@ -4679,6 +4942,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
             10 -> SessionEvent.SpiceAgent(
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
                 )
             11 -> SessionEvent.SpiceMouseMode(
                 FfiConverterBoolean.read(buf),
@@ -4801,6 +5065,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 4UL
                 + FfiConverterBoolean.allocationSize(value.`clipboard`)
                 + FfiConverterBoolean.allocationSize(value.`resize`)
+                + FfiConverterBoolean.allocationSize(value.`upload`)
             )
         }
         is SessionEvent.SpiceMouseMode -> {
@@ -4935,6 +5200,7 @@ public object FfiConverterTypeSessionEvent : FfiConverterRustBuffer<SessionEvent
                 buf.putInt(10)
                 FfiConverterBoolean.write(value.`clipboard`, buf)
                 FfiConverterBoolean.write(value.`resize`, buf)
+                FfiConverterBoolean.write(value.`upload`, buf)
                 Unit
             }
             is SessionEvent.SpiceMouseMode -> {
@@ -5575,6 +5841,38 @@ public object FfiConverterOptionalTypeSessionSize: FfiConverterRustBuffer<Sessio
         } else {
             buf.put(1)
             FfiConverterTypeSessionSize.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSpiceAudioPacket: FfiConverterRustBuffer<SpiceAudioPacket?> {
+    override fun read(buf: ByteBuffer): SpiceAudioPacket? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSpiceAudioPacket.read(buf)
+    }
+
+    override fun allocationSize(value: SpiceAudioPacket?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSpiceAudioPacket.allocationSize(value)
+        }
+    }
+
+    override fun write(value: SpiceAudioPacket?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSpiceAudioPacket.write(value, buf)
         }
     }
 }

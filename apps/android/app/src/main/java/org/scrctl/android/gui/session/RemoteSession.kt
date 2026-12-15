@@ -12,6 +12,14 @@ import kotlinx.coroutines.flow.Flow
 
 enum class MacSessionChoice { Personal, Share, Guest }
 
+/** RFB uses transient wheel buttons. SPICE uses signed ticks, preserving held buttons. */
+enum class WheelStep(val mask: Int, val stepsX: Int, val stepsY: Int) {
+    Up(1 shl 3, 0, -1),
+    Down(1 shl 4, 0, 1),
+    Left(1 shl 5, -1, 0),
+    Right(1 shl 6, 1, 0),
+}
+
 /**
  * Everything the UI needs from a remote session. Implementations may be fakes while
  * the Rust core is under construction; the UI only depends on this contract.
@@ -51,6 +59,11 @@ interface RemoteSession {
 
     fun sendPointer(x: Int, y: Int, buttonMask: Int)
 
+    fun sendWheel(x: Int, y: Int, step: WheelStep) {
+        sendPointer(x, y, step.mask)
+        sendPointer(x, y, 0)
+    }
+
     fun releaseHeldInput()
 
     fun sendKey(keysym: Int, pressed: Boolean)
@@ -80,6 +93,12 @@ interface RemoteSession {
      * it for an on-screen width of [screenPixelWidth] pixels.
      */
     suspend fun setViewport(x: Int, y: Int, width: Int, height: Int, screenPixelWidth: Int)
+
+    /** Plays until cancelled or the guest audio stream ends. */
+    suspend fun playSpiceAudio()
+
+    /** Binds a picker result to the current controlling transport before the picker opens. */
+    fun spiceUploadTarget(): SpiceUploadTarget?
 
     fun nextTransferHandle(): Int
 
@@ -165,9 +184,14 @@ sealed interface SessionEvent {
         val fileUpload: Boolean,
         val fileDownload: Boolean,
         val frameUpdateMode: FrameUpdateMode? = null,
+        val spiceAudio: Boolean = false,
     ) : SessionEvent
     data class ContinuousUpdates(val mode: FrameUpdateMode) : SessionEvent
-    data class SpiceAgent(val clipboard: Boolean = false, val resize: Boolean = false) : SessionEvent
+    data class SpiceAgent(
+        val clipboard: Boolean = false,
+        val resize: Boolean = false,
+        val upload: Boolean = false,
+    ) : SessionEvent
     data class Resized(val width: Int, val height: Int, val canResize: Boolean = false) : SessionEvent
 
     data class DesktopLayout(

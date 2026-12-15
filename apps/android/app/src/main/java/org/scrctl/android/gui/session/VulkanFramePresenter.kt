@@ -8,6 +8,16 @@ import uniffi.rfb_ffi.RemoteSession
 
 internal data class VulkanSubmission(val viewport: SessionEvent.Viewport, val hardwareDecoded: Boolean)
 
+/** Only RFB may attach its decoder, including on a Surface replacement. */
+internal class VulkanOutput(enabled: Boolean, spice: Boolean) {
+    val presenter = if (enabled) VulkanFramePresenter() else null
+    val decoder = presenter.takeUnless { spice }
+    val bgraOnly = enabled && spice
+
+    // Local SPICE cropping needs the bitmap clip and offset, not the full-canvas texture.
+    fun usesTexture(display: DisplayScreen?): Boolean = presenter != null && display == null
+}
+
 /** All native calls run under the session's framebuffer lock. */
 internal class VulkanFramePresenter {
     private var surface: Surface? = null
@@ -19,12 +29,11 @@ internal class VulkanFramePresenter {
     private val _submission = MutableStateFlow<VulkanSubmission?>(null)
     val submission = _submission.asStateFlow()
 
-    fun replaceSurface(next: Surface?, session: RemoteSession?) {
+    fun replaceSurface(next: Surface?) {
         if (surface === next) return
         stop()
         surface = next
         if (next?.isValid == true) handle = NativeVulkanSurface.create(next)
-        attachDecoder(session)
     }
 
     fun attachDecoder(session: RemoteSession?) {

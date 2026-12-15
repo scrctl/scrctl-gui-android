@@ -107,6 +107,8 @@ internal class UniFfiRemoteSession(
 
     @Volatile private var clipboardSharing = viewer == null && connection.sharedClipboard
     @Volatile private var agent = SessionEvent.SpiceAgent()
+    private val nextSpiceUpload = AtomicInteger()
+    private val audioLock = Mutex()
     private val clipboardSupported get() = !spice || (agent.clipboard && !inputMode.observing)
     @Volatile private var frameUpdatePolicy = connection.frameUpdatePolicy
     private val disposed = AtomicBoolean(false)
@@ -116,7 +118,9 @@ internal class UniFfiRemoteSession(
     // Serializes viewport reallocation against frame rendering: the UI may
     // change the crop while the poller is painting the previous buffer.
     private val frameMutex = Mutex()
-    private val vulkan = if (enableVulkan) VulkanFramePresenter() else null
+    private val output = VulkanOutput(enableVulkan, spice)
+    private val vulkan = output.presenter
+    fun usesVulkanTexture(display: DisplayScreen?) = output.usesTexture(display)
     val vulkanSubmission = vulkan?.submission
     private val surfaceGeneration = AtomicInteger()
 
@@ -134,7 +138,10 @@ internal class UniFfiRemoteSession(
                     return@withLock
                 }
                 transferred.set(true)
-                presenter.replaceSurface(surface, session)
+                presenter.replaceSurface(surface)
+                output.decoder?.attachDecoder(session)
+                // A new or lost Surface can be the last event on a stationary desktop.
+                if (output.bgraOnly) resyncRequired = true
                 val current = session ?: return@withLock
                 if (cachedFrameGeneration == previewDisplayGeneration.get()) {
                     renderFrameLocked(current, emptyList())
@@ -397,6 +404,7 @@ internal class UniFfiRemoteSession(
                         connected.isAppleRemote() -> frameUpdateMode
                         else -> FrameUpdateMode.OnDemand
                     },
+                    spiceAudio = spice && connected.supportsSpiceAudio(),
                 ),
             )
             Log.i(
@@ -449,7 +457,7 @@ internal class UniFfiRemoteSession(
             val pendingPreview = frameMutex.withLock {
                 checkpointPreviewLocked(current)
                 vulkan?.reset()
-                vulkan?.detachDecoder()
+                output.decoder?.detachDecoder()
                 previewWrite
             }
             val drained = CompletableDeferred<Unit>()
@@ -555,6 +563,15 @@ internal class UniFfiRemoteSession(
         }
     }
 
+    override fun sendWheel(x: Int, y: Int, step: WheelStep) {
+        if (!spice) return super<RemoteSession>.sendWheel(x, y, step)
+        val serverX = x.coerceIn(0, (serverWidth - 1).coerceAtLeast(0)).toUShort()
+        val serverY = y.coerceIn(0, (serverHeight - 1).coerceAtLeast(0)).toUShort()
+        enqueueInput(userInput = true) { current ->
+            current.sendScroll(serverX, serverY, step.stepsX, step.stepsY)
+        }
+    }
+
     override fun sendKey(keysym: Int, pressed: Boolean) {
         enqueueInput(userInput = true) { current -> sendKey(current, keysym, pressed) }
     }
@@ -654,6 +671,47 @@ internal class UniFfiRemoteSession(
         val current = checkNotNull(session)
         check(clipboardSupported)
         return current.requestClipboard()
+    }
+
+    override suspend fun playSpiceAudio() {
+        val current = checkNotNull(session)
+        audioLock.withLock {
+            check(spice && session === current && !disposed.get() && current.supportsSpiceAudio())
+            playGuestAudio(current)
+        }
+    }
+
+    override fun spiceUploadTarget(): SpiceUploadTarget? {
+        val current = session ?: return null
+        val mode = inputMode
+        if (!spice || mode.observing || spiceReadOnly || !agent.upload || disposed.get()) return null
+        return object : SpiceUploadTarget {
+            override val id = nextSpiceUpload.updateAndGet { if (it == -1) 1 else it + 1 }.toUInt()
+
+            private fun ensureActive() {
+                check(!disposed.get() && session === current && inputMode === mode && agent.upload)
+            }
+
+            override suspend fun start(name: String, size: ULong) {
+                ensureActive()
+                current.startSpiceUpload(id, name, size)
+            }
+
+            override suspend fun write(chunk: ByteArray) {
+                ensureActive()
+                current.writeSpiceUpload(id, chunk)
+            }
+
+            override suspend fun finish() {
+                ensureActive()
+                current.finishSpiceUpload(id)
+                ensureActive()
+            }
+
+            override suspend fun cancel() {
+                if (session === current) current.cancelSpiceUpload(id)
+            }
+        }
     }
 
     override fun nextTransferHandle(): Int =
@@ -1074,7 +1132,7 @@ internal class UniFfiRemoteSession(
                         _events.emit(layout)
                     }
                     is NativeEvent.SpiceAgent -> if (spice && session === connected) {
-                        val next = SessionEvent.SpiceAgent(event.clipboard, event.resize)
+                        val next = SessionEvent.SpiceAgent(event.clipboard, event.resize, event.upload)
                         if (next.clipboard && !agent.clipboard) {
                             // Agent restarts must not inherit automatic sharing from another transport.
                             try {
@@ -1240,6 +1298,8 @@ internal class UniFfiRemoteSession(
         this.viewportWidth = width
         this.viewportHeight = height
         this.displayScale = scale
+        // An initial damage rectangle may be smaller than a new or reused bitmap.
+        if (output.bgraOnly) resyncRequired = true
         resetPreviewCoverage()
         return true
     }
@@ -1315,8 +1375,9 @@ internal class UniFfiRemoteSession(
         connected: NativeSession, damage: List<Rect>, sequence: ULong? = null,
     ): Boolean {
         val viewport = SessionEvent.Viewport(viewportX, viewportY, viewportWidth, viewportHeight, displayScale)
-        vulkan?.attachDecoder(connected)
-        if (vulkan?.tryPresentDecoded(sequence, viewport) == true) {
+        val decoder = output.decoder
+        decoder?.attachDecoder(connected)
+        if (decoder?.tryPresentDecoded(sequence, viewport) == true) {
             resyncRequired = true
             val now = SystemClock.elapsedRealtime()
             if (previews != null && !previewSwitchingDisplay &&
@@ -1325,7 +1386,7 @@ internal class UniFfiRemoteSession(
                 hardwarePreviewSampleAt = now
                 paintSoftwareFrame(connected, emptyList(), forceBaseline = true, upload = false)
             }
-            vulkan.present(viewport, decoded = true)
+            decoder.present(viewport, decoded = true)
             diagnosticBackSequence = null
             diagnosticFrame = null
             publishFrame(SessionEvent.Frame(++frameSequence, null, viewport, fromRemote = sequence != null))
