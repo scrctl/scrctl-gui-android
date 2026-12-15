@@ -120,7 +120,7 @@
     <string name="editor_error_port">请输入 1 到 65535 之间的端口。</string>
 
     <!-- 会话 -->
-    <string name="session_status_connecting">正在连接…</string>
+    <string name="session_status_connecting">正在连接服务器</string>
     <string name="session_status_connected">已连接</string>
     <string name="session_status_disconnected">已断开</string>
     <string name="session_status_error">连接失败</string>
@@ -130,7 +130,9 @@
     <string name="session_screenshot_empty">暂无可截取的远端画面。</string>
     <string name="session_screenshot_failed">截图保存失败。</string>
     <string name="session_disconnect">断开连接</string>
-    <string name="session_waiting_title">等待远程画面</string>
+    <string name="session_waiting_title">已连接，等待首帧</string>
+    <string name="session_stage_elapsed">当前阶段已等待 %1$d 秒</string>
+    <string name="session_last_stage">最后阶段 · %1$s（%2$d 秒）</string>
     <string name="session_waiting_body">远程桌面画面将在这里显示。</string>
     <string name="session_resolution">%1$d × %2$d</string>
     <string name="session_keyboard">显示键盘</string>
@@ -188,7 +190,7 @@
     <string name="session_download_progress_fallback">下载</string>
     <string name="session_error_ssh_key_missing">找不到此连接使用的 SSH 密钥，请在连接设置中选择密钥。</string>
     <string name="session_error_no_framebuffer">服务器未报告帧缓冲区尺寸。</string>
-    <string name="session_error_no_picture">远程电脑未发送画面。</string>
+    <string name="session_error_no_picture">等待远程画面更新超时。</string>
     <string name="session_error_out_of_memory">内存不足，无法显示 %1$d×%2$d。</string>
     <string name="session_error_out_of_memory_viewport">内存不足，无法显示可见屏幕区域。</string>
     <string name="session_failure_network">网络错误，连接已中断。</string>
@@ -378,7 +380,7 @@
     <string name="session_toolbar_remove">移到更多菜单</string>
     <string name="session_auth_alternative">或</string>
     <string name="session_mac_request_permission">请求许可</string>
-    <string name="session_mac_permission_pending">正在请求许可…</string>
+    <string name="session_mac_permission_pending">正在请求 Mac 许可</string>
     <string name="session_mac_permission_approve">请在 Mac 上批准屏幕共享请求。</string>
     <string name="session_mac_guest_rejected">Mac 未允许屏幕共享请求。</string>
     <string name="library_mac_connect_as_guest">以访客身份请求共享（Mac）</string>

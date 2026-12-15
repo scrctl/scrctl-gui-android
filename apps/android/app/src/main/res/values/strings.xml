@@ -120,7 +120,7 @@
     <string name="editor_error_port">Enter a port from 1 to 65535.</string>
 
     <!-- Session -->
-    <string name="session_status_connecting">Connecting…</string>
+    <string name="session_status_connecting">Connecting to server</string>
     <string name="session_status_connected">Connected</string>
     <string name="session_status_disconnected">Disconnected</string>
     <string name="session_status_error">Connection failed</string>
@@ -130,7 +130,9 @@
     <string name="session_screenshot_empty">No remote frame to capture.</string>
     <string name="session_screenshot_failed">Unable to save the screenshot.</string>
     <string name="session_disconnect">Disconnect</string>
-    <string name="session_waiting_title">Waiting for the remote screen</string>
+    <string name="session_waiting_title">Connected · Waiting for first frame</string>
+    <string name="session_stage_elapsed">Time in this stage · %1$d s</string>
+    <string name="session_last_stage">Last stage · %1$s (%2$d s)</string>
     <string name="session_waiting_body">The remote desktop will appear here as soon as the first frame arrives.</string>
     <string name="session_resolution">%1$d × %2$d</string>
     <string name="session_keyboard">Show Keyboard</string>
@@ -188,7 +190,7 @@
     <string name="session_download_progress_fallback">Download</string>
     <string name="session_error_ssh_key_missing">SSH key not found. Choose a key in the connection settings.</string>
     <string name="session_error_no_framebuffer">The server did not report a framebuffer size.</string>
-    <string name="session_error_no_picture">The remote computer did not send a picture.</string>
+    <string name="session_error_no_picture">No remote screen update arrived before the timeout.</string>
     <string name="session_error_out_of_memory">Not enough memory to display %1$d×%2$d.</string>
     <string name="session_error_out_of_memory_viewport">Not enough memory for the visible screen area.</string>
     <string name="session_failure_network">A network error interrupted the connection.</string>
@@ -380,7 +382,7 @@
     <string name="session_toolbar_remove">Move to More</string>
     <string name="session_auth_alternative">Or</string>
     <string name="session_mac_request_permission">Ask for Permission</string>
-    <string name="session_mac_permission_pending">Requesting Permission…</string>
+    <string name="session_mac_permission_pending">Requesting Mac access</string>
     <string name="session_mac_permission_approve">Approve the screen sharing request on the Mac.</string>
     <string name="session_mac_guest_rejected">The Mac did not grant screen sharing permission.</string>
     <string name="library_mac_connect_as_guest">Ask to Share as Guest (Mac)</string>

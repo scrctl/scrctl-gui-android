@@ -199,6 +199,9 @@ fun SessionScreen(
     }
 
     val recovery = remember(session) { SessionRecovery() }
+    val connectionProgress = remember(session) {
+        SessionConnectionProgress(login.usingGuestAccess, SystemClock.elapsedRealtime())
+    }
     val frameRecovery = remember(session) { SessionFrameRecovery() }
     var networkPath by remember(context) { mutableStateOf<SessionNetworkPath?>(null) }
     var lastRemoteSequence by remember(session) { mutableLongStateOf(0L) }
@@ -481,6 +484,7 @@ fun SessionScreen(
                     status = SessionStatus.Failed
                 }
                 SessionEvent.Connecting -> {
+                    connectionProgress.start(login.usingGuestAccess, SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     needsMacSessionChoice = false
                     supportsCurtainMode = false
@@ -514,6 +518,7 @@ fun SessionScreen(
                     frameUpdateMode = event.mode
                 }
                 is SessionEvent.Connected -> {
+                    connectionProgress.connected(SystemClock.elapsedRealtime())
                     supportsCurtainMode = event.supportsCurtainMode
                     isAppleRemote = event.appleRemote
                     frameUpdateMode = event.frameUpdateMode
@@ -567,6 +572,7 @@ fun SessionScreen(
                     status = SessionStatus.Connected
                     frame = event
                     if (event.fromRemote) {
+                        if (lastRemoteSequence == 0L) connectionProgress.receivedRemoteFrame()
                         lastRemoteSequence = event.sequence
                         if (frameRecovery.probing) Log.d("SessionScreen", "Framebuffer recovery received a remote frame")
                         frameRecovery.recordFrame(SystemClock.elapsedRealtime(), canArm = foreground)
@@ -677,6 +683,7 @@ fun SessionScreen(
                 is SessionEvent.FileTransfer,
                 -> Unit
                 is SessionEvent.Disconnected -> {
+                    connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     clipboard.reset()
                     clipboardFetchRequested = false
@@ -692,6 +699,7 @@ fun SessionScreen(
                     )
                 }
                 is SessionEvent.Failed -> {
+                    connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     clipboard.reset()
                     clipboardFetchRequested = false
@@ -818,6 +826,7 @@ fun SessionScreen(
     fun retry(manual: Boolean) {
         if (!manual && login.usingGuestAccess) return
         if (isExiting || !foreground || needsMacSessionChoice || login.challenge != null || !recovery.takeRetry(manual)) return
+        connectionProgress.start(login.usingGuestAccess, SystemClock.elapsedRealtime())
         status = SessionStatus.Connecting
         scope.launch { session.reconnect() }
     }
@@ -904,10 +913,18 @@ fun SessionScreen(
     if (!isExiting && !needsMacSessionChoice && login.challenge == null) recovery.failure?.let { failure ->
         AlertDialog(
             onDismissRequest = exitSession,
-            title = { Text(stringResource(R.string.session_status_disconnected)) },
+            title = {
+                Text(stringResource(
+                    if (connectionProgress.lastWait != null) R.string.session_status_error
+                    else R.string.session_status_disconnected,
+                ))
+            },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(failure.message)
+                    connectionProgress.lastWait?.let {
+                        Text(stringResource(R.string.session_last_stage, stringResource(it.stage.titleRes), it.seconds))
+                    }
                     recovery.nextDelayMillis?.let {
                         Text(stringResource(R.string.session_retry_in, it / 1000))
                     }
@@ -931,6 +948,7 @@ fun SessionScreen(
             onCancel = exitSession,
             onRequestPermission = {
                 if (login.requestGuestAccess()) {
+                    connectionProgress.start(guest = true, now = SystemClock.elapsedRealtime())
                     status = SessionStatus.Connecting
                     scope.launch { session.connect(MacSessionChoice.Guest) }
                 }
@@ -947,8 +965,9 @@ fun SessionScreen(
         if (!trackpadMode) pan = Offset.Zero
     }
 
+    val wait = connectionProgress.waiting
     val waitingForScreen = status == SessionStatus.Connecting ||
-        (status == SessionStatus.Connected && frame == null)
+        (status == SessionStatus.Connected && wait != null)
     val showControls = !waitingForScreen && chromeVisible
 
     // Sticky modifiers are pressed for the duration of one key chord, then released so
@@ -1172,10 +1191,9 @@ fun SessionScreen(
             )
         }
 
-        if (waitingForScreen && login.challenge == null && !isExiting) {
+        if (waitingForScreen && wait != null && login.challenge == null && !isExiting) {
             SessionConnectingCard(
-                connected = status == SessionStatus.Connected,
-                requestingMacPermission = login.usingGuestAccess,
+                wait = wait,
                 endpoint = connection.address,
                 onCancel = exitSession,
                 modifier = Modifier.align(Alignment.Center),
