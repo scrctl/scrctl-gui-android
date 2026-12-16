@@ -1,0 +1,38 @@
+package org.scrctl.android.gui.session
+
+/** Map shared X11 keysyms onto physical Mac keys. Never release a user's held Shift. */
+internal class HpKeys {
+    private val held = mutableSetOf<Int>()
+    fun clear() = held.clear()
+
+    fun send(symbol: Int, down: Boolean, submit: (ByteArray) -> Unit) {
+        val shiftedIndex = shifted.indexOf(symbol.toChar())
+        val shiftedKey = symbol in 33..126 && shiftedIndex >= 0
+        val base = if (shiftedKey) plain[shiftedIndex].code else symbol
+        val code = codes[base] ?: return
+        fun key(value: Int, pressed: Boolean) = submit(
+            byteArrayOf(2, if (pressed) 1 else 0, 0, value.toByte(), 0, 0, 0, 0)
+        )
+        if (down) {
+            if (shiftedKey && 0xffe1 !in held && held.none { it in 33..126 && it.toChar() in shifted }) key(56, true)
+            held.add(symbol)
+            key(code, true)
+        } else if (held.remove(symbol)) {
+            if (code != 56 || held.none { it in 33..126 && it.toChar() in shifted }) key(code, false)
+            if (shiftedKey && 0xffe1 !in held && held.none { it in 33..126 && it.toChar() in shifted }) key(56, false)
+        }
+    }
+
+    private companion object {
+        const val plain = "abcdefghijklmnopqrstuvwxyz0123456789 -=[]\\;',./`"
+        const val shifted = "ABCDEFGHIJKLMNOPQRSTUVWXYZ)!@#\$%^&*( _+{}|:\"<>?~"
+        val codes = plain.map { it.code }.zip(listOf(
+            0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6,
+            29,18,19,20,21,23,22,26,28,25,49,27,24,33,30,42,41,39,43,47,44,50,
+        )).toMap() + mapOf(
+            0xff0d to 36, 0xff08 to 51, 0xff09 to 48, 0xff1b to 53, 0xffff to 117,
+            0xffe1 to 56, 0xffe3 to 59, 0xffe9 to 58, 0xffeb to 55,
+            0xff51 to 123, 0xff52 to 126, 0xff53 to 124, 0xff54 to 125,
+        )
+    }
+}

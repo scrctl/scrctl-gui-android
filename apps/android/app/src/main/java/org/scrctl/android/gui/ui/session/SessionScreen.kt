@@ -127,6 +127,8 @@ import org.scrctl.android.gui.session.proxmoxAccount
 import org.scrctl.android.gui.ui.common.ProxmoxLoginDialog
 import org.scrctl.android.gui.session.SessionClipboard
 import org.scrctl.android.gui.session.MacSessionChoice
+import org.scrctl.android.gui.session.HpRemoteSession
+import org.scrctl.android.gui.data.sameEndpoint
 import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.sendChord
 import org.scrctl.android.gui.session.DisplayScreen
@@ -181,10 +183,7 @@ fun SessionScreen(
     onPointerModeChanged: (SessionPointerMode) -> Unit,
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
-    if (connection.isHp) {
-        HpViewerScreen(connection, observeOnly, onRemember, onConnected, onExit)
-        return
-    }
+    val hp = connection.isHp
     val context = LocalContext.current
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
     val toolbarUpdates = remember(settings) { settings.observeToolbarItems() }
@@ -204,7 +203,7 @@ fun SessionScreen(
         mutableStateOf(observeOnly || connection.startInObserveMode)
     }
     var frameUpdatePolicy by rememberSaveable(connection.id) { mutableStateOf(connection.frameUpdatePolicy) }
-    val login = remember(connection.id) { SessionLogin(connection, !spice && asGuest) }
+    val login = remember(connection.id) { SessionLogin(connection, !hp && !spice && asGuest) }
     val session: RemoteSession = remember(connection.id, observeOnly, login.generation, frameRenderer) {
         val attempt = login.attempt.copy(sharedClipboard = clipboardSharing, frameUpdatePolicy = frameUpdatePolicy)
         SessionProvider.create(
@@ -214,7 +213,9 @@ fun SessionScreen(
         )
     }
 
-    val spiceReadOnly = remember(session) { spice && observing }
+    val spiceReadOnly = remember(session) { (spice && observing) || (hp && observeOnly) }
+    var hpFallback by remember(session) { mutableStateOf(false) }
+    var hpReenter by remember(session) { mutableStateOf(false) }
     val recovery = remember(session) { SessionRecovery(singleUseViewer = viewer != null) }
     val connectionProgress = remember(session) {
         SessionConnectionProgress(login.usingGuestAccess, SystemClock.elapsedRealtime())
@@ -231,7 +232,7 @@ fun SessionScreen(
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
     var agent by remember(session) { mutableStateOf(SessionEvent.SpiceAgent()) }
-    fun clipboardAvailable() = !spice || (agent.clipboard && !observing)
+    fun clipboardAvailable() = !hp && (!spice || (agent.clipboard && !observing))
     val manager = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val clipboard = remember(session) {
         SessionClipboard(
@@ -855,6 +856,13 @@ fun SessionScreen(
                     status = SessionStatus.Failed
                     val unfinished = resetTransferProgress()
                     scope.launch { discardDownload(unfinished) }
+                    hpFallback = event.hpFallback
+                    hpReenter = event.hpReenter
+                    if (hp) {
+                        keyboardActive = false
+                        modifiers = 0
+                        frame = null
+                    }
                     login.failed(event.challenge)
                     if (event.challenge == null) recovery.failed(
                         event.reason, event.retryable && !login.usingGuestAccess, event.ticketRejected,
@@ -957,6 +965,17 @@ fun SessionScreen(
         }
     }
 
+    if (session is HpRemoteSession) {
+        val store = remember(context) { org.scrctl.android.gui.data.ConnectionStore.shared(context) }
+        val tunnels by store.tunnels.collectAsStateWithLifecycle()
+        LaunchedEffect(session, connection, tunnels) {
+            val original = login.attempt
+            if (!original.sameEndpoint(connection) || connection.hasInlineTunnel ||
+                (original.tunnelId != null && tunnels.none {
+                    it.id == original.tunnelId && it.revision == original.hpTunnelRevision
+                })) exitSession()
+        }
+    }
     LaunchedEffect(session) {
         session.connect(if (login.usingGuestAccess) MacSessionChoice.Guest else null)
     }
@@ -967,6 +986,11 @@ fun SessionScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
+                    if (session is HpRemoteSession) {
+                        session.releaseHeldInput()
+                        keyboardActive = false
+                        modifiers = 0
+                    }
                     dismissTyping()
                     clipboardFetchRequested = false
                     clipboardSendRequested = false
@@ -974,6 +998,10 @@ fun SessionScreen(
                 }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
+                    if (session is HpRemoteSession) {
+                        session.interrupt()
+                        login.failed(CredentialChallenge.MissingPassword)
+                    }
                     backgroundedAt = SystemClock.elapsedRealtime()
                     scope.launch { session.checkpointPreview() }
                 }
@@ -1021,7 +1049,7 @@ fun SessionScreen(
     LaunchedEffect(session, status, foreground, isExiting, disconnectRequest, login.usingGuestAccess) {
         // SPICE pushes damage and cannot answer RFB refresh probes. A quiet desktop
         // must not start the stale-transport recovery timer.
-        if (spice || status != SessionStatus.Connected || !foreground || isExiting ||
+        if (hp || spice || status != SessionStatus.Connected || !foreground || isExiting ||
             disconnectRequest != null || login.usingGuestAccess
         ) {
             if (frameRecovery.probing) probeRequested = true
@@ -1099,6 +1127,18 @@ fun SessionScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(failure.message)
+                    if (hpFallback && session is HpRemoteSession) {
+                        TextButton(onClick = {
+                            session.use1080()
+                            hpFallback = false
+                            retry(manual = true)
+                        }) { Text(stringResource(R.string.hp_once_1080)) }
+                    }
+                    if (hpReenter) {
+                        TextButton(onClick = {
+                            login.failed(CredentialChallenge.MissingPassword)
+                        }) { Text(stringResource(R.string.hp_reenter)) }
+                    }
                     if (recovery.singleUseViewer) Text(stringResource(R.string.spice_file_replace))
                     connectionProgress.lastWait?.let {
                         Text(stringResource(R.string.session_last_stage, stringResource(it.stage.titleRes), it.seconds))
@@ -1138,7 +1178,8 @@ fun SessionScreen(
             challenge = required,
             endpoint = connection.address,
             initialUsername = login.attempt.username,
-            initiallyRemember = login.rememberLogin,
+            highPerformance = hp,
+            initiallyRemember = login.rememberLogin || (hp && connection.hpPassword.isNotEmpty()),
             onCancel = exitSession,
             onRequestPermission = {
                 if (login.requestGuestAccess()) {
@@ -1148,6 +1189,11 @@ fun SessionScreen(
                 }
             },
             onSubmit = { username, password, remember ->
+                if (hp && !remember && connection.hpPassword.isNotEmpty() &&
+                    !onRemember(connection.copy(hpPassword = ""))) {
+                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_remember_failed)) }
+                    return@CredentialDialog
+                }
                 login.retry(username, password, remember)
                 status = SessionStatus.Connecting
             },
@@ -1169,7 +1215,7 @@ fun SessionScreen(
     val wait = connectionProgress.waiting
     val waitingForScreen = status == SessionStatus.Connecting ||
         (status == SessionStatus.Connected && wait != null)
-    val showControls = !waitingForScreen && chromeVisible
+    val showControls = !waitingForScreen && chromeVisible && (!hp || status == SessionStatus.Connected)
 
     // Sticky modifiers are pressed for the duration of one key chord, then released so
     // they cannot get stuck on the remote if the connection drops mid-chord.
@@ -1372,6 +1418,11 @@ fun SessionScreen(
                 allowCommit = { text ->
                     when {
                         status != SessionStatus.Connected || isExiting || observing || !foreground -> false
+                        hp && !supportsSpiceKeys(text) -> {
+                            modifiers = 0
+                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.hp_key_unsupported)) }
+                            false
+                        }
                         !spice || supportsSpiceKeys(text) -> true
                         else -> {
                             // SPICE only sends scan codes. Offer an explicit clipboard transfer,
@@ -1424,6 +1475,7 @@ fun SessionScreen(
                 cursorPosition = { cursorPosition },
                 cursorShape = { cursorShape },
                 presentationMeter = presentationMeter,
+                hp = session as? HpRemoteSession,
                 vulkan = (session as? UniFfiRemoteSession)?.takeIf { it.usesVulkanTexture(localDisplay) },
             )
         }
@@ -1496,6 +1548,7 @@ fun SessionScreen(
             )
         } else if (showControls) {
             SessionToolbar(
+                highPerformance = hp,
                 toolbarItems = toolbarItems,
                 spice = spice,
                 spiceReadOnly = spiceReadOnly,
@@ -1611,7 +1664,7 @@ fun SessionScreen(
                     .absolutePadding(right = if (verticalToolbar) 8.dp else 0.dp, bottom = if (verticalToolbar) 0.dp else 8.dp)
                     .touchBarrier(),
             )
-        } else if (!waitingForScreen) {
+        } else if (!waitingForScreen && (!hp || status == SessionStatus.Connected)) {
             ChromeRestoreButton(
                 onClick = { chromeVisible = true },
                 modifier = Modifier

@@ -97,6 +97,7 @@ private data class SessionAction(
 
 @Composable
 internal fun SessionToolbar(
+    highPerformance: Boolean = false,
     toolbarItems: List<SessionToolbarItem>,
     spice: Boolean,
     spiceReadOnly: Boolean,
@@ -266,7 +267,7 @@ internal fun SessionToolbar(
                     enabled = connected,
                     onClick = onTogglePlayback,
                 ))
-                if (!spice) add(SessionAction(
+                if (!spice && !highPerformance) add(SessionAction(
                     stringResource(R.string.session_debug_info),
                     checked = showDiagnostics,
                     enabled = connected,
@@ -282,7 +283,7 @@ internal fun SessionToolbar(
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
                 add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))
                 onActualSize?.let { add(SessionAction(stringResource(R.string.session_actual_size), onClick = it)) }
-                if (spice) return@buildList
+                if (spice || highPerformance) return@buildList
                 add(SessionAction(stringResource(R.string.session_quality), sectionHeader = true))
                 addAll(QualityPreset.entries.map { preset ->
                     SessionAction(preset.label(), enabled = connected && !changingQuality, checked = preset == quality, onClick = { onQualitySelected(preset) })
@@ -329,7 +330,7 @@ internal fun SessionToolbar(
             enabled = !spiceReadOnly,
             onClick = { onObserveModeChange(!observing) },
         ))
-        put(SessionToolbarItem.Screenshot, SessionAction(stringResource(R.string.session_screenshot), Icons.Outlined.PhotoCamera, onClick = onScreenshot))
+        if (!highPerformance) put(SessionToolbarItem.Screenshot, SessionAction(stringResource(R.string.session_screenshot), Icons.Outlined.PhotoCamera, onClick = onScreenshot))
         put(SessionToolbarItem.Hide, hide)
         put(SessionToolbarItem.Disconnect, disconnect)
     }

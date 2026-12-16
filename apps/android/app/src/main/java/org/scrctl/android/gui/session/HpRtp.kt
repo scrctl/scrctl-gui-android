@@ -6,7 +6,13 @@ import java.io.ByteArrayOutputStream
 internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private val tiled: Boolean = false) {
     data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int)
 
-    private val bytes = ByteArrayOutputStream()
+    private val bytes = object : ByteArrayOutputStream() {
+        fun takeParameter(offset: Int): ByteArray {
+            val parameter = buf.copyOfRange(offset, count)
+            count = offset
+            return parameter
+        }
+    }
     private val parts = arrayOfNulls<ByteArray>(3)
     private val pending = arrayOfNulls<ByteArray>(3)
     private val next = IntArray(if (tiled) 4 else 1) { -1 }
@@ -171,7 +177,8 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         if (type >= 48) return false
         if (type in 32..34) {
             if (bytes.size() - offset > 65536 || pending[type - 32] != null) return false
-            pending[type - 32] = bytes.toByteArray().copyOfRange(offset, bytes.size())
+            // MediaCodec receives the Annex B parameter sets in csd-0 exactly once.
+            pending[type - 32] = bytes.takeParameter(offset)
         }
         if (type < 32) picture = true
         if (type in 16..21) sync = true

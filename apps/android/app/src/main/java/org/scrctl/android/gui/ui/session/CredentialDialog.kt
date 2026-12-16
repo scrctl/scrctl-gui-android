@@ -38,6 +38,7 @@ internal fun CredentialDialog(
     endpoint: String,
     initialUsername: String,
     initiallyRemember: Boolean,
+    highPerformance: Boolean = false,
     onCancel: () -> Unit,
     onRequestPermission: () -> Unit,
     onSubmit: (String, String, Boolean) -> Unit,
@@ -47,7 +48,9 @@ internal fun CredentialDialog(
     var username by remember { mutableStateOf(initialUsername) }
     var password by remember { mutableStateOf("") }
     var rememberLogin by remember { mutableStateOf(initiallyRemember) }
-    val canConnect = password.isNotEmpty() && (!requiresUsername || username.isNotBlank())
+    val canConnect = if (highPerformance) org.scrctl.android.gui.data.validHpField(password)
+        && org.scrctl.android.gui.data.validHpField(username)
+        else password.isNotEmpty() && (!requiresUsername || username.isNotBlank())
     val submit = { if (canConnect) onSubmit(username.trim(), password, rememberLogin) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -58,6 +61,7 @@ internal fun CredentialDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(endpoint)
+                if (highPerformance) Text(stringResource(R.string.hp_trust), style = MaterialTheme.typography.bodySmall)
                 if (challenge == CredentialChallenge.MacGuestRejected) {
                     Text(stringResource(R.string.session_mac_guest_rejected), color = MaterialTheme.colorScheme.error)
                 }
@@ -66,7 +70,7 @@ internal fun CredentialDialog(
                 }
                 if (showUsername) {
                     OutlinedTextField(
-                        value = username, onValueChange = { username = it }, singleLine = true,
+                        value = username, readOnly = highPerformance, onValueChange = { username = it }, singleLine = true,
                         label = { Text(stringResource(R.string.editor_username)) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
@@ -80,6 +84,9 @@ internal fun CredentialDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
+                if (highPerformance && password.isNotEmpty() && !canConnect) {
+                    Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
+                }
                 Row(
                     Modifier.toggleable(rememberLogin, role = Role.Checkbox) { rememberLogin = it },
                     verticalAlignment = Alignment.CenterVertically,

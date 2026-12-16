@@ -22,16 +22,20 @@ internal class SessionLogin(connection: Connection, asGuest: Boolean = false) {
 
     fun failed(required: CredentialChallenge?) {
         challenge = required
-        if (required != null) attempt = attempt.copy(vncPassword = "")
+        if (required != null) attempt = if (attempt.isHp) attempt.copy(hpPassword = "")
+            else attempt.copy(vncPassword = "")
     }
 
     fun retry(username: String, password: String, remember: Boolean) {
         val required = challenge ?: return
         if (attempt.isProxmox || password.isEmpty() || (required.requiresUsername && username.isBlank())) return
+        if (attempt.isHp && (username != attempt.username ||
+            !org.scrctl.android.gui.data.validHpField(password))) return
         challenge = null
         usingGuestAccess = false
         rememberLogin = remember
-        attempt = attempt.copy(username = username.trim(), vncPassword = password)
+        attempt = if (attempt.isHp) attempt.copy(hpPassword = password)
+            else attempt.copy(username = username.trim(), vncPassword = password)
         generation++
     }
 

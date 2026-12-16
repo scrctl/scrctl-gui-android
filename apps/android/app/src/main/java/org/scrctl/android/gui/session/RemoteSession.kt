@@ -279,6 +279,8 @@ sealed interface SessionEvent {
         val challenge: CredentialChallenge? = null,
         val retryable: Boolean = false,
         val ticketRejected: Boolean = false,
+        val hpFallback: Boolean = false,
+        val hpReenter: Boolean = false,
     ) : SessionEvent
 }
 
@@ -295,7 +297,10 @@ object SessionProvider {
         startInObserveMode: Boolean = connection.startInObserveMode,
         enableVulkan: Boolean = false,
         viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
-    ): RemoteSession = UniFfiRemoteSession(
+    ): RemoteSession = if (connection.isHp) {
+        require(viewer == null)
+        HpRemoteSession(context.applicationContext, connection, startInObserveMode)
+    } else UniFfiRemoteSession(
         context.applicationContext,
         connection,
         quality,

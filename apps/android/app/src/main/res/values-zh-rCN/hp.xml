@@ -8,7 +8,15 @@
     <string name="hp_store">保存在加密的连接库中</string>
     <string name="hp_invalid">请输入有效的账户和密码，各限 63 个 UTF-8 字节。</string>
     <string name="hp_connect">连接</string>
-    <string name="hp_failed">连接或 HEVC 播放失败，请检查地址、隧道、账户及设备支持情况。</string>
+    <string name="hp_error_tunnel">无法建立所选隧道，请检查隧道配置后重试。</string>
+    <string name="hp_error_login">未能建立 Mac 屏幕共享会话，请检查地址、账户和屏幕共享设置。</string>
+    <string name="hp_error_stream">Mac 返回的视频格式与请求不符。</string>
+    <string name="hp_error_decoder">已连接到 Mac，%1$s HEVC 解码失败。</string>
+    <string name="hp_error_surface">设备无法显示 %1$s 画面。</string>
+    <string name="hp_error_timeout">已连接到 Mac，等待完整的 %1$s 画面超时。</string>
+    <string name="hp_once_1080">本次改用 1080p</string>
+    <string name="hp_reenter">重新输入密码</string>
+    <string name="hp_key_unsupported">Mac 高性能目前只支持美式键盘字符。</string>
     <string name="hp_control">控制</string>
     <string name="hp_waiting">正在等待 Mac 画面…</string>
     <string name="hp_stale">连接或隧道已更改，请重新打开连接。</string>

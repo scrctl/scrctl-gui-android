@@ -55,18 +55,23 @@ internal fun BoxScope.RemoteSessionCanvas(
     cursorShape: () -> SessionEvent.Cursor?,
     presentationMeter: FrameSubmissionMeter?,
     vulkan: UniFfiRemoteSession?,
+    hp: org.scrctl.android.gui.session.HpRemoteSession? = null,
 ) {
-    val live = frame() ?: return
+    // HP needs a surface before the first frame. Keep the same TextureView through
+    // authentication, decoding and presentation, including zoom and orientation changes.
+    val live = frame()
+    if (live == null && hp == null) return
     val hardwareViewport = vulkan?.vulkanSubmission?.collectAsStateWithLifecycle()?.value?.viewport
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var hardwareActive = false
-    if (vulkan != null) {
+    val renderer = hp ?: vulkan
+    if (renderer != null) {
         val desktop = Size(bandSizePx.width * viewport.zoom, bandSizePx.height * viewport.zoom)
         val origin = Offset(canvasSize.width / 2f, canvasSize.height / 2f) +
             viewport.pan * viewport.zoom - Offset(desktop.width / 2, desktop.height / 2)
-        val crop = live.viewport
-        val scaleX = desktop.width / remoteWidth
-        val scaleY = desktop.height / remoteHeight
+        val crop = live?.viewport ?: SessionEvent.Viewport(0, 0, 0, 0, 1)
+        val scaleX = desktop.width / remoteWidth.coerceAtLeast(1)
+        val scaleY = desktop.height / remoteHeight.coerceAtLeast(1)
         val destination = Rect(
             left = origin.x + crop.x * scaleX,
             top = origin.y + crop.y * scaleY,
@@ -82,14 +87,15 @@ internal fun BoxScope.RemoteSessionCanvas(
             ))
         }
         val textureModifier = Modifier.fillMaxSize()
-        val ready = VulkanSessionTexture(
-            vulkan, destination,
+        val ready = SessionTexture(
+            renderer, if (live == null) Rect.Zero else destination,
             if (zoomed) textureModifier else textureModifier.clip(desktopShape),
         )
-        hardwareActive = ready && hardwareViewport == live.viewport
+        hardwareActive = ready && (hp != null || hardwareViewport == live?.viewport)
     }
     val canvasModifier = Modifier.fillMaxSize()
-    Canvas(modifier = if (vulkan == null) canvasModifier else canvasModifier.onSizeChanged { canvasSize = it }) {
+    Canvas(modifier = if (renderer == null) canvasModifier else canvasModifier.onSizeChanged { canvasSize = it }) {
+        if (live == null) return@Canvas
         val desktop = Size(bandSizePx.width * viewport.zoom, bandSizePx.height * viewport.zoom)
         val origin = center + viewport.pan * viewport.zoom - Offset(desktop.width / 2, desktop.height / 2)
         val crop = live.viewport

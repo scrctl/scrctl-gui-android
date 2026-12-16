@@ -18,11 +18,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.scrctl.android.gui.session.UniFfiRemoteSession
 
 @Composable
-internal fun VulkanSessionTexture(
-    session: UniFfiRemoteSession,
+internal fun SessionTexture(
+    session: org.scrctl.android.gui.session.RemoteSession,
     destination: Rect,
     modifier: Modifier,
 ): Boolean {
+    fun attach(surface: Surface?) {
+        when (session) {
+            is UniFfiRemoteSession -> session.setVulkanSurface(surface)
+            is org.scrctl.android.gui.session.HpRemoteSession -> session.setSurface(surface)
+            else -> error("Session has no texture renderer")
+        }
+    }
     var receivedBuffer by remember(session) { mutableStateOf(false) }
     key(session) {
         AndroidView(
@@ -34,17 +41,19 @@ internal fun VulkanSessionTexture(
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                         override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                             receivedBuffer = false
-                            session.setVulkanSurface(Surface(texture))
+                            attach(Surface(texture))
                         }
 
                         override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+                            // The decoder owns its buffer dimensions through view resizes.
+                            if (session !is UniFfiRemoteSession) return
                             receivedBuffer = false
-                            session.setVulkanSurface(Surface(texture))
+                            attach(Surface(texture))
                         }
 
                         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                             receivedBuffer = false
-                            session.setVulkanSurface(null)
+                            attach(null)
                             return true
                         }
 

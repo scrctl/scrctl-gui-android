@@ -11,6 +11,28 @@ class HpRtpTest {
     private fun parameters(seq: Int) = packet(seq, 1, 96, 1, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
         0, 3, 68, 1, 7)
 
+    @Test fun parametersAreOnlyInCodecConfig() {
+        val combined = packet(1, 1, 96, 1, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
+            0, 3, 68, 1, 7, 0, 3, 38, 1, 128)
+        val frame = lane.accept(combined)!!
+        assertEquals(21, frame.config.size)
+        assertArrayEquals(byteArrayOf(0,0,0,1,38,1,128.toByte()), frame.bytes)
+    }
+
+    @Test fun sharedKeyboardMapsChordsAndPunctuation() {
+        val keys = HpKeys()
+        val events = mutableListOf<Pair<Byte, Byte>>()
+        fun key(symbol: Int, down: Boolean) = keys.send(symbol, down) { events.add(it[3] to it[1]) }
+        key(0xffeb, true)
+        key('A'.code, true)
+        key('A'.code, false)
+        key(0xffeb, false)
+        key('!'.code, true)
+        key('!'.code, false)
+        assertEquals(listOf(55,56,0,0,56,55,56,18,18,56), events.map { it.first.toInt() })
+        assertEquals(listOf(1,1,1,0,0,0,1,1,0,0), events.map { it.second.toInt() })
+    }
+
     @Test fun reassemblesFragmentAcrossSequenceWrap() {
         assertNull(lane.accept(parameters(65534)))
         assertNull(lane.accept(packet(65535, 2, 98, 1, 0x93, 5, last = false)))

@@ -8,7 +8,15 @@
     <string name="hp_store">Stored in the encrypted connection library</string>
     <string name="hp_invalid">Enter an account and password of up to 63 UTF-8 bytes each.</string>
     <string name="hp_connect">Connect</string>
-    <string name="hp_failed">Connection or HEVC playback failed. Check the address, tunnel, account and device support.</string>
+    <string name="hp_error_tunnel">Could not open the selected tunnel. Check its settings and try again.</string>
+    <string name="hp_error_login">Could not start Mac screen sharing. Check the address, account and Screen Sharing settings.</string>
+    <string name="hp_error_stream">The Mac returned an unexpected video format.</string>
+    <string name="hp_error_decoder">Connected to the Mac, but %1$s HEVC decoding failed.</string>
+    <string name="hp_error_surface">Could not display the %1$s video on this device.</string>
+    <string name="hp_error_timeout">Connected to the Mac, but no complete %1$s frame arrived in time.</string>
+    <string name="hp_once_1080">Use 1080p this time</string>
+    <string name="hp_reenter">Enter password again</string>
+    <string name="hp_key_unsupported">Mac High Performance currently supports US keyboard characters only.</string>
     <string name="hp_control">Control</string>
     <string name="hp_waiting">Waiting for the Mac display…</string>
     <string name="hp_stale">Connection or tunnel changed. Open the card again.</string>
