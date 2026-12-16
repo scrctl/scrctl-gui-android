@@ -1,6 +1,6 @@
 # scrctl-android
 
-The [GUI in apps/android](apps/android/README.md) supports VNC, Mac Screen Sharing and an optional ARM64 build with iPhone mirroring. This root Gradle project is the standalone iPhone mirroring client.
+The [GUI in apps/android](apps/android/README.md) ships a single APK with VNC, Mac High Performance, SPICE and ARM64 iPhone mirroring via XDB. This root Gradle project is the standalone iPhone mirroring client.
 
 A focused native Kotlin / Material 3 Android frontend for iPhone Wi-Fi mirroring
 and control, and an application-sandbox validation host for XDeviceBridge.

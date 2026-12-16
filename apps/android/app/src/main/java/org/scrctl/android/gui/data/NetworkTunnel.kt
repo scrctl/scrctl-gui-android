@@ -6,13 +6,11 @@ import uniffi.rfb_ffi.NetworkCapability
 import uniffi.rfb_ffi.NetworkTunnelKind
 import uniffi.rfb_ffi.networkTunnelCapabilities
 
-internal fun ConnectionProtocol.accepts(capabilities: Collection<NetworkCapability>): Boolean = when (this) {
-    ConnectionProtocol.Vnc -> NetworkCapability.TCP_STREAM in capabilities
-    ConnectionProtocol.SpiceTls -> NetworkCapability.TCP_STREAM in capabilities
-    ConnectionProtocol.Proxmox -> NetworkCapability.TCP_STREAM in capabilities
-    ConnectionProtocol.MacHighPerformance -> NetworkCapability.TCP_STREAM in capabilities &&
+internal fun ConnectionProtocol.accepts(capabilities: Collection<NetworkCapability>): Boolean = when (engine) {
+    Engine.Vnc, Engine.Spice -> NetworkCapability.TCP_STREAM in capabilities
+    Engine.MacHighPerformance -> NetworkCapability.TCP_STREAM in capabilities &&
         NetworkCapability.UDP_DATAGRAMS in capabilities
-    ConnectionProtocol.Unsupported -> false
+    Engine.Xdb, null -> false
 }
 
 internal fun ConnectionProtocol.accepts(kind: NetworkTunnelKind): Boolean =

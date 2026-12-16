@@ -1,47 +1,41 @@
 # scrctl GUI for Android
 
-VNC and Mac Screen Sharing client with an optional iPhone Wi-Fi mirror. This Gradle project uses the Rust core
-pinned at `vendor/scrctl` and has app ID `org.scrctl.android`. The existing
-iPhone mirroring project remains at the repository root. Both builds share an
-app ID, so only one can be installed at a time. Verify signing and version code
-before replacing an installed build.
+Build one GUI APK for VNC, Mac High Performance, SPICE and XDB. Proxmox VE
+requests a SPICE console for the selected VM. It has its own login and saved
+profile, and uses the same SPICE engine as a direct connection or imported
+viewer file.
 
-From the repository root, with Rust, cargo-ndk and Android NDK installed:
-
-```sh
-git submodule update --init vendor/scrctl
-./scripts/build-android-core.sh
-cd apps/android
-./gradlew :app:assembleDebug :app:testDebugUnitTest
-```
-
-## Mac High Performance video
-
-The 4K desktop consists of four 3840 × 544 HEVC strips with a shared prediction
-chain. MediaCodec runs first. If it rejects 8-bit 4:4:4 strips, the ARM64 XDB
-build can use its existing FFmpeg libraries and the same GLES compositor.
-Other formats keep the system decoder path. The 1080p retry is session-only.
-The device test `HpSoftwareTest` uses synthetic neutral strips and requires
-no Mac or login.
-
-## iPhone mirroring
-
-The XDB build uses the repository's pinned embedded XDeviceBridge runtime and
-generates Kotlin bindings from the feature-enabled Rust library. It targets
-ARM64 Android devices and requires NDK 29.0.14206865, Python 3, CMake and Ninja.
+Use JDK 17, Android SDK 36, NDK 29.0.14206865, Rust with cargo-ndk, CMake,
+Ninja and Python 3. Install the Rust targets aarch64-linux-android,
+armv7-linux-androideabi and x86_64-linux-android. Run from the repository root.
 
 ```sh
 git submodule update --init vendor/scrctl xdb
-./scripts/build-android-core.sh --xdb
+./scripts/build-android-core.sh
 cd apps/android
-./gradlew -Pscrctl.xdb=true :app:assembleDebug :app:testDebugUnitTest
+./gradlew :app:assembleDebug :app:testDebugUnitTest -Pscrctl.isolatedDebug=true
+python3 ../../tools/check_gui_apk.py app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Open **Nearby** to find iPhones and computers on the local network. Use the
-Nearby menu for discovery refresh or new Wi-Fi pairing. If necessary, prepare
-the Developer Disk Image from the device menu. Select the device to mirror. Tap or drag inside the image to control the iPhone. Android Back closes
-the session. The XDB debug build uses `org.scrctl.android.xdb.debug`, with its
-own pairing records, and can coexist with the existing installation.
+CI uses the isolated debug ID `org.scrctl.android.engines.debug`. Previously
+installed test applications have separate data. The release ID remains
+`org.scrctl.android`. The repository root also contains an independent SDK
+validation project with that ID.
+
+## Engines and devices
+
+The desktop binding `librfb_ffi.so` is available on ARM64, ARMv7 and x86_64.
+It has no dependency on the iPhone runtime. On ARM64, **Nearby** also offers
+iPhone discovery, pairing and mirroring through the standalone `libxdb_ffi.so`.
+Use the Nearby menu to pair or prepare the Developer Disk Image. Pairing
+records belong to the SDK.
+
+The 4K Mac desktop consists of four 3840 × 544 HEVC strips with a shared
+prediction chain. MediaCodec runs first. ARM64 includes FFmpeg as a fallback
+for rejected 8-bit 4:4:4 strips. The HEVC helper has no dependency on the XDB
+client. Other architectures use the platform decoders. The 1080p retry is
+session-only. The device test `HpSoftwareTest` uses synthetic neutral strips
+and requires no Mac or login.
 
 The GUI source snapshot was imported from the OpenScreens project. See
 [LICENSE-AGPL](../../LICENSE-AGPL) for its license.
