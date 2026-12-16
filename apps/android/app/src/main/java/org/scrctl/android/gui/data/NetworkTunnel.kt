@@ -80,3 +80,16 @@ internal fun Connection.resolveTunnel(tunnels: List<NetworkTunnel>): NetworkTunn
     require(protocol.accepts(tunnel.kind))
     return tunnel
 }
+
+/** Resolve the legacy empty SSH host before making the configuration reusable. */
+internal fun Connection.sharedTunnelDraft(): NetworkTunnel? {
+    if (!hasInlineTunnel || tunnelId != null) return null
+    return runCatching {
+        NetworkTunnel(
+            name = name.trim().ifBlank { host.trim() },
+            ssh = ssh?.copy(host = ssh.host.ifBlank { host.trim() }),
+            wireGuardConfig = wireGuardConfig?.takeIf(String::isNotBlank),
+            openVpnConfig = openVpnConfig?.takeIf(String::isNotBlank),
+        )
+    }.getOrNull()
+}

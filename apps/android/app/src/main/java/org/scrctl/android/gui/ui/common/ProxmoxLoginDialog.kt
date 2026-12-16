@@ -44,7 +44,7 @@ import uniffi.rfb_ffi.proxmoxLogin
 
 private enum class Step { Probe, Confirm, Password, Loading, Select, Failed }
 
-/** Login for a saved card or select a VM for a new card. No secret enters saved state. */
+/** Secrets never enter the instance-state Bundle. Only the editor persists a selected login. */
 @Composable
 internal fun ProxmoxLoginDialog(
     account: ProxmoxAccount,
@@ -61,6 +61,7 @@ internal fun ProxmoxLoginDialog(
     var fingerprint by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(if (expired) R.string.pve_expired else null) }
+    var autoLoginPending by remember { mutableStateOf(initialPassword.isNotEmpty()) }
     var acceptedPassword by remember { mutableStateOf("") }
     var machines by remember { mutableStateOf(emptyList<ProxmoxMachine>()) }
     var pending by remember { mutableStateOf<ProxmoxClient?>(null) }
@@ -143,9 +144,8 @@ internal fun ProxmoxLoginDialog(
 
     // Auto-submit only after checking the exact saved certificate and route.
     LaunchedEffect(step) {
-        if (step == Step.Password && error == null && initialPassword.isNotEmpty() &&
-            fingerprint == account.fingerprint
-        ) {
+        if (step == Step.Password && autoLoginPending && fingerprint == account.fingerprint) {
+            autoLoginPending = false
             password = initialPassword
             login()
         }

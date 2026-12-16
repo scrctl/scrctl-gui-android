@@ -11,6 +11,7 @@ import org.scrctl.android.gui.data.SshCredentials
 import org.scrctl.android.gui.data.accepts
 import org.scrctl.android.gui.data.putProtocolFields
 import org.scrctl.android.gui.data.resolveTunnel
+import org.scrctl.android.gui.data.sharedTunnelDraft
 import uniffi.rfb_ffi.NetworkCapability
 
 class TunnelTest {
@@ -46,6 +47,13 @@ class TunnelTest {
             assertEquals(tunnel, NetworkTunnel.decode(JSONObject(tunnel.encode().toString())))
         }
         assertTrue(runCatching { NetworkTunnel("Invalid", openVpnConfig = "a", wireGuardConfig = "b") }.isFailure)
+    }
+
+    @Test fun legacySshDefaultHostIsResolvedBeforeSharing() {
+        val legacy = remote.copy(protocol = ConnectionProtocol.Vnc, tunnelId = null,
+            ssh = SshCredentials(username = "user"))
+        assertEquals(legacy.host, legacy.sharedTunnelDraft()?.ssh?.host)
+        assertNull(legacy.copy(wireGuardConfig = "ambiguous").sharedTunnelDraft())
     }
 
     @Test fun pveLoginIsBoundToTheSelectedRouteAndRevision() {

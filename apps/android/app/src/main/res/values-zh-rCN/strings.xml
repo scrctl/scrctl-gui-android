@@ -498,4 +498,5 @@
     <string name="tunnel_empty">新建隧道后，可在多个连接中选用。</string>
     <string name="tunnel_host_help">请输入 SSH 跳板机地址。</string>
     <string name="pve_encrypted">密码由 Android Keystore 加密保护。清空后保存即可移除。</string>
+    <string name="tunnel_convert">另存为共享隧道…</string>
 </resources>

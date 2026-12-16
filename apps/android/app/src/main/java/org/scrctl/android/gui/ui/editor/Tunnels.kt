@@ -58,6 +58,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.collectAsState
 import org.scrctl.android.gui.data.ConnectionStore
 import org.scrctl.android.gui.data.NetworkTunnel
+import org.scrctl.android.gui.data.sharedTunnelDraft
 import org.scrctl.android.gui.data.accepts
 import org.scrctl.android.gui.data.label
 import uniffi.rfb_ffi.NetworkTunnelKind
@@ -69,6 +70,7 @@ internal fun TunnelPicker(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
+    var legacy by remember { mutableStateOf<NetworkTunnel?>(null) }
     val kinds = remember(protocol) { NetworkTunnelKind.entries.filter { protocol.accepts(it) } }
     val selected = tunnels.singleOrNull { it.id == selectedId }
     Box {
@@ -93,10 +95,16 @@ internal fun TunnelPicker(
                     enabled = tunnel.kind in kinds, onClick = { expanded = false; onSelect(tunnel.id, false) })
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.tunnel_create)) }, enabled = kinds.isNotEmpty(),
-                onClick = { expanded = false; creating = true })
+                onClick = { expanded = false; legacy = null; creating = true })
         }
     }
-    if (creating) TunnelEditor(null, keys, kinds, onDismiss = { creating = false }) {
+    if (keepInline && seed != null) {
+        val draft = remember(seed) { seed.sharedTunnelDraft() }
+        if (draft != null && draft.kind in kinds) {
+            TextButton(onClick = { legacy = draft; creating = true }) { Text(stringResource(R.string.tunnel_convert)) }
+        }
+    }
+    if (creating) TunnelEditor(legacy, keys, kinds, onDismiss = { creating = false }) {
         creating = false
         onSelect(it.id, false)
     }
