@@ -22,6 +22,10 @@ class TunnelTest {
         assertTrue(hp.accepts(NetworkCapability.entries))
         val c = org.scrctl.android.gui.ui.library.parseQuickHp("user@192.168.0.2")!!
         assertTrue(c.isHp)
+        val fullWidth = org.scrctl.android.gui.ui.library.parseQuickHp("user＠10.24.24.3")!!
+        assertEquals("user", fullWidth.username)
+        assertEquals("10.24.24.3", fullWidth.host)
+        assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user＠other@10.0.0.1"))
         assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user:secret@192.168.0.2"))
         assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user@203.0.113.5"))
         assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user@192.168.0.2:22"))

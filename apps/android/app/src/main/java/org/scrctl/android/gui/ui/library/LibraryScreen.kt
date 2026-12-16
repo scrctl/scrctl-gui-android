@@ -920,8 +920,14 @@ private fun QuickConnectDialog(
         title = { Text(stringResource(R.string.library_quick_connect)) },
         text = {
             Column {
-                androidx.compose.material3.FilterChip(selected = hp, onClick = { hp = !hp; url = "" },
-                    label = { Text(stringResource(R.string.hp_name)) })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(selected = !hp, onClick = {
+                        if (hp) { hp = false; url = "" }
+                    }, label = { Text("VNC") })
+                    androidx.compose.material3.FilterChip(selected = hp, onClick = {
+                        if (!hp) { hp = true; url = "" }
+                    }, label = { Text(stringResource(R.string.hp_name)) })
+                }
                 if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
                     id, _ -> tunnelId = id
                 }

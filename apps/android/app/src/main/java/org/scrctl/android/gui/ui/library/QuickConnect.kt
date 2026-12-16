@@ -23,7 +23,8 @@ internal fun parseQuickConnectUrl(raw: String): QuickConnectTarget? {
 }
 
 internal fun parseQuickHp(raw: String): Connection? {
-    val parts = raw.trim().split('@')
+    // Some Chinese IMEs emit full-width punctuation even for a URI field.
+    val parts = raw.trim().split('@', '＠')
     if (parts.size != 2 || !privateMacAddress(parts[1]) || !validHpField(parts[0]) ||
         parts[0].any { it.isWhitespace() || it in "/:?#" }) return null
     return Connection(name = parts[1], host = parts[1], username = parts[0],
