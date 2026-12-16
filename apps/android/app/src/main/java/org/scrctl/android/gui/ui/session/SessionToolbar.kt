@@ -338,6 +338,37 @@ internal fun SessionToolbar(
     SessionToolbarBar(toolbarItems, actions, vertical, modifier)
 }
 
+@Composable
+internal fun MirrorSessionToolbar(
+    items: List<SessionToolbarItem>,
+    observing: Boolean,
+    onToggleObserve: () -> Unit,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    onHide: () -> Unit,
+    onDisconnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val actions = mapOf(
+        SessionToolbarItem.Observe to SessionAction(
+            stringResource(if (observing) R.string.session_observe_on else R.string.session_observe_off),
+            Icons.Outlined.Visibility, checked = observing, onClick = onToggleObserve,
+        ),
+        SessionToolbarItem.DisplayOptions to SessionAction(
+            stringResource(if (fullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
+            if (fullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+            onClick = onToggleFullscreen,
+        ),
+        SessionToolbarItem.Hide to SessionAction(
+            stringResource(R.string.session_hide_controls), Icons.Filled.KeyboardArrowDown, onClick = onHide,
+        ),
+        SessionToolbarItem.Disconnect to SessionAction(
+            stringResource(R.string.session_disconnect), Icons.AutoMirrored.Outlined.ExitToApp, onClick = onDisconnect,
+        ),
+    )
+    SessionToolbarBar(items, actions, vertical = false, modifier = modifier)
+}
+
 internal data class SessionToolbarLayout(
     val pinned: List<SessionToolbarItem>,
     val unpinned: List<SessionToolbarItem>,

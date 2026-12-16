@@ -1,17 +1,21 @@
 package org.scrctl.android.gui.ios
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,14 +32,19 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.NearbyDevice
-import org.scrctl.android.gui.ui.theme.ThemedSystemBarIcons
+import org.scrctl.android.gui.data.SessionToolbarItem
+import org.scrctl.android.gui.ui.session.MirrorSessionToolbar
+import org.scrctl.android.gui.ui.session.SessionSystemBars
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.scrctl.android.MirrorView
 import java.util.concurrent.atomic.AtomicReference
 
 @Composable
-internal fun rememberIphoneIntegration(discover: Boolean): IphoneIntegration? {
+internal fun rememberIphoneIntegration(
+    discover: Boolean,
+    toolbarItems: List<SessionToolbarItem>,
+): IphoneIntegration? {
     if (!org.scrctl.android.gui.data.Engine.Xdb.available) return null
     val context = LocalContext.current.applicationContext
     val controller = remember(context) { IphoneController(context) }
@@ -69,22 +78,26 @@ internal fun rememberIphoneIntegration(discover: Boolean): IphoneIntegration? {
         pair = { start(controller::pair) },
         prepare = { device -> start { controller.prepare(device) } },
         cancel = controller::cancel,
-        session = { device, onExit -> IphoneSession(controller, device, active, onExit) },
+        session = { device, onExit -> IphoneSession(controller, device, active, toolbarItems, onExit) },
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IphoneSession(
     controller: IphoneController,
     device: NearbyDevice.Iphone,
     active: Boolean,
+    toolbarItems: List<SessionToolbarItem>,
     onExit: () -> Unit,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val mirror = remember { AtomicReference<MirrorView?>() }
-    ThemedSystemBarIcons()
-    LaunchedEffect(device, active) {
+    var observing by rememberSaveable(device.id) { mutableStateOf(false) }
+    var fullscreen by rememberSaveable { mutableStateOf(true) }
+    var controls by rememberSaveable { mutableStateOf(true) }
+    var attempt by remember { mutableStateOf(0) }
+    SessionSystemBars(fullscreen)
+    LaunchedEffect(device, active, attempt) {
         if (active) {
             controller.mirror(device) { frame ->
                 val view = mirror.get()
@@ -93,39 +106,57 @@ private fun IphoneSession(
             }
         }
     }
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(device.name) },
-            navigationIcon = {
-                IconButton(onClick = onExit) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.iphone_back))
-                }
-            },
-        )
-    }) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            if (state.mirroring) {
-                AndroidView(
-                    factory = { context ->
-                        MirrorView(context).apply {
-                            acceptsFrame = { true }
-                            onTouch = { id, point, down, move ->
-                                if (id == 0) controller.queueTouch(point, down, move)
-                            }
-                            mirror.set(this)
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (active && state.mirroring) {
+            AndroidView(
+                factory = { context ->
+                    MirrorView(context).apply {
+                        acceptsFrame = { true }
+                        keepScreenOn = true
+                        onTouch = { slot, point, down, move ->
+                            controller.queueTouch(slot, point, down, move)
                         }
-                    },
-                    onRelease = { view ->
-                        mirror.compareAndSet(view, null)
-                        view.clear()
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                        mirror.set(this)
+                    }
+                },
+                update = { view ->
+                    if (observing) view.releaseTouch()
+                    view.isEnabled = !observing
+                },
+                onRelease = { view ->
+                    mirror.compareAndSet(view, null)
+                    view.clear()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        val error = state.message
+        if (error != null && !state.mirroring && !state.busy) {
+            Column(Modifier.safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(error, color = Color.White, modifier = Modifier.padding(bottom = 16.dp))
+                Button(onClick = { attempt++ }) { Text(stringResource(R.string.session_reconnect)) }
             }
-            if (state.message != null && !state.mirroring) {
-                Text(state.message.orEmpty())
-            } else if (!state.hasFrame) {
-                CircularProgressIndicator()
+        } else if (!state.hasFrame) {
+            CircularProgressIndicator()
+        }
+        val dock = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp)
+        if (controls) {
+            MirrorSessionToolbar(
+                items = toolbarItems,
+                observing = observing,
+                onToggleObserve = {
+                    if (!observing) mirror.get()?.releaseTouch()
+                    observing = !observing
+                },
+                fullscreen = fullscreen,
+                onToggleFullscreen = { fullscreen = !fullscreen },
+                onHide = { controls = false },
+                onDisconnect = onExit,
+                modifier = dock,
+            )
+        } else {
+            FilledTonalIconButton(onClick = { controls = true }, modifier = dock) {
+                Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.session_show_controls))
             }
         }
     }

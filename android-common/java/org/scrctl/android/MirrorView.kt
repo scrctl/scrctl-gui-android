@@ -51,6 +51,7 @@ class MirrorView(context: Context) : View(context) {
         canvas.restore()
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled) return false
         val g = displayed?.geometry ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {

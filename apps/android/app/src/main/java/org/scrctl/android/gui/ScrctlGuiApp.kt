@@ -44,7 +44,7 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
 
     val context = LocalContext.current
     val libraryState = rememberSaveableStateHolder()
-    val iphone = rememberIphoneIntegration(settings.discoverNearby && route == Route.Library)
+    val iphone = rememberIphoneIntegration(settings.discoverNearby && route == Route.Library, settings.toolbarItems)
     val nearbyDevices = (nearby.map { NearbyDevice.Vnc(it) } + iphone?.discovery?.devices.orEmpty())
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 

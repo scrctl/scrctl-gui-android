@@ -510,25 +510,7 @@ fun SessionScreen(
         }
     }
 
-    DisposableEffect(isFullscreen) {
-        val controller = view.context.findActivity()?.window?.let {
-            WindowCompat.getInsetsController(it, view)
-        }
-        controller?.apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (isFullscreen) {
-                hide(WindowInsetsCompat.Type.systemBars())
-            } else {
-                show(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-        onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    // The canvas stays dark in both app themes, so system bar icons stay light.
-    SystemBarIconAppearance(darkIcons = false)
+    SessionSystemBars(isFullscreen)
 
     fun resetDisplayPointer() {
         viewport.stopRecentering()
@@ -2162,4 +2144,28 @@ private fun writeScreenshot(context: Context, bitmap: Bitmap): Uri {
         throw error
     }
     return uri
+}
+
+@Composable
+internal fun SessionSystemBars(isFullscreen: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(isFullscreen) {
+        val controller = view.context.findActivity()?.window?.let {
+            WindowCompat.getInsetsController(it, view)
+        }
+        controller?.apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (isFullscreen) {
+                hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    // The canvas stays dark in both app themes, so system bar icons stay light.
+    SystemBarIconAppearance(darkIcons = false)
 }

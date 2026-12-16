@@ -39,15 +39,10 @@ internal class IphoneController(private val context: Context) {
     private val operations = Mutex()
     private val requestLock = Any()
     private var request: Pair<Long, Long>? = null
-    private val input = ArrayDeque<Touch>()
+    private val input = MirrorTouches()
 
-    private data class Touch(val point: Point, val down: Boolean, val move: Boolean)
-
-    fun queueTouch(point: Point, down: Boolean, move: Boolean) {
-        synchronized(input) {
-            if (move && input.lastOrNull()?.move == true) input.removeLast()
-            input.addLast(Touch(point, down, move))
-        }
+    fun queueTouch(slot: Int, point: Point, down: Boolean, move: Boolean) {
+        input.add(MirrorTouch(slot, point, down, move))
     }
 
     fun cancel() {
@@ -72,12 +67,13 @@ internal class IphoneController(private val context: Context) {
             .put("udid", device.udid)
             .put("wifi", "auto")
             .put("cache_directory", cache.absolutePath))
-        mutableState.value = mutableState.value.copy(message = "DDI prepared")
+        mutableState.value = mutableState.value.copy(message = context.getString(org.scrctl.android.gui.R.string.iphone_prepared))
     }
 
     suspend fun mirror(device: NearbyDevice.Iphone, onFrame: (VideoFrame) -> Boolean) = operation { _, port ->
-        synchronized(input) { input.clear() }
-        IosSession.open(port, device.udid, IosTransport.WIFI, false).use { session ->
+        input.clear()
+        val pixels = MirrorPixels()
+        IosSession.open(port, device.udid, IosTransport.WIFI, true).use { session ->
             var failure: Throwable? = null
             try {
                 mutableState.value = mutableState.value.copy(mirroring = true, busy = false)
@@ -85,9 +81,9 @@ internal class IphoneController(private val context: Context) {
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     drainTouch(session)
-                    val frame = session.nextFrame(serial, 40u) ?: continue
+                    val frame = session.nextFrame(serial, 24u) ?: continue
                     serial = frame.serial
-                    if (onFrame(frame.toVideoFrame()) && !mutableState.value.hasFrame) {
+                    if (onFrame(frame.toVideoFrame(pixels)) && !mutableState.value.hasFrame) {
                         mutableState.value = mutableState.value.copy(hasFrame = true)
                     }
                 }
@@ -95,7 +91,7 @@ internal class IphoneController(private val context: Context) {
                 failure = error
                 throw error
             } finally {
-                synchronized(input) { input.clear() }
+                input.clear()
                 try {
                     session.shutdown()
                 } catch (shutdownError: Exception) {
@@ -107,9 +103,8 @@ internal class IphoneController(private val context: Context) {
     }
 
     private fun drainTouch(session: IosSession) {
-        val pending = synchronized(input) { input.toList().also { input.clear() } }
-        for (touch in pending) {
-            session.touch(touch.point.x.toDouble(), touch.point.y.toDouble(), touch.down)
+        for (touch in input.take()) {
+            session.touchContact(touch.slot.toUByte(), touch.point.x.toDouble(), touch.point.y.toDouble(), touch.down)
         }
     }
 
@@ -142,6 +137,8 @@ internal class IphoneController(private val context: Context) {
         val array = response.getJSONArray("devices")
         val devices = (0 until array.length()).mapNotNull { index ->
             val item = array.getJSONObject(index)
+            if (item.optString("pairing") != "record_present" &&
+                item.optString("state") !in setOf("paired", "connected")) return@mapNotNull null
             val udid = item.optString("udid")
             if (udid.isBlank()) null else NearbyDevice.Iphone(
                 udid, item.optString("name").replace(udid, "").trim().ifBlank { "iPhone" },
@@ -181,21 +178,11 @@ internal class IphoneController(private val context: Context) {
     }
 }
 
-private fun IosFrame.toVideoFrame(): VideoFrame {
+private fun IosFrame.toVideoFrame(buffer: MirrorPixels): VideoFrame {
     val frameWidth = width.toInt()
     val frameHeight = height.toInt()
     val stride = rowPitch.toInt()
-    val argb = IntArray(frameWidth * frameHeight)
-    for (row in 0 until frameHeight) {
-        var source = row * stride
-        for (column in 0 until frameWidth) {
-            val blue = pixels[source++].toInt() and 255
-            val green = pixels[source++].toInt() and 255
-            val red = pixels[source++].toInt() and 255
-            val alpha = pixels[source++].toInt() and 255
-            argb[row * frameWidth + column] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
-        }
-    }
+    val argb = buffer.unpack(pixels, frameWidth, frameHeight, stride)
     val bitmap = Bitmap.createBitmap(argb, frameWidth, frameHeight, Bitmap.Config.ARGB_8888)
     val panelWidth = displayWidth?.toInt()?.takeIf { it > 0 } ?: frameWidth
     val panelHeight = displayHeight?.toInt()?.takeIf { it > 0 } ?: frameHeight

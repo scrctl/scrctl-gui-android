@@ -17,6 +17,8 @@ with zipfile.ZipFile(Path(sys.argv[1])) as apk:
     if b"libavcodec.so" not in decoder or b"libxdb_client.so" in decoder:
         raise SystemExit("Unexpected HEVC helper dependencies")
     metadata = json.loads(apk.read("assets/native-build.json"))
+    if metadata["sdk_version"] != "1.7.0" or b"hevc_mediacodec" not in apk.read(arm + "libavcodec.so"):
+        raise SystemExit("Expected XDB 1.7.0 with MediaCodec-capable FFmpeg")
     for library, digest in metadata["libraries"].items():
         if hashlib.sha256(apk.read(arm + library)).hexdigest() != digest:
             raise SystemExit(f"Native library differs from build manifest: {library}")

@@ -9,7 +9,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = '2ac3ae68335280aa80c1ab084a46e19da029fa10'
+PIN = '181c0cba0f70b5de36a20e686a26dcfd7d58ca34'
 def run(*args):
     subprocess.run([str(a) for a in args], cwd=ROOT, check=True)
 def main():
@@ -20,7 +20,9 @@ def main():
     ndk = Path(os.environ.get('ANDROID_NDK_ROOT', str(sdk/'ndk/29.0.14206865')))
     host = 'darwin-x86_64' if platform.system() == 'Darwin' else 'linux-x86_64'
     deps = ROOT/'.native/deps'
-    if not (deps/'lib/libswscale.so').exists():
+    recipe = deps / 'share/ffmpeg/xdb-build.txt'
+    if (not (deps/'lib/libswscale.so').exists() or not recipe.is_file()
+            or 'recipe-2-mediacodec' not in recipe.read_text()):
         env = dict(os.environ, ANDROID_NDK_ROOT=str(ndk), JOBS='4')
         subprocess.run(['bash',str(ROOT/'xdb/tools/android-deps.sh'),str(deps)],env=env,check=True)
     flags = [f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake',
@@ -56,7 +58,7 @@ def main():
         for source in (ROOT/'.native/build/_deps'/f'{component}-src').glob('*'):
             if source.name.startswith(('LICENSE','COPYING','NOTICE')): notice(source,Path(component)/source.name)
     notice(ndk/'NOTICE.toolchain',Path('NDK/NOTICE.toolchain'))
-    metadata={'sdk_version':'1.4.0','sdk_commit':PIN,'ndk':'29.0.14206865',
+    metadata={'sdk_version':'1.7.0','sdk_commit':PIN,'ndk':'29.0.14206865',
               'libraries':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in target.glob('*.so')}}
     (assets/'native-build.json').write_text(json.dumps(metadata,indent=2)+'\n')
 if __name__=='__main__': main()

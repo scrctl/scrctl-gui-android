@@ -1,7 +1,7 @@
 # Android validation status
 
-Current SDK pin: **XDeviceBridge 1.4.0**, commit
-`2ac3ae68335280aa80c1ab084a46e19da029fa10`.
+Current SDK pin: **XDeviceBridge 1.7.0**, commit
+`181c0cba0f70b5de36a20e686a26dcfd7d58ca34`.
 App ABI: arm64-v8a. This App primarily validates embedding XDeviceBridge in an
 Android application. Results below cover development/debug APKs, not a release
 or store-distributed build.
