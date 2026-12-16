@@ -12,6 +12,7 @@
     <string name="hp_error_login">Could not start Mac screen sharing. Check the address, account and Screen Sharing settings.</string>
     <string name="hp_error_stream">The Mac returned an unexpected video format.</string>
     <string name="hp_error_decoder">Connected to the Mac, but %1$s HEVC decoding failed.</string>
+    <string name="hp_error_444">Connected to the Mac, but the decoder could not play 4K HEVC 4:4:4. Try 1080p for this session.</string>
     <string name="hp_error_surface">Could not display the %1$s video on this device.</string>
     <string name="hp_error_timeout">Connected to the Mac, but no complete %1$s frame arrived in time.</string>
     <string name="hp_once_1080">Use 1080p this time</string>

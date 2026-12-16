@@ -47,7 +47,7 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
             } catch (failure: HpFailure) {
                 if (failure.stage != HpStage.Decoder) throw failure
                 ensureActive()
-                val alternative = runCatching {
+                val alternative = if (HpSoftware.supports(failure.format)) HpSoftware.NAME else runCatching {
                     android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
                         .firstOrNull { info ->
                             !info.isEncoder && info.name != failure.decoder &&
@@ -92,6 +92,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
     var lastOutput = 0L
     val info = MediaCodec.BufferInfo()
     var codec: MediaCodec? = null
+    var software: HpSoftware.Decoder? = null
     var config: ByteArray? = null
     val lane = HpRtp(start.ssrc, start.payload, start.tiled)
     var decoderName = preferred
@@ -105,6 +106,11 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         val current = lane
         if (generation == current.generation) return
         generation = current.generation
+        if (software != null) {
+            software?.close()
+            software = null
+            config = null
+        }
         pending.clear()
         composeFrame { gpu?.clear() }
         if (shown) {
@@ -122,6 +128,15 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
     }
 
     suspend fun drain() {
+        software?.let { decoder ->
+            while (true) {
+                val timestamp = decoder.pop()
+                if (timestamp == 0L) return
+                val tag = checkNotNull(pending.remove(timestamp))
+                lastOutput = SystemClock.elapsedRealtime()
+                if (composeFrame { checkNotNull(gpu).accept(tag.strip, tag.stamp) }) presented()
+            }
+        }
         val active = codec ?: return
         while (true) {
             val index = active.dequeueOutputBuffer(info, 0)
@@ -166,38 +181,52 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                             lane.format?.let { summary ->
                                 android.util.Log.i("ScrctlHP", "HEVC input: ${summary.label}")
                             }
-                            val format = MediaFormat.createVideoFormat("video/hevc", width, height)
-                            format.setByteBuffer("csd-0", ByteBuffer.wrap(frame.config))
-                            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
-                            val decoder = if (preferred == null) MediaCodec.createDecoderByType("video/hevc")
-                                else MediaCodec.createByCodecName(preferred)
-                            decoderName = decoder.name
-                            codec = decoder
-                            decoder.configure(format, surface, null, 0)
-                            decoder.start()
+                            if (preferred == HpSoftware.NAME) {
+                                check(HpSoftware.supports(lane.format))
+                                software?.close()
+                                software = HpSoftware.Decoder(surface)
+                            } else {
+                                val format = MediaFormat.createVideoFormat("video/hevc", width, height)
+                                format.setByteBuffer("csd-0", ByteBuffer.wrap(frame.config))
+                                format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
+                                val decoder = if (preferred == null) MediaCodec.createDecoderByType("video/hevc")
+                                    else MediaCodec.createByCodecName(preferred)
+                                decoderName = decoder.name
+                                codec = decoder
+                                decoder.configure(format, surface, null, 0)
+                                decoder.start()
+                            }
                             config = frame.config
                         }
-                        val decoder = checkNotNull(codec)
                         drain()
-                        // Drain while waiting for space. In 4K a single desktop
-                        // can fill the decoder with four consecutive strips.
-                        var index = decoder.dequeueInputBuffer(5000)
-                        val until = SystemClock.elapsedRealtime() + 40
-                        while (index < 0 && SystemClock.elapsedRealtime() < until) {
-                            currentCoroutineContext().ensureActive()
-                            drain()
-                            index = decoder.dequeueInputBuffer(5000)
+                        val native = software
+                        val decoder = codec
+                        var index = -1
+                        if (decoder != null) {
+                            // In 4K four strips can fill all input slots before the next poll.
+                            val until = SystemClock.elapsedRealtime() + 40
+                            do {
+                                currentCoroutineContext().ensureActive()
+                                index = decoder.dequeueInputBuffer(5000)
+                                if (index >= 0) break
+                                drain()
+                            } while (SystemClock.elapsedRealtime() < until)
                         }
-                        if (index < 0) stream.lost() else {
-                            val buffer = checkNotNull(decoder.getInputBuffer(index))
-                            buffer.clear()
-                            check(frame.bytes.size <= buffer.remaining())
-                            buffer.put(frame.bytes)
+                        if (native == null && index < 0) stream.lost() else {
                             pts = maxOf(pts + 1, System.nanoTime() / 1000)
                             check(pending.size < 64)
                             pending[pts] = StripOutput(frame.strip, frame.desktop)
-                            decoder.queueInputBuffer(index, 0, frame.bytes.size, pts,
-                                if (frame.sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                            if (native != null) {
+                                native.push(frame, pts)
+                            } else {
+                                checkNotNull(decoder)
+                                val buffer = checkNotNull(decoder.getInputBuffer(index))
+                                buffer.clear()
+                                check(frame.bytes.size <= buffer.remaining())
+                                buffer.put(frame.bytes)
+                                decoder.queueInputBuffer(index, 0, frame.bytes.size, pts,
+                                    if (frame.sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                            }
                             pollingUntil = now + 100
                         }
                     }
@@ -224,6 +253,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         if (error is HpFailure || error is kotlinx.coroutines.CancellationException) throw error
         throw HpFailure(HpStage.Decoder, decoderName, (error as? MediaCodec.CodecException)?.errorCode, lane.format)
     } finally {
+        software?.close()
         runCatching { codec?.release() }
     }
 }

@@ -15,6 +15,15 @@ cd apps/android
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
+## Mac High Performance video
+
+The 4K desktop consists of four 3840 × 544 HEVC strips with a shared prediction
+chain. MediaCodec runs first. If it rejects 8-bit 4:4:4 strips, the ARM64 XDB
+build can use its existing FFmpeg libraries and the same GLES compositor.
+Other formats keep the system decoder path. The 1080p retry is session-only.
+The device test `HpSoftwareTest` uses synthetic neutral strips and requires
+no Mac or login.
+
 ## iPhone mirroring
 
 The XDB build uses the repository's pinned embedded XDeviceBridge runtime and

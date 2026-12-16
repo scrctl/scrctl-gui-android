@@ -12,6 +12,7 @@
     <string name="hp_error_login">未能建立 Mac 屏幕共享会话，请检查地址、账户和屏幕共享设置。</string>
     <string name="hp_error_stream">Mac 返回的视频格式与请求不符。</string>
     <string name="hp_error_decoder">已连接到 Mac，%1$s HEVC 解码失败。</string>
+    <string name="hp_error_444">已连接到 Mac，但无法解码 4K HEVC 4:4:4 画面。可尝试本次改用 1080p。</string>
     <string name="hp_error_surface">设备无法显示 %1$s 画面。</string>
     <string name="hp_error_timeout">已连接到 Mac，等待完整的 %1$s 画面超时。</string>
     <string name="hp_once_1080">本次改用 1080p</string>

@@ -18,7 +18,7 @@ internal class HpFailure(
             HpStage.Tunnel -> R.string.hp_error_tunnel
             HpStage.Login -> R.string.hp_error_login
             HpStage.Stream -> R.string.hp_error_stream
-            HpStage.Decoder -> R.string.hp_error_decoder
+            HpStage.Decoder -> if (format?.chroma == 3 && size == "4k") R.string.hp_error_444 else R.string.hp_error_decoder
             HpStage.Surface -> R.string.hp_error_surface
             HpStage.Timeout -> R.string.hp_error_timeout
             HpStage.Closed -> R.string.session_status_disconnected

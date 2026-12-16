@@ -58,6 +58,7 @@ android {
             .map(String::toInt)
             .getOrElse(commitCount)
         versionName = versionOverride ?: if (versionTag == null) releaseVersion else buildVersion
+        buildConfigField("boolean", "HP_SOFTWARE_HEVC", xdbEnabled.toString())
         buildConfigField("String", "BUILD_VERSION", "\"$buildVersion\"")
         buildConfigField("String", "RELEASE_VERSION", "\"$releaseVersion\"")
 
@@ -136,7 +137,7 @@ android {
 }
 
 val nativeLibraries = rustAbis.map { rustLibraries.resolve("$it/librfb_ffi.so") } + if (xdbEnabled) {
-    xdbLibraries.map {
+    listOf(rustLibraries.resolve("arm64-v8a/libscrctl_hp_hevc.so")) + xdbLibraries.map {
         repositoryRoot.resolve("app/build/native-libs/arm64-v8a/$it")
     }
 } else emptyList()

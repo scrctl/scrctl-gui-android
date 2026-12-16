@@ -43,6 +43,20 @@ cargo run --locked -p rfb-ffi-bindgen -- generate \
   --library "$stage/jniLibs/arm64-v8a/librfb_ffi.so" --language kotlin \
   --out-dir "$stage/bindings" --no-format
 
+if [[ "${1:-}" == --xdb ]]; then
+  # Reuse the pinned HEVC decoder already distributed in the ARM64 XDB build.
+  case "$(uname -s)" in
+    Darwin) host=darwin-x86_64 ;;
+    Linux) host=linux-x86_64 ;;
+    *) echo "Unsupported Android NDK host" >&2; exit 1 ;;
+  esac
+  "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/$host/bin/aarch64-linux-android26-clang" \
+    -shared -O2 -Wall -Wextra -Werror -Wl,-z,defs,-z,max-page-size=16384 \
+    -I"$ROOT/.native/deps/include" "$APP/src/main/cpp/HpHevc.c" \
+    -L"$XDB_LIB_DIR" -lavcodec -lavutil -lswscale -landroid \
+    -o "$stage/jniLibs/arm64-v8a/libscrctl_hp_hevc.so"
+fi
+
 for abi in "${abis[@]}"; do
   test -f "$stage/jniLibs/$abi/librfb_ffi.so"
 done
