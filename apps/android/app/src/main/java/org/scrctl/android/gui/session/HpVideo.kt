@@ -63,6 +63,10 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
                     tiled(alternative)
                 } catch (retry: HpFailure) {
                     if (retry.stage == HpStage.Timeout) throw failure
+                    if (retry.stage == HpStage.Decoder) {
+                        throw HpFailure(HpStage.Decoder, retry.decoder, retry.code,
+                            retry.format ?: failure.format, failure.decoder)
+                    }
                     throw retry
                 }
             }
@@ -159,6 +163,9 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                             pending.clear()
                             codec?.release()
                             codec = null
+                            lane.format?.let { summary ->
+                                android.util.Log.i("ScrctlHP", "HEVC input: ${summary.label}")
+                            }
                             val format = MediaFormat.createVideoFormat("video/hevc", width, height)
                             format.setByteBuffer("csd-0", ByteBuffer.wrap(frame.config))
                             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
@@ -172,7 +179,15 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                         }
                         val decoder = checkNotNull(codec)
                         drain()
-                        val index = decoder.dequeueInputBuffer(5000)
+                        // Drain while waiting for space. In 4K a single desktop
+                        // can fill the decoder with four consecutive strips.
+                        var index = decoder.dequeueInputBuffer(5000)
+                        val until = SystemClock.elapsedRealtime() + 40
+                        while (index < 0 && SystemClock.elapsedRealtime() < until) {
+                            currentCoroutineContext().ensureActive()
+                            drain()
+                            index = decoder.dequeueInputBuffer(5000)
+                        }
                         if (index < 0) stream.lost() else {
                             val buffer = checkNotNull(decoder.getInputBuffer(index))
                             buffer.clear()
@@ -181,7 +196,8 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                             pts = maxOf(pts + 1, System.nanoTime() / 1000)
                             check(pending.size < 64)
                             pending[pts] = StripOutput(frame.strip, frame.desktop)
-                            decoder.queueInputBuffer(index, 0, frame.bytes.size, pts, 0)
+                            decoder.queueInputBuffer(index, 0, frame.bytes.size, pts,
+                                if (frame.sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                             pollingUntil = now + 100
                         }
                     }
@@ -206,7 +222,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         throw HpFailure(HpStage.Surface)
     } catch (error: Exception) {
         if (error is HpFailure || error is kotlinx.coroutines.CancellationException) throw error
-        throw HpFailure(HpStage.Decoder, decoderName, (error as? MediaCodec.CodecException)?.errorCode)
+        throw HpFailure(HpStage.Decoder, decoderName, (error as? MediaCodec.CodecException)?.errorCode, lane.format)
     } finally {
         runCatching { codec?.release() }
     }

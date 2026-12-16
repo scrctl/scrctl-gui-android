@@ -11,6 +11,28 @@ class HpRtpTest {
     private fun parameters(seq: Int) = packet(seq, 1, 96, 1, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
         0, 3, 68, 1, 7)
 
+    @Test fun identifiesStripFormatsAndSurvivesTruncatedSps() {
+        // libx265 IDRs, one black 3840 x 544 strip per format.
+        fun sps(hex: String) = byteArrayOf(0,0,0,1) + hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val main = sps("420101016000000300900000030000030078a001e0200885965654a4c2f016808000000300800000030084")
+        assertEquals(HpHevcFormat(3840,544,1,8), HpHevcFormat.parse(main))
+        assertEquals(HpHevcFormat(3840,544,3,8), HpHevcFormat.parse(sps("4201010408000003009e0800000300007890003c040110b2caca94985e02d0100000030010000003001080")))
+        assertEquals(HpHevcFormat(3840,544,1,10), HpHevcFormat.parse(sps("420101022000000300900000030000030078a001e0200884d965654a4c2f0168080000030008000003000840")))
+        for (length in 0..25) assertNull(HpHevcFormat.parse(main.copyOf(length)))
+        assertNull(HpHevcFormat.parse(ByteArray(100) { if (it == 4) 66 else 0 }))
+    }
+
+    @Test fun missingFirstSliceAndBadHeadersCannotStartDecode() {
+        lane.accept(parameters(1))
+        assertNull(lane.accept(packet(2, 2, 38, 1, 4)))
+        assertNull(lane.accept(packet(3, 3, 38, 0, 128)))
+        assertNull(lane.accept(packet(4, 4, 166, 1, 128)))
+        assertTrue(lane.waiting)
+        assertNull(lane.accept(packet(5, 5, 38, 1, 128, last = false)))
+        assertNotNull(lane.accept(packet(6, 5, 38, 1, 4)))
+        assertFalse(lane.waiting)
+    }
+
     @Test fun parametersAreOnlyInCodecConfig() {
         val combined = packet(1, 1, 96, 1, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
             0, 3, 68, 1, 7, 0, 3, 38, 1, 128)
@@ -35,21 +57,21 @@ class HpRtpTest {
 
     @Test fun reassemblesFragmentAcrossSequenceWrap() {
         assertNull(lane.accept(parameters(65534)))
-        assertNull(lane.accept(packet(65535, 2, 98, 1, 0x93, 5, last = false)))
+        assertNull(lane.accept(packet(65535, 2, 98, 1, 0x93, 133, last = false)))
         val pic = lane.accept(packet(0, 2, 98, 1, 0x53, 6))!!
         assertTrue(pic.sync)
         assertEquals(21, pic.config.size)
-        assertArrayEquals(byteArrayOf(0,0,0,1,38,1,5,6), pic.bytes)
+        assertArrayEquals(byteArrayOf(0,0,0,1,38,1,133.toByte(),6), pic.bytes)
         assertFalse(lane.waiting)
         assertNull(lane.accept(packet(0, 2, 98, 1, 0x53, 6)))
     }
 
     @Test fun malformedDataOrLossRequiresNewKeyframe() {
         lane.accept(parameters(1))
-        assertNotNull(lane.accept(packet(2, 2, 38, 1, 3)))
+        assertNotNull(lane.accept(packet(2, 2, 38, 1, 131)))
         assertNull(lane.accept(packet(4, 3, 2, 1, 7)))
         assertTrue(lane.waiting)
-        assertNotNull(lane.accept(packet(5, 4, 38, 1, 8)))
+        assertNotNull(lane.accept(packet(5, 4, 38, 1, 136)))
         assertNull(lane.accept(packet(6, 5, 96, 1, 0, 50, 2, 1)))
         assertTrue(lane.waiting)
         assertNull(lane.accept(packet(7, 6, 98, 1, 0x93, 3)))
@@ -60,8 +82,8 @@ class HpRtpTest {
 
     @Test fun lostMarkerDoesNotEmitDamagedPicture() {
         lane.accept(parameters(1))
-        assertNotNull(lane.accept(packet(2, 2, 38, 1, 9)))
-        lane.accept(packet(3, 3, 2, 1, 4, last = false))
+        assertNotNull(lane.accept(packet(2, 2, 38, 1, 137)))
+        lane.accept(packet(3, 3, 2, 1, 132, last = false))
         lane.expire()
         assertTrue(lane.waiting)
         assertNull(lane.accept(packet(4, 3, 2, 1, 5)))
@@ -72,24 +94,24 @@ class HpRtpTest {
         packet(seq, ts, *payload, last = last).also { it[11] = (7 + strip).toByte() }
     private fun init4(lane: HpRtp) {
         lane.accept(tiled(0, 10, 1, 96, 1, 255, 255, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
-            0, 3, 68, 1, 7, 0, 3, 38, 1, 6))!!
+            0, 3, 68, 1, 7, 0, 3, 38, 1, 134))!!
     }
 
     @Test fun stripsUseOneChainAndPerSourceSequenceNumbers() {
         val four = HpRtp(7u, 101u, true)
         init4(four)
-        val p = four.accept(tiled(1, 77, 1, 2, 1, 0, 0, 9))!!
+        val p = four.accept(tiled(1, 77, 1, 2, 1, 0, 0, 137))!!
         assertEquals(1, p.strip)
         assertEquals(1, p.desktop)
-        assertArrayEquals(byteArrayOf(0,0,0,1,2,1,9), p.bytes)
-        assertNull(four.accept(tiled(3, 987, 1, 98, 1, 129, 0, 1, 6, last = false)))
+        assertArrayEquals(byteArrayOf(0,0,0,1,2,1,137.toByte()), p.bytes)
+        assertNull(four.accept(tiled(3, 987, 1, 98, 1, 129, 0, 1, 134, last = false)))
         val q = four.accept(tiled(3, 988, 1, 98, 1, 65, 0, 1, 7))!!
-        assertArrayEquals(byteArrayOf(0,0,0,1,2,1,6,7), q.bytes)
+        assertArrayEquals(byteArrayOf(0,0,0,1,2,1,134.toByte(),7), q.bytes)
         assertFalse(four.waiting)
-        assertNotNull(four.accept(tiled(1, 78, 2, 2, 1, 0, 2, 8)))
-        assertNull(four.accept(tiled(2, 56, 2, 2, 1, 0, 4, 7)))
+        assertNotNull(four.accept(tiled(1, 78, 2, 2, 1, 0, 2, 136)))
+        assertNull(four.accept(tiled(2, 56, 2, 2, 1, 0, 4, 135)))
         assertTrue(four.waiting)
-        assertNotNull(four.accept(tiled(0, 15, 3, 38, 1, 0, 5, 8)))
+        assertNotNull(four.accept(tiled(0, 15, 3, 38, 1, 0, 5, 136)))
         assertFalse(four.waiting)
     }
 
@@ -97,7 +119,7 @@ class HpRtpTest {
         val four = HpRtp(7u, 101u, true)
         init4(four)
         val epoch = four.generation
-        assertNull(four.accept(tiled(1, 2, 2, 98, 1, 147, 0, 4, 9, last = false)))
+        assertNull(four.accept(tiled(1, 2, 2, 98, 1, 147, 0, 4, 137, last = false)))
         val recovered = four.accept(tiled(1, 3, 2, 98, 1, 83, 0, 4, 7))!!
         assertTrue(recovered.sync)
         assertTrue(four.generation > epoch)

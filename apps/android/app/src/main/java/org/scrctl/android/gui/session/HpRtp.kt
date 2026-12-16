@@ -7,6 +7,10 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
     data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int)
 
     private val bytes = object : ByteArrayOutputStream() {
+        fun validHeader(offset: Int) = count - offset >= 7 &&
+            buf[offset + 4].toInt() and 128 == 0 && buf[offset + 5].toInt() and 7 != 0
+        fun startsPicture(offset: Int) = buf[offset + 6].toInt() and 128 != 0
+
         fun takeParameter(offset: Int): ByteArray {
             val parameter = buf.copyOfRange(offset, count)
             count = offset
@@ -14,6 +18,8 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         }
     }
     private val parts = arrayOfNulls<ByteArray>(3)
+    var format: HpHevcFormat? = null
+        private set
     private val pending = arrayOfNulls<ByteArray>(3)
     private val next = IntArray(if (tiled) 4 else 1) { -1 }
     private var lastStrip = -1
@@ -108,6 +114,7 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         finished = true
         for (i in parts.indices) pending[i]?.let {
             if (!it.contentEquals(parts[i])) {
+                if (i == 1) format = HpHevcFormat.parse(it)
                 if (!waiting) generation++
                 waiting = true
             }
@@ -174,14 +181,20 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
     }
 
     private fun complete(type: Int, offset: Int): Boolean {
-        if (type >= 48) return false
+        if (type >= 48 || !bytes.validHeader(offset)) return false
         if (type in 32..34) {
+            if (picture) return false
             if (bytes.size() - offset > 65536 || pending[type - 32] != null) return false
             // MediaCodec receives the Annex B parameter sets in csd-0 exactly once.
             pending[type - 32] = bytes.takeParameter(offset)
         }
-        if (type < 32) picture = true
-        if (type in 16..21) sync = true
+        if (type < 32) {
+            // The first VCL NAL must start a picture. After loss, a later IDR
+            // slice must never allow a partial picture into the prediction chain.
+            if (bytes.startsPicture(offset) == picture) return false
+            if (!picture) sync = type in 16..21
+            picture = true
+        }
         return true
     }
 
