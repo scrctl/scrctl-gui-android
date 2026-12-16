@@ -45,4 +45,67 @@ class HpRtpTest {
         assertNull(lane.accept(packet(4, 3, 2, 1, 5)))
         assertNull(lane.accept(packet(5, 4, 2, 1, 5)))
     }
+
+    private fun tiled(strip: Int, seq: Int, ts: Int, vararg payload: Int, last: Boolean = true) =
+        packet(seq, ts, *payload, last = last).also { it[11] = (7 + strip).toByte() }
+    private fun init4(lane: HpRtp) {
+        lane.accept(tiled(0, 10, 1, 96, 1, 255, 255, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
+            0, 3, 68, 1, 7, 0, 3, 38, 1, 6))!!
+    }
+
+    @Test fun stripsUseOneChainAndPerSourceSequenceNumbers() {
+        val four = HpRtp(7u, 101u, true)
+        init4(four)
+        val p = four.accept(tiled(1, 77, 1, 2, 1, 0, 0, 9))!!
+        assertEquals(1, p.strip)
+        assertEquals(1, p.desktop)
+        assertArrayEquals(byteArrayOf(0,0,0,1,2,1,9), p.bytes)
+        assertNull(four.accept(tiled(3, 987, 1, 98, 1, 129, 0, 1, 6, last = false)))
+        val q = four.accept(tiled(3, 988, 1, 98, 1, 65, 0, 1, 7))!!
+        assertArrayEquals(byteArrayOf(0,0,0,1,2,1,6,7), q.bytes)
+        assertFalse(four.waiting)
+        assertNotNull(four.accept(tiled(1, 78, 2, 2, 1, 0, 2, 8)))
+        assertNull(four.accept(tiled(2, 56, 2, 2, 1, 0, 4, 7)))
+        assertTrue(four.waiting)
+        assertNotNull(four.accept(tiled(0, 15, 3, 38, 1, 0, 5, 8)))
+        assertFalse(four.waiting)
+    }
+
+    @Test fun lossAtMarkerCanPreserveRecoveryIdr() {
+        val four = HpRtp(7u, 101u, true)
+        init4(four)
+        val epoch = four.generation
+        assertNull(four.accept(tiled(1, 2, 2, 98, 1, 147, 0, 4, 9, last = false)))
+        val recovered = four.accept(tiled(1, 3, 2, 98, 1, 83, 0, 4, 7))!!
+        assertTrue(recovered.sync)
+        assertTrue(four.generation > epoch)
+        assertNull(four.accept(tiled(2, 7, 2, 2, 1, 0)))
+        assertTrue(four.waiting)
+    }
+
+    @Test fun desktopIsCompleteBeforePresentationAndNeverMixesAfterLoss() {
+        val d = HpDesktop()
+        assertFalse(d.begin(1))
+        for (lane in 0..2) assertFalse(d.updated(lane))
+        assertFalse(d.pending)
+        assertTrue(d.updated(3))
+        d.presented()
+        assertFalse(d.begin(2))
+        assertFalse(d.updated(1))
+        assertTrue(d.begin(3))
+        d.presented()
+        d.clear()
+        assertFalse(d.updated(3))
+        assertFalse(d.pending)
+        val rows = (0..3).flatMap { lane ->
+            val bottom = HpDesktop.bottom(lane)
+            (maxOf(0,bottom) until bottom + HpDesktop.ROWS).toList()
+        }
+        assertEquals((0 until 2160).toList(), rows.sorted())
+        assertEquals(-16, HpDesktop.bottom(3))
+        assertEquals(3839, hpPixel(1440f,1440,3840))
+        assertEquals(2159, hpPixel(809.99f,810,2160))
+        assertEquals(544, hpPixel(204f,810,2160))
+        assertEquals(0, hpPixel(-2f,1440,3840))
+    }
 }

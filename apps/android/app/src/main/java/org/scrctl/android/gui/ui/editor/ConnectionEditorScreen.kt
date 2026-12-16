@@ -486,8 +486,8 @@ fun ConnectionEditorScreen(
                         label = stringResource(R.string.hp_password), supportingText = stringResource(R.string.hp_store))
                     if (validate && hpInvalid) Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("720p", "1080p").forEach { size ->
-                            FilterChip(selected = hpSize == size, onClick = { hpSize = size }, label = { Text(size) })
+                        listOf("720p", "1080p", "4k").forEach { size ->
+                            FilterChip(selected = hpSize == size, onClick = { hpSize = size }, label = { Text(if (size == "4k") "4K" else size) })
                         }
                     }
                 } else if (directSpice) {

@@ -26,6 +26,7 @@ import kotlinx.coroutines.*
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.*
 import org.scrctl.android.gui.session.openRoute
+import org.scrctl.android.gui.session.hpPixel
 import org.scrctl.android.gui.session.renderHp
 import uniffi.rfb_ffi.HpSession
 
@@ -67,9 +68,9 @@ internal fun HpViewerScreen(connection: Connection, observeOnly: Boolean,
         target.protocol.accepts(it.kind) }
     val stale = target.hasInlineTunnel || !target.sameEndpoint(connection) || connection.hasInlineTunnel ||
         (target.tunnelId != null && tunnel == null) || !privateMacAddress(target.host) ||
-        target.port != 5900 || target.hpSize !in listOf("720p", "1080p")
-    val videoWidth = if (target.hpSize == "720p") 1280 else 1920
-    val videoHeight = if (videoWidth == 1280) 720 else 1080
+        target.port != 5900 || target.hpSize !in listOf("720p", "1080p", "4k")
+    val videoWidth = when (target.hpSize) { "720p" -> 1280; "4k" -> 3840; else -> 1920 }
+    val videoHeight = videoWidth * 9 / 16
     val controls = remember(target) { HpControls() }
     var running by remember(target) { mutableStateOf(validHpField(target.hpPassword)) }
     var password by remember(target) { mutableStateOf(target.hpPassword) }
@@ -158,8 +159,8 @@ internal fun HpViewerScreen(connection: Connection, observeOnly: Boolean,
                     })
                     setOnTouchListener { view, e ->
                         if (!controls.enabled || !controls.ready) return@setOnTouchListener false
-                        val x = (e.x * videoWidth / view.width).toInt().coerceIn(0, videoWidth - 1)
-                        val y = (e.y * videoHeight / view.height).toInt().coerceIn(0, videoHeight - 1)
+                        val x = hpPixel(e.x, view.width, videoWidth)
+                        val y = hpPixel(e.y, view.height, videoHeight)
                         when (e.actionMasked) {
                             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> controls.pointer(x, y, 1)
                             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> controls.pointer(x, y, 0)

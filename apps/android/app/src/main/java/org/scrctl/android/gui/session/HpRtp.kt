@@ -3,13 +3,18 @@ package org.scrctl.android.gui.session
 import java.io.ByteArrayOutputStream
 
 /** Reassembles one RFC 7798 lane after SRTP authentication in Core. */
-internal class HpRtp(private val ssrc: UInt, private val payload: UByte) {
-    data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean)
+internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private val tiled: Boolean = false) {
+    data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int)
 
     private val bytes = ByteArrayOutputStream()
     private val parts = arrayOfNulls<ByteArray>(3)
     private val pending = arrayOfNulls<ByteArray>(3)
-    private var next = -1
+    private val next = IntArray(if (tiled) 4 else 1) { -1 }
+    private var lastStrip = -1
+    private var strip = -1
+    private var nextOrder = -1
+    var generation = 0L
+        private set
     private var stamp: Int? = null
     private var fragment = -1
     private var fragmentOffset = 0
@@ -24,6 +29,7 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte) {
     private fun ByteArray.int(i: Int) = (short(i) shl 16) or short(i + 2)
 
     fun lost() {
+        generation++
         finished = true
         waiting = true
         bytes.reset()
@@ -35,16 +41,20 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte) {
     }
 
     fun accept(packet: ByteArray): Picture? = with(packet) {
-        if (size !in 14..65535 || u(0) ushr 6 != 2 || (u(1) and 127) != payload.toInt() ||
-            int(8).toUInt() != ssrc) return null
+        if (size !in 14..65535 || u(0) ushr 6 != 2 || (u(1) and 127) != payload.toInt()) return null
+        val lane = (int(8).toUInt() - ssrc).toInt()
+        if (lane !in next.indices) return null
         val seq = short(2)
-        val gap = if (next < 0) 0 else (seq - next) and 65535
+        val gap = if (next[lane] < 0) 0 else (seq - next[lane]) and 65535
         if (gap >= 32768) return null
-        next = (seq + 1) and 65535
+        next[lane] = (seq + 1) and 65535
         val time = int(4)
+        if (time != stamp) lastStrip = -1
         if (gap > 0) lost()
-        if (time != stamp) {
+        if (time != stamp || strip != lane) {
             expire()
+            if (lane <= lastStrip || (time == stamp && lane < strip)) return reject()
+            strip = lane
             bytes.reset()
             pending.fill(null)
             stamp = time
@@ -65,18 +75,41 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte) {
             if (start + 4 > end) return reject()
             start += 4 + short(start + 2) * 4
         }
-        if (start + 2 > end || bytes.size() + 2 * size > 4 * 1024 * 1024 ||
-            !append(packet, start, end)) return reject()
-        if (u(1) and 128 == 0) return null
+        if (start + 2 > end || bytes.size() + 2 * size > 4 * 1024 * 1024) return reject()
+        val marker = (u(1) and 128) != 0
+        if (tiled) {
+            // Mode 7 adds the shared 16-bit picture order after the NAL or FU header.
+            val header = if (((u(start) shr 1) and 63) == 49) 3 else 2
+            if (start + header + 2 >= end) return reject()
+            if (marker) {
+                val order = short(start + header)
+                if (nextOrder >= 0 && order != nextOrder) {
+                    // Keep an intact IDR that immediately follows a missing picture.
+                    waiting = true
+                    generation++
+                    for (i in next.indices) if (i != lane) next[i] = -1
+                }
+                nextOrder = (order + 1) and 65535
+            }
+            // Move only the header over the extra field. Packet ownership is local.
+            packet.copyInto(packet, start + 2, start, start + header)
+            start += 2
+        }
+        if (!append(packet, start, end)) return reject()
+        if (!marker) return null
+        lastStrip = lane
         if (fragment >= 0) return reject()
         finished = true
         for (i in parts.indices) pending[i]?.let {
-            if (!it.contentEquals(parts[i])) waiting = true
+            if (!it.contentEquals(parts[i])) {
+                if (!waiting) generation++
+                waiting = true
+            }
             parts[i] = it
         }
         if (!picture || (waiting && !sync) || parts.any { it == null }) return null
         waiting = false
-        Picture(bytes.toByteArray(), parts[0]!! + parts[1]!! + parts[2]!!, sync)
+        Picture(bytes.toByteArray(), parts[0]!! + parts[1]!! + parts[2]!!, sync, lane, time)
     }
 
     private fun reject(): Picture? {
