@@ -30,21 +30,19 @@ val releaseVersion = versionOverride ?: versionTag?.removePrefix("v") ?: "0.1.0"
 val buildVersion = gitValue("describe", "--tags", "--match", "v[0-9]*", "--always") ?: releaseVersion
 val commitCount = gitValue("rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
 
-val xdbEnabled = providers.gradleProperty("scrctl.xdb").map(String::toBoolean).getOrElse(false)
 val repositoryRoot = rootProject.file("../..")
-val rustAbis = if (xdbEnabled) listOf("arm64-v8a") else listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-val xdbOutput = layout.projectDirectory.dir("build/xdb")
+val rustAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val engines = layout.projectDirectory.dir("build/engines")
 val xdbLibraries = listOf(
     "libxdb_client.so", "libxdb_server.so", "libscrctl_jni.so", "libc++_shared.so",
     "libavcodec.so", "libavutil.so", "libswscale.so",
 )
-val rustLibraries = if (xdbEnabled) xdbOutput.dir("jniLibs").asFile
-    else layout.projectDirectory.dir("src/main/jniLibs").asFile
+val rustLibraries = engines.dir("jniLibs").asFile
 
 android {
     namespace = "org.scrctl.android.gui"
     compileSdk = 36
-    ndkVersion = if (xdbEnabled) "29.0.14206865" else "27.2.12479018"
+    ndkVersion = "29.0.14206865"
     externalNativeBuild {
         ndkBuild { path = file("src/main/cpp/Android.mk") }
     }
@@ -58,7 +56,6 @@ android {
             .map(String::toInt)
             .getOrElse(commitCount)
         versionName = versionOverride ?: if (versionTag == null) releaseVersion else buildVersion
-        buildConfigField("boolean", "HP_SOFTWARE_HEVC", xdbEnabled.toString())
         buildConfigField("String", "BUILD_VERSION", "\"$buildVersion\"")
         buildConfigField("String", "RELEASE_VERSION", "\"$releaseVersion\"")
 
@@ -66,24 +63,17 @@ android {
     }
 
     sourceSets["main"].apply {
-        if (xdbEnabled) {
-            java.srcDirs(
-                "src/xdb/java",
-                xdbOutput.dir("bindings"),
-                repositoryRoot.resolve("android-common/java"),
-                repositoryRoot.resolve("xdb/android/src/main/java"),
-            )
-            jniLibs.setSrcDirs(listOf(rustLibraries, repositoryRoot.resolve("app/build/native-libs")))
-            assets.srcDir(repositoryRoot.resolve("app/build/native-assets"))
-        } else {
-            java.srcDir("src/vnc/java")
-        }
+        java.srcDirs(
+            "src/vnc/java", "src/xdb/java", engines.dir("bindings"),
+            repositoryRoot.resolve("android-common/java"),
+            repositoryRoot.resolve("xdb/android/src/main/java"),
+        )
+        jniLibs.setSrcDirs(listOf(rustLibraries, repositoryRoot.resolve("app/build/native-libs")))
+        assets.srcDir(repositoryRoot.resolve("app/build/native-assets"))
     }
 
     buildTypes.configureEach {
-        if (xdbEnabled) {
-            sourceSets[name].manifest.srcFile("src/xdb/AndroidManifest.xml")
-        }
+        sourceSets[name].manifest.srcFile("src/xdb/AndroidManifest.xml")
     }
 
     signingConfigs {
@@ -99,10 +89,8 @@ android {
 
     buildTypes {
         debug {
-            if (xdbEnabled) {
-                applicationIdSuffix = ".xdb.debug"
-            } else if (providers.gradleProperty("scrctl.isolatedDebug").orNull == "true") {
-                applicationIdSuffix = ".vnc.debug"
+            if (providers.gradleProperty("scrctl.isolatedDebug").orNull == "true") {
+                applicationIdSuffix = ".engines.debug"
             }
         }
         release {
@@ -129,24 +117,19 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         jniLibs.useLegacyPackaging = true
-        if (xdbEnabled) {
-            // native-build.json records the hashes of these exact shared libraries.
-            jniLibs.keepDebugSymbols += xdbLibraries.map { "**/$it" }
-        }
+        // Keep the exact SDK library hashes recorded by tools/build_native.py.
+        jniLibs.keepDebugSymbols += xdbLibraries.map { "**/$it" }
     }
 }
 
-val nativeLibraries = rustAbis.map { rustLibraries.resolve("$it/librfb_ffi.so") } + if (xdbEnabled) {
-    listOf(rustLibraries.resolve("arm64-v8a/libscrctl_hp_hevc.so")) + xdbLibraries.map {
-        repositoryRoot.resolve("app/build/native-libs/arm64-v8a/$it")
-    }
-} else emptyList()
+val nativeLibraries = rustAbis.map { rustLibraries.resolve("$it/librfb_ffi.so") } +
+    listOf("libxdb_ffi.so", "libscrctl_hp_hevc.so").map { rustLibraries.resolve("arm64-v8a/$it") } +
+    xdbLibraries.map { repositoryRoot.resolve("app/build/native-libs/arm64-v8a/$it") }
 tasks.named("preBuild") {
     doFirst {
         val missing = nativeLibraries.filterNot { it.isFile }
         check(missing.isEmpty()) {
-            val command = if (xdbEnabled) "./scripts/build-android-core.sh --xdb" else "./scripts/build-android-core.sh"
-            "Run $command before running Gradle. Missing native libraries: ${missing.joinToString()}"
+            "Run ./scripts/build-android-core.sh before running Gradle. Missing native libraries: ${missing.joinToString()}"
         }
     }
 }

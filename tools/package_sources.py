@@ -10,6 +10,10 @@ with tempfile.TemporaryDirectory() as temporary:
     for directory,name in [(ROOT,'scrctl-android'),(ROOT/'xdb','XDeviceBridge')]:
         with (staging/f'{name}.tar').open('wb') as stream:
             subprocess.run(['git','-C',str(directory),'archive','HEAD'],stdout=stream,check=True)
+    core = ROOT/'vendor/scrctl'
+    if (core/'.git').exists():
+        with (staging/'scrctl-core.tar').open('wb') as stream:
+            subprocess.run(['git','-C',str(core),'archive','HEAD'],stdout=stream,check=True)
     sources=list((ROOT/'.native/src').glob('*.tar.*'))
     if len(sources)!=3: raise SystemExit('Expected exact OpenSSL, curl and FFmpeg source archives')
     target=ROOT/'build/scrctl-android-sources.tar.gz';target.parent.mkdir(exist_ok=True)

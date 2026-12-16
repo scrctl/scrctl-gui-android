@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 @Composable
 internal fun rememberIphoneIntegration(discover: Boolean): IphoneIntegration? {
+    if (!org.scrctl.android.gui.data.Engine.Xdb.available) return null
     val context = LocalContext.current.applicationContext
     val controller = remember(context) { IphoneController(context) }
     val state by controller.state.collectAsStateWithLifecycle()

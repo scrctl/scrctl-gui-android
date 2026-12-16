@@ -2,11 +2,10 @@ package org.scrctl.android.gui.session
 
 import android.view.Surface
 
-/** Optional XDB ARM64 decoder. All calls run on the compositor thread. */
+/** ARM64 decoder for 8-bit 4:4:4 strips. All calls run on the compositor thread. */
 internal object HpSoftware {
     const val NAME = "FFmpeg HEVC"
     private val loaded by lazy {
-        if (!org.scrctl.android.gui.BuildConfig.HP_SOFTWARE_HEVC) return@lazy false
         try {
             System.loadLibrary("scrctl_hp_hevc")
             true

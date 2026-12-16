@@ -17,7 +17,7 @@ class HpSoftwareTest {
     // Four neutral x265 yuv444p strips (Y = 40, 90, 155, 210), no B frames.
     // Big-endian length + plain mode 7 RTP packet. No captured session data.
     @Test fun fourStripsDecodeInOrderWithoutReorderingTheDesktop() {
-        assumeTrue(org.scrctl.android.gui.BuildConfig.HP_SOFTWARE_HEVC && Build.SUPPORTED_ABIS.first() == "arm64-v8a")
+        assumeTrue(Build.SUPPORTED_ABIS.first() == "arm64-v8a")
         val lane = HpRtp(7u, 101u, true)
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         DataInputStream(assets.open("hp-four-strips.bin")).use { stream ->

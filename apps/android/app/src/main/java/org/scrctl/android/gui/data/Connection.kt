@@ -14,8 +14,27 @@ enum class ConnectionAccent {
     Sky,
 }
 
+/** Account/profile types stay stable. Multiple sources can open the same engine. */
+internal enum class Engine {
+    Vnc, MacHighPerformance, Spice, Xdb;
+
+    val available: Boolean
+        get() = when (this) {
+            Vnc, MacHighPerformance, Spice -> true
+            Xdb -> android.os.Process.is64Bit() && android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
+        }
+}
+
 enum class ConnectionProtocol {
     Vnc, SpiceTls, Proxmox, MacHighPerformance, Unsupported;
+
+    internal val engine: Engine?
+        get() = when (this) {
+            Vnc -> Engine.Vnc
+            MacHighPerformance -> Engine.MacHighPerformance
+            SpiceTls, Proxmox -> Engine.Spice
+            Unsupported -> null
+        }
 
     companion object {
         fun fromStored(value: String): ConnectionProtocol =
@@ -62,9 +81,9 @@ data class Connection(
     val hpPassword: String = "",
     val hpTunnelRevision: String? = null,
 ) {
-    val isHp: Boolean get() = protocol == ConnectionProtocol.MacHighPerformance
+    val isHp: Boolean get() = protocol.engine == Engine.MacHighPerformance
     val isProxmox: Boolean get() = protocol == ConnectionProtocol.Proxmox
-    val isSpice: Boolean get() = isProxmox || protocol == ConnectionProtocol.SpiceTls
+    val isSpice: Boolean get() = protocol.engine == Engine.Spice
 
     val hasInlineTunnel: Boolean
         get() = ssh != null || !wireGuardConfig.isNullOrBlank() || !openVpnConfig.isNullOrBlank()

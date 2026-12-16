@@ -17,10 +17,10 @@ import org.scrctl.android.Geometry
 import org.scrctl.android.NativeBridge
 import org.scrctl.android.Point
 import org.scrctl.android.VideoFrame
-import uniffi.rfb_ffi.IosFrame
-import uniffi.rfb_ffi.IosSession
-import uniffi.rfb_ffi.IosTransport
-import uniffi.rfb_ffi.iosListDevices
+import uniffi.xdb_ffi.IosFrame
+import uniffi.xdb_ffi.IosSession
+import uniffi.xdb_ffi.IosTransport
+import uniffi.xdb_ffi.iosListDevices
 import java.io.File
 
 internal data class IphoneState(
