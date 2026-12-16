@@ -181,6 +181,10 @@ fun SessionScreen(
     onPointerModeChanged: (SessionPointerMode) -> Unit,
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
+    if (connection.isHp) {
+        HpViewerScreen(connection, observeOnly, onRemember, onConnected, onExit)
+        return
+    }
     val context = LocalContext.current
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
     val toolbarUpdates = remember(settings) { settings.observeToolbarItems() }

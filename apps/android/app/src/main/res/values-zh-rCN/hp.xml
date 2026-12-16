@@ -1,0 +1,17 @@
+<resources>
+    <string name="hp_name">Mac 高性能（实验性）</string>
+    <string name="hp_address">请输入局域网 IPv4 地址</string>
+    <string name="hp_quick">请输入 用户名@局域网 IPv4 地址</string>
+    <string name="hp_trust">请仅在可信网络中使用。当前无法核验 Mac 身份，远端屏幕可能变黑。</string>
+    <string name="hp_password">Mac 密码</string>
+    <string name="hp_remember">为此连接记住密码</string>
+    <string name="hp_store">保存在加密的连接库中</string>
+    <string name="hp_invalid">请输入有效的账户和密码，各限 63 个 UTF-8 字节。</string>
+    <string name="hp_connect">连接</string>
+    <string name="hp_failed">连接或 HEVC 播放失败，请检查地址、隧道、账户及设备支持情况。</string>
+    <string name="hp_control">控制</string>
+    <string name="hp_waiting">正在等待 Mac 画面…</string>
+    <string name="hp_stale">连接或隧道已更改，请重新打开连接。</string>
+    <string name="hp_input">发送按键（美式键盘）</string>
+    <string name="hp_send">发送</string>
+</resources>

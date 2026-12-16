@@ -68,6 +68,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.Connection
+import org.scrctl.android.gui.data.privateMacAddress
+import org.scrctl.android.gui.data.validHpField
 import org.scrctl.android.gui.data.ConnectionProtocol
 import org.scrctl.android.gui.data.looksLikeSpiceCa
 import org.scrctl.android.gui.data.DisconnectAction
@@ -117,6 +119,10 @@ fun ConnectionEditorScreen(
     var pveUser by rememberSaveable(editorKey) { mutableStateOf(pveSeed?.username.orEmpty()) }
     var choosingVm by remember(editorKey) { mutableStateOf(false) }
     var protocol by rememberSaveable(editorKey) { mutableStateOf(seed?.protocol ?: ConnectionProtocol.Vnc) }
+    val hp = protocol == ConnectionProtocol.MacHighPerformance
+    val hpSeed = seed?.takeIf { it.isHp }
+    var hpUser by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.username.orEmpty()) }
+    var hpSize by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.hpSize ?: "1080p") }
     val pve = protocol == ConnectionProtocol.Proxmox
     val directSpice = protocol == ConnectionProtocol.SpiceTls
     val spice = directSpice || pve
@@ -131,6 +137,7 @@ fun ConnectionEditorScreen(
         mutableStateOf((spiceSeed?.port ?: Connection.DEFAULT_SPICE_TLS_PORT).toString())
     }
     val port = when {
+        hp -> "5900"
         pve -> pvePort
         directSpice -> tlsPort
         else -> vncPort
@@ -181,7 +188,16 @@ fun ConnectionEditorScreen(
     var tunnelId by rememberSaveable(editorKey) { mutableStateOf(seed?.tunnelId) }
     var keepInline by rememberSaveable(editorKey) { mutableStateOf(seed?.hasInlineTunnel == true) }
     val selected = tunnels.singleOrNull { it.id == tunnelId }
-    val unsupportedTunnel = (keepInline && (spice || tunnelId != null)) ||
+    val savedHp = hpSeed?.takeIf { hp && it.host == host.trim() && it.username == hpUser.trim() &&
+        it.tunnelId == tunnelId && it.hpTunnelRevision == selected?.revision }
+    var hpPassword by remember(editorKey, hp, host, hpUser, tunnelId, selected?.revision) {
+        mutableStateOf(savedHp?.hpPassword.orEmpty())
+    }
+    var hpRemember by remember(editorKey, hp, host, hpUser, tunnelId, selected?.revision) {
+        mutableStateOf(savedHp?.hpPassword?.isNotEmpty() == true)
+    }
+    val hpInvalid = hp && (!validHpField(hpUser.trim()) || (hpRemember && !validHpField(hpPassword)))
+    val unsupportedTunnel = (keepInline && (hp || spice || tunnelId != null)) ||
         (tunnelId != null && (selected == null || !protocol.accepts(selected.kind)))
     var validate by rememberSaveable { mutableStateOf(false) }
 
@@ -190,6 +206,7 @@ fun ConnectionEditorScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val nameError = if (!pve && name.isBlank()) R.string.editor_error_required else null
     val hostError = when {
+        hp && !privateMacAddress(host.trim()) -> R.string.hp_address
         host.isBlank() -> R.string.editor_error_required
         host.any(Char::isWhitespace) || "://" in host || (pve && host.any { it in "/?#@" }) -> R.string.editor_error_host
         else -> null
@@ -215,7 +232,7 @@ fun ConnectionEditorScreen(
                 ))
             }
         }
-        if (nameError == null && hostError == null && portError == null &&
+        if (!hpInvalid && nameError == null && hostError == null && portError == null &&
             !unsupportedTunnel && !invalidCa && protocol != ConnectionProtocol.Unsupported &&
             (!pve || canChoose)
         ) {
@@ -230,12 +247,16 @@ fun ConnectionEditorScreen(
                 protocol = protocol,
                 port = checkNotNull(portNumber),
                 username = when {
+                    hp -> hpUser.trim()
                     pve -> account.username
                     directSpice -> ""
                     else -> username.trim()
                 },
+                hpPassword = if (hp && hpRemember) hpPassword else "",
+                hpTunnelRevision = selected?.revision.takeIf { hp },
+                hpSize = hpSize,
                 vncPassword = when {
-                    pve -> ""
+                    hp || pve -> ""
                     directSpice -> spiceTicket
                     else -> vncPassword
                 },
@@ -249,9 +270,9 @@ fun ConnectionEditorScreen(
                 remoteScalePercent = remoteScalePercent,
                 keepScreenAwake = keepScreenAwake,
                 startInObserveMode = startInObserveMode,
-                platform = platform,
-                disconnectAction = disconnectAction.takeIf { it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
-                sharedClipboard = sharing,
+                platform = if (hp) RemotePlatform.MacOS else platform,
+                disconnectAction = disconnectAction.takeIf { !hp && it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
+                sharedClipboard = !hp && sharing,
                 groupId = groupId,
                 tunnelId = tunnelId,
                 proxmoxPassword = if (pve) pvePassword else "",
@@ -348,6 +369,8 @@ fun ConnectionEditorScreen(
                         onClick = { protocol = ConnectionProtocol.Vnc },
                         label = { Text("VNC") },
                     )
+                    FilterChip(selected = hp, onClick = { protocol = ConnectionProtocol.MacHighPerformance },
+                        label = { Text(stringResource(R.string.hp_name)) })
                     FilterChip(
                         selected = directSpice,
                         onClick = { protocol = ConnectionProtocol.SpiceTls },
@@ -392,7 +415,7 @@ fun ConnectionEditorScreen(
                             imeAction = ImeAction.Next,
                         ),
                     )
-                    OutlinedTextField(
+                    if (!hp) OutlinedTextField(
                         value = port,
                         onValueChange = { value ->
                             val digits = value.filter(Char::isDigit)
@@ -449,6 +472,23 @@ fun ConnectionEditorScreen(
                     ) {
                         Text(savedVm?.proxmoxVmId?.let { stringResource(R.string.pve_change, it) }
                             ?: stringResource(R.string.pve_choose))
+                    }
+                } else if (hp) {
+                    Text(stringResource(R.string.hp_trust), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = hpUser, onValueChange = { hpUser = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.editor_username)) },
+                        isError = validate && !validHpField(hpUser.trim()), modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.hp_remember), modifier = Modifier.weight(1f))
+                        Switch(checked = hpRemember, onCheckedChange = { hpRemember = it; if (!it) hpPassword = "" })
+                    }
+                    if (hpRemember) PasswordField(hpPassword, { hpPassword = it },
+                        label = stringResource(R.string.hp_password), supportingText = stringResource(R.string.hp_store))
+                    if (validate && hpInvalid) Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("720p", "1080p").forEach { size ->
+                            FilterChip(selected = hpSize == size, onClick = { hpSize = size }, label = { Text(size) })
+                        }
                     }
                 } else if (directSpice) {
                     PasswordField(
@@ -522,15 +562,15 @@ fun ConnectionEditorScreen(
                     }
                 }
 
-                RemotePlatformPicker(platform) {
+                if (!hp) RemotePlatformPicker(platform) {
                     platform = it
                     if (disconnectAction !in DisconnectAction.options(it)) disconnectAction = DisconnectAction.None
                 }
-                if (DisconnectAction.options(platform).size > 1) {
+                if (!hp && DisconnectAction.options(platform).size > 1) {
                     DisconnectActionPicker(platform, disconnectAction) { disconnectAction = it }
                 }
 
-                if (!spice) PasswordField(
+                if (!hp && !spice) PasswordField(
                     value = vncPassword,
                     onValueChange = { vncPassword = it },
                     label = stringResource(R.string.editor_vnc_password),
@@ -589,7 +629,7 @@ fun ConnectionEditorScreen(
                     }
                 }
 
-                if (!spice) {
+                if (!hp && !spice) {
                     Text(
                         text = stringResource(R.string.settings_streaming),
                         style = MaterialTheme.typography.titleMedium,
@@ -650,81 +690,83 @@ fun ConnectionEditorScreen(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = rememberSelectedDisplay,
-                            role = Role.Switch,
-                            onValueChange = { rememberSelectedDisplay = it },
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.editor_remember_selected_display),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = zoomEnabled,
-                            role = Role.Switch,
-                            onValueChange = { zoomEnabled = it },
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                if (!hp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = rememberSelectedDisplay,
+                                role = Role.Switch,
+                                onValueChange = { rememberSelectedDisplay = it },
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringResource(R.string.editor_zoom_toggle),
+                            text = stringResource(R.string.editor_remember_selected_display),
                             style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = stringResource(R.string.editor_zoom_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = zoomEnabled, onCheckedChange = null)
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.editor_remote_system_scale), Modifier.weight(1f))
-                    Box {
-                        OutlinedButton(onClick = { remoteScaleMenuOpen = true }) {
-                            Text(stringResource(R.string.editor_scale_percent, remoteScalePercent))
-                        }
-                        DropdownMenu(
-                            expanded = remoteScaleMenuOpen,
-                            onDismissRequest = { remoteScaleMenuOpen = false },
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = zoomEnabled,
+                                role = Role.Switch,
+                                onValueChange = { zoomEnabled = it },
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            listOf(100, 125, 150, 175, 200, 225, 250, 300, 350, 400).forEach { percent ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_scale_percent, percent)) },
-                                    onClick = {
-                                        remoteScalePercent = percent
-                                        remoteScaleMenuOpen = false
-                                    },
-                                )
+                            Text(
+                                text = stringResource(R.string.editor_zoom_toggle),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.editor_zoom_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = zoomEnabled, onCheckedChange = null)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.editor_remote_system_scale), Modifier.weight(1f))
+                        Box {
+                            OutlinedButton(onClick = { remoteScaleMenuOpen = true }) {
+                                Text(stringResource(R.string.editor_scale_percent, remoteScalePercent))
+                            }
+                            DropdownMenu(
+                                expanded = remoteScaleMenuOpen,
+                                onDismissRequest = { remoteScaleMenuOpen = false },
+                            ) {
+                                listOf(100, 125, 150, 175, 200, 225, 250, 300, 350, 400).forEach { percent ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.editor_scale_percent, percent)) },
+                                        onClick = {
+                                            remoteScalePercent = percent
+                                            remoteScaleMenuOpen = false
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -780,7 +822,7 @@ fun ConnectionEditorScreen(
                     Switch(checked = startInObserveMode, onCheckedChange = null)
                 }
 
-                Row(
+                if (!hp) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .toggleable(value = sharing, role = Role.Switch, onValueChange = {

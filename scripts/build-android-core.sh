@@ -18,7 +18,7 @@ if command -v rustup >/dev/null 2>&1; then
 fi
 
 abis=(arm64-v8a armeabi-v7a x86_64)
-build=(build --locked -p rfb-ffi --release)
+build=(build --locked -p rfb-ffi --features mac-hp --release)
 jni_dir="$APP/src/main/jniLibs"
 binding_dir="$APP/src/vnc/java"
 if [[ "${1:-}" == --xdb ]]; then

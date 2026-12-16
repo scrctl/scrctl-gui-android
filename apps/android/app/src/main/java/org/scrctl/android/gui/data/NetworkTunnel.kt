@@ -10,6 +10,8 @@ internal fun ConnectionProtocol.accepts(capabilities: Collection<NetworkCapabili
     ConnectionProtocol.Vnc -> NetworkCapability.TCP_STREAM in capabilities
     ConnectionProtocol.SpiceTls -> NetworkCapability.TCP_STREAM in capabilities
     ConnectionProtocol.Proxmox -> NetworkCapability.TCP_STREAM in capabilities
+    ConnectionProtocol.MacHighPerformance -> NetworkCapability.TCP_STREAM in capabilities &&
+        NetworkCapability.UDP_DATAGRAMS in capabilities
     ConnectionProtocol.Unsupported -> false
 }
 

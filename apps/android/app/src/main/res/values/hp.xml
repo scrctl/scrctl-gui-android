@@ -1,0 +1,17 @@
+<resources>
+    <string name="hp_name">Mac High Performance (Experimental)</string>
+    <string name="hp_address">Enter a private IPv4 address</string>
+    <string name="hp_quick">Enter username@private IPv4 address</string>
+    <string name="hp_trust">Use a trusted network only. This mode cannot verify the Mac’s identity. Its display may go dark.</string>
+    <string name="hp_password">Mac password</string>
+    <string name="hp_remember">Remember password for this connection</string>
+    <string name="hp_store">Stored in the encrypted connection library</string>
+    <string name="hp_invalid">Enter an account and password of up to 63 UTF-8 bytes each.</string>
+    <string name="hp_connect">Connect</string>
+    <string name="hp_failed">Connection or HEVC playback failed. Check the address, tunnel, account and device support.</string>
+    <string name="hp_control">Control</string>
+    <string name="hp_waiting">Waiting for the Mac display…</string>
+    <string name="hp_stale">Connection or tunnel changed. Open the card again.</string>
+    <string name="hp_input">Send keystrokes (US keyboard)</string>
+    <string name="hp_send">Send</string>
+</resources>

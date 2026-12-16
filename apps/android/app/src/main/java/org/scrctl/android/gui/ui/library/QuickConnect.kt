@@ -1,6 +1,10 @@
 package org.scrctl.android.gui.ui.library
 
 import org.scrctl.android.gui.data.Connection
+import org.scrctl.android.gui.data.ConnectionProtocol
+import org.scrctl.android.gui.data.RemotePlatform
+import org.scrctl.android.gui.data.privateMacAddress
+import org.scrctl.android.gui.data.validHpField
 import java.net.URI
 
 internal data class QuickConnectTarget(val host: String, val port: Int, val username: String?)
@@ -16,4 +20,13 @@ internal fun parseQuickConnectUrl(raw: String): QuickConnectTarget? {
     if (port !in 1..65535) return null
     val username = uri.userInfo?.substringBefore(':')?.takeIf { it.isNotBlank() }
     return QuickConnectTarget(host, port, username)
+}
+
+internal fun parseQuickHp(raw: String): Connection? {
+    val parts = raw.trim().split('@')
+    if (parts.size != 2 || !privateMacAddress(parts[1]) || !validHpField(parts[0]) ||
+        parts[0].any { it.isWhitespace() || it in "/:?#" }) return null
+    return Connection(name = parts[1], host = parts[1], username = parts[0],
+        protocol = ConnectionProtocol.MacHighPerformance, platform = RemotePlatform.MacOS,
+        sharedClipboard = false)
 }

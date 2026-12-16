@@ -110,6 +110,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.scrctl.android.gui.R
+import org.scrctl.android.gui.data.ConnectionProtocol
+import org.scrctl.android.gui.data.ConnectionStore
+import org.scrctl.android.gui.data.accepts
+import org.scrctl.android.gui.ui.editor.TunnelPicker
 import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.ConnectionGroup
 import org.scrctl.android.gui.data.ConnectionPreviewStore
@@ -173,6 +177,7 @@ internal fun LibraryScreen(
     onAddConnection: () -> Unit,
     onEditConnection: (Connection) -> Unit,
     onOpenSettings: () -> Unit,
+    onQuickHp: (Connection) -> Unit,
     onQuickConnect: (host: String, port: Int, username: String?) -> Unit,
     onOpenNearby: (NearbyDevice) -> Unit,
     onConnectNearbyAsGuest: (NearbyServer) -> Unit,
@@ -503,7 +508,7 @@ internal fun LibraryScreen(
                                     previewVersion = previewState.version(connection.id),
                                     onClick = { onOpenConnection(connection) },
                                     onObserve = { onObserveConnection(connection) },
-                                    onConnectAsGuest = if (!connection.isSpice && connection.platform == RemotePlatform.MacOS) {
+                                    onConnectAsGuest = if (connection.protocol == ConnectionProtocol.Vnc && connection.platform == RemotePlatform.MacOS) {
                                         { onConnectAsGuest(connection) }
                                     } else null,
                                     onEdit = { onEditConnection(connection) },
@@ -539,7 +544,7 @@ internal fun LibraryScreen(
                                     connection = connection,
                                     onClick = { onOpenConnection(connection) },
                                     onObserve = { onObserveConnection(connection) },
-                                    onConnectAsGuest = if (!connection.isSpice && connection.platform == RemotePlatform.MacOS) {
+                                    onConnectAsGuest = if (connection.protocol == ConnectionProtocol.Vnc && connection.platform == RemotePlatform.MacOS) {
                                         { onConnectAsGuest(connection) }
                                     } else null,
                                     onEdit = { onEditConnection(connection) },
@@ -566,6 +571,7 @@ internal fun LibraryScreen(
 
     if (quickConnectOpen) {
         QuickConnectDialog(
+            onHp = { quickConnectOpen = false; onQuickHp(it) },
             onDismiss = { quickConnectOpen = false },
             onConnect = { target ->
                 quickConnectOpen = false
@@ -871,11 +877,21 @@ private fun MenuLead(selected: Boolean, icon: ImageVector? = null) {
 
 @Composable
 private fun QuickConnectDialog(
+    onHp: (Connection) -> Unit,
     onDismiss: () -> Unit,
     onConnect: (QuickConnectTarget) -> Unit,
 ) {
     var url by rememberSaveable { mutableStateOf("") }
-    val target = remember(url) { parseQuickConnectUrl(url) }
+    var hp by rememberSaveable { mutableStateOf(false) }
+    var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
+    val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
+    val tunnel = tunnels.singleOrNull { it.id == tunnelId && ConnectionProtocol.MacHighPerformance.accepts(it.kind) }
+    val hpTarget = remember(url, hp, tunnelId, tunnel) {
+        if (!hp || (tunnelId != null && tunnel == null)) null
+        else parseQuickHp(url)?.copy(tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
+    }
+    val target = remember(url, hp) { if (hp) null else parseQuickConnectUrl(url) }
+    val invalid = url.isNotBlank() && target == null && hpTarget == null
     val context = LocalContext.current
     val pickViewer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -904,8 +920,13 @@ private fun QuickConnectDialog(
         title = { Text(stringResource(R.string.library_quick_connect)) },
         text = {
             Column {
+                androidx.compose.material3.FilterChip(selected = hp, onClick = { hp = !hp; url = "" },
+                    label = { Text(stringResource(R.string.hp_name)) })
+                if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
+                    id, _ -> tunnelId = id
+                }
                 Text(
-                    text = stringResource(R.string.library_quick_connect_subtitle),
+                    text = stringResource(if (hp) R.string.hp_trust else R.string.library_quick_connect_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -915,12 +936,12 @@ private fun QuickConnectDialog(
                     onValueChange = { url = it },
                     singleLine = true,
                     label = { Text(stringResource(R.string.library_quick_connect_url)) },
-                    placeholder = { Text("vnc://user@host:5900") },
-                    isError = url.isNotBlank() && target == null,
+                    placeholder = { Text(if (hp) "user@192.168.1.10" else "vnc://user@host:5900") },
+                    isError = invalid,
                     supportingText = {
                         Text(
                             stringResource(
-                                if (url.isNotBlank() && target == null) {
+                                if (hp) R.string.hp_quick else if (invalid) {
                                     R.string.library_quick_connect_invalid
                                 } else {
                                     R.string.library_quick_connect_hint
@@ -937,15 +958,15 @@ private fun QuickConnectDialog(
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
                 )
-                TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
+                if (!hp) TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
                     Text(stringResource(R.string.spice_file_open))
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { target?.let(onConnect) },
-                enabled = target != null,
+                onClick = { if (hp) hpTarget?.let(onHp) else target?.let(onConnect) },
+                enabled = target != null || hpTarget != null,
             ) {
                 Text(stringResource(R.string.library_quick_connect_action))
             }

@@ -15,6 +15,24 @@ import org.scrctl.android.gui.data.sharedTunnelDraft
 import uniffi.rfb_ffi.NetworkCapability
 
 class TunnelTest {
+    @Test fun hpRequiresBothTransportsAndKeepsPasswordsSeparate() {
+        val hp = ConnectionProtocol.MacHighPerformance
+        assertFalse(hp.accepts(listOf(NetworkCapability.TCP_STREAM)))
+        assertFalse(hp.accepts(listOf(NetworkCapability.UDP_DATAGRAMS)))
+        assertTrue(hp.accepts(NetworkCapability.entries))
+        val c = org.scrctl.android.gui.ui.library.parseQuickHp("user@192.168.0.2")!!
+        assertTrue(c.isHp)
+        assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user:secret@192.168.0.2"))
+        assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user@203.0.113.5"))
+        assertNull(org.scrctl.android.gui.ui.library.parseQuickHp("user@192.168.0.2:22"))
+        val item = JSONObject()
+        item.putProtocolFields(c.copy(vncPassword = "ignored", hpPassword = "sample", proxmoxPassword = "ignored"))
+        assertEquals("sample", item.getString("hpPassword"))
+        assertFalse(item.has("vncPassword"))
+        assertFalse(item.has("proxmoxPassword"))
+        assertFalse(JSONObject().apply { putProtocolFields(c) }.has("hpPassword"))
+    }
+
     private val remote = Connection(name = "Example", host = "desktop.invalid",
         protocol = ConnectionProtocol.SpiceTls, tunnelId = "shared")
 

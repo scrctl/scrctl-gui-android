@@ -15,7 +15,7 @@ enum class ConnectionAccent {
 }
 
 enum class ConnectionProtocol {
-    Vnc, SpiceTls, Proxmox, Unsupported;
+    Vnc, SpiceTls, Proxmox, MacHighPerformance, Unsupported;
 
     companion object {
         fun fromStored(value: String): ConnectionProtocol =
@@ -58,7 +58,11 @@ data class Connection(
     val proxmoxFingerprint: String? = null,
     val proxmoxPassword: String = "",
     val tunnelId: String? = null,
+    val hpSize: String = "1080p",
+    val hpPassword: String = "",
+    val hpTunnelRevision: String? = null,
 ) {
+    val isHp: Boolean get() = protocol == ConnectionProtocol.MacHighPerformance
     val isProxmox: Boolean get() = protocol == ConnectionProtocol.Proxmox
     val isSpice: Boolean get() = isProxmox || protocol == ConnectionProtocol.SpiceTls
 
@@ -69,6 +73,7 @@ data class Connection(
 
     val address: String
         get() = when {
+            isHp -> "Mac HP · $host"
             isProxmox -> "PVE · VM $proxmoxVmId · $host:$port"
             isSpice -> "SPICE TLS · $host:$port"
             else -> "$host:$port"
@@ -89,6 +94,8 @@ internal fun looksLikeSpiceCa(text: String): Boolean {
 
 internal fun Connection.sameEndpoint(other: Connection): Boolean =
     protocol == other.protocol && port == other.port &&
+        (!isHp || (username == other.username && tunnelId == other.tunnelId &&
+            hpTunnelRevision == other.hpTunnelRevision)) &&
         (!isProxmox || (proxmoxVmId == other.proxmoxVmId && username == other.username &&
             tunnelId == other.tunnelId && proxmoxFingerprint == other.proxmoxFingerprint)) &&
         host.trim().removeSuffix(".").equals(other.host.trim().removeSuffix("."), ignoreCase = true)
@@ -134,3 +141,15 @@ data class SshCredentials(
         const val DEFAULT_SSH_PORT = 22
     }
 }
+
+internal fun privateMacAddress(value: String): Boolean {
+    val octets = value.split('.').map {
+        val v = it.toIntOrNull() ?: return false
+        if (it != v.toString() || v !in 0..255) return false
+        v
+    }
+    return octets.size == 4 && (octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) ||
+        (octets[0] == 192 && octets[1] == 168))
+}
+
+internal fun validHpField(value: String) = value.isNotBlank() && '\u0000' !in value && value.toByteArray().size <= 63

@@ -51,7 +51,13 @@ class ConnectionStore(
         if (current.any { it.id != tunnel.id && it.name.equals(tunnel.name, ignoreCase = true) }) return false
         if (_connections.value.any { it.tunnelId == tunnel.id && !it.protocol.accepts(tunnel.kind) }) return false
         val next = (current.filterNot { it.id == tunnel.id } + tunnel).sortedBy { it.name.lowercase() }
-        if (!persist(tunnels = next)) return false
+        val cards = _connections.value.map {
+            if (it.isHp && it.tunnelId == tunnel.id && it.hpTunnelRevision != tunnel.revision)
+                it.copy(hpPassword = "", hpTunnelRevision = tunnel.revision)
+            else it
+        }
+        if (!persist(cards, tunnels = next)) return false
+        _connections.value = cards
         _tunnels.value = next
         return true
     }
@@ -111,7 +117,13 @@ class ConnectionStore(
         if (source.isProxmox) return false
         val current = find(source.id) ?: _connections.value.matchingEndpoint(source) ?: source
         if (!current.sameEndpoint(source)) return false
-        val updated = current.copy(username = source.username, vncPassword = source.vncPassword)
+        val updated = if (source.isHp) {
+            if (find(source.id) == null || current.id != source.id ||
+                (source.tunnelId != null && _tunnels.value.none {
+                    it.id == source.tunnelId && it.revision == source.hpTunnelRevision
+                })) return false
+            current.copy(hpPassword = source.hpPassword)
+        } else current.copy(username = source.username, vncPassword = source.vncPassword)
         val next = _connections.value.toMutableList()
         val index = next.indexOfFirst { it.id == current.id }
         if (index >= 0) next[index] = updated else next.add(updated)
@@ -318,7 +330,10 @@ class ConnectionStore(
                             else -> Connection.DEFAULT_VNC_PORT
                         }),
                         username = item.optString("username"),
-                        vncPassword = if (protocol == ConnectionProtocol.Proxmox) "" else item.optString("vncPassword"),
+                        hpSize = if (item.optString("hpSize") == "720p") "720p" else "1080p",
+                        hpPassword = if (protocol == ConnectionProtocol.MacHighPerformance) item.optString("hpPassword") else "",
+                        hpTunnelRevision = item.optString("hpTunnelRevision").takeIf { it.isNotBlank() && protocol == ConnectionProtocol.MacHighPerformance },
+                        vncPassword = if (protocol == ConnectionProtocol.Proxmox || protocol == ConnectionProtocol.MacHighPerformance) "" else item.optString("vncPassword"),
                         wireGuardConfig = item.optString("wireGuardConfig").takeIf { it.isNotBlank() },
                         openVpnConfig = item.optString("openVpnConfig").takeIf { it.isNotBlank() },
                         quality = runCatching {
@@ -461,7 +476,11 @@ private fun sampleConnections(now: Long = System.currentTimeMillis()): List<Conn
 
 /** PVE accounts and console tickets never use the saved VNC/SPICE secret field. */
 internal fun JSONObject.putProtocolFields(connection: Connection) {
-    if (connection.isProxmox) {
+    if (connection.isHp) {
+        put("hpSize", connection.hpSize)
+        connection.hpTunnelRevision?.let { put("hpTunnelRevision", it) }
+        connection.hpPassword.takeIf(String::isNotEmpty)?.let { put("hpPassword", it) }
+    } else if (connection.isProxmox) {
         connection.proxmoxPassword.takeIf(String::isNotEmpty)?.let { put("proxmoxPassword", it) }
         connection.proxmoxVmId?.let { put("proxmoxVmId", it) }
         connection.proxmoxFingerprint?.let { put("proxmoxFingerprint", it) }
