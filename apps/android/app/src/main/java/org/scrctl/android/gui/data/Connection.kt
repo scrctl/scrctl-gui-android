@@ -56,12 +56,16 @@ data class Connection(
     val spiceCaPem: String? = null,
     val proxmoxVmId: Int? = null,
     val proxmoxFingerprint: String? = null,
+    val proxmoxPassword: String = "",
+    val tunnelId: String? = null,
 ) {
     val isProxmox: Boolean get() = protocol == ConnectionProtocol.Proxmox
     val isSpice: Boolean get() = isProxmox || protocol == ConnectionProtocol.SpiceTls
 
+    val hasInlineTunnel: Boolean
+        get() = ssh != null || !wireGuardConfig.isNullOrBlank() || !openVpnConfig.isNullOrBlank()
     val unsupportedSpiceTunnel: Boolean
-        get() = isSpice && (ssh != null || !wireGuardConfig.isNullOrBlank() || !openVpnConfig.isNullOrBlank())
+        get() = (isSpice || tunnelId != null) && hasInlineTunnel
 
     val address: String
         get() = when {
@@ -86,7 +90,7 @@ internal fun looksLikeSpiceCa(text: String): Boolean {
 internal fun Connection.sameEndpoint(other: Connection): Boolean =
     protocol == other.protocol && port == other.port &&
         (!isProxmox || (proxmoxVmId == other.proxmoxVmId && username == other.username &&
-            proxmoxFingerprint == other.proxmoxFingerprint)) &&
+            tunnelId == other.tunnelId && proxmoxFingerprint == other.proxmoxFingerprint)) &&
         host.trim().removeSuffix(".").equals(other.host.trim().removeSuffix("."), ignoreCase = true)
 
 /** A supplied account must match before using a saved server's password and tunnel. */

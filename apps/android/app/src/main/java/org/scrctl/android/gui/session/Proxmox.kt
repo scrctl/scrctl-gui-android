@@ -22,6 +22,8 @@ internal data class ProxmoxAccount(
     val port: Int,
     val username: String,
     val fingerprint: String? = null,
+    val tunnelId: String? = null,
+    val tunnelRevision: String? = null,
 ) {
     val valid: Boolean
         get() = host.isNotBlank() && !host.any { it.isWhitespace() || it in "/?#@" } &&
@@ -38,7 +40,7 @@ internal fun ProxmoxAccount.checkCertificate(observed: String?, editing: Boolean
 }
 
 internal val Connection.proxmoxAccount: ProxmoxAccount
-    get() = ProxmoxAccount(host, port, username, proxmoxFingerprint)
+    get() = ProxmoxAccount(host, port, username, proxmoxFingerprint, tunnelId)
 
 internal val Exception.proxmoxAuthenticationFailed: Boolean
     get() = this is SessionFailure.Session && kind == SessionFailureKind.AUTHENTICATION_FAILED
@@ -58,16 +60,20 @@ internal object ProxmoxSessions {
         if (clients.size > 8) clients.remove(clients.keys.first())?.close()
     }
 
-    suspend fun open(connection: Connection, closed: () -> Boolean = { false }): SpiceViewerFile = lock.withLock {
+    suspend fun open(connection: Connection, tunnelRevision: String? = null, closed: () -> Boolean = { false }): SpiceViewerFile = lock.withLock {
         // A detached window may have been closed while another held the login lock.
         currentCoroutineContext().ensureActive()
         if (closed()) throw CancellationException("Session closed")
-        val account = connection.proxmoxAccount
+        val account = connection.proxmoxAccount.copy(tunnelRevision = tunnelRevision)
+        require((account.tunnelId == null) == (tunnelRevision == null))
         val client = clients[account] ?: throw ProxmoxLoginRequired(expired = false)
         try {
             client.openConsole(checkNotNull(connection.proxmoxVmId).toUInt())
         } catch (error: SessionFailure.Session) {
-            if (!error.proxmoxAuthenticationFailed) throw error
+            if (!error.proxmoxAuthenticationFailed) {
+                if (account.tunnelId != null) clients.remove(account)?.close()
+                throw error
+            }
             clients.remove(account)?.close()
             throw ProxmoxLoginRequired(expired = true)
         }

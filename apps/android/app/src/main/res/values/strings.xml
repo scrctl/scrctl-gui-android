@@ -107,7 +107,7 @@
     <string name="spice_keyboard_unsupported">The SPICE keyboard cannot type some of these characters. If the guest agent supports text, use Send Text and paste it in the guest.</string>
     <string name="spice_send_text_hint">Send this text to the guest clipboard only. Paste it yourself in the guest.</string>
     <string name="spice_invalid_ca">Paste a PEM certificate without a private key, or leave blank for public CAs.</string>
-    <string name="spice_tunnel_unsupported">SPICE cannot use SSH, WireGuard or OpenVPN. To connect directly, switch to VNC in the editor and remove the tunnel first.</string>
+    <string name="spice_tunnel_unsupported">Tunnel unavailable or incompatible. Choose a compatible tunnel or connect directly.</string>
     <string name="spice_observe_hint">A view-only SPICE connection cannot switch to control until you reconnect with viewing restrictions off.</string>
     <string name="spice_file_open">Open SPICE file…</string>
     <string name="spice_file_invalid">Choose a valid TLS SPICE .vv file up to 256 KB.</string>
@@ -151,14 +151,14 @@
     <string name="editor_ssh_fingerprint">Host key SHA-256 (optional)</string>
     <string name="editor_ssh_fingerprint_help">Pins the SSH server key. Leave empty to accept the first key.</string>
     <string name="editor_wireguard_title">WireGuard</string>
-    <string name="editor_wireguard_description">Route VNC traffic through a userspace WireGuard tunnel. Import a wg-quick .conf file. SSH, WireGuard and OpenVPN are mutually exclusive.</string>
+    <string name="editor_wireguard_description">Import a wg-quick .conf file.</string>
     <string name="editor_wireguard_import">Import .conf file</string>
     <string name="editor_wireguard_loaded">Imported WireGuard config</string>
     <string name="editor_wireguard_remove">Remove</string>
     <string name="editor_wireguard_import_failed">Couldn’t read the file. Choose a UTF-8 .conf file under 64 KiB.</string>
     <string name="editor_wireguard_conflict">Turn off SSH and OpenVPN to use WireGuard.</string>
     <string name="editor_openvpn_title">OpenVPN</string>
-    <string name="editor_openvpn_description">Route VNC traffic through a userspace OpenVPN tunnel. Import an .ovpn profile with embedded certificates. SSH, WireGuard and OpenVPN are mutually exclusive.</string>
+    <string name="editor_openvpn_description">Import an .ovpn profile with embedded certificates.</string>
     <string name="editor_openvpn_import">Import .ovpn profile</string>
     <string name="editor_openvpn_loaded">Imported OpenVPN profile</string>
     <string name="editor_openvpn_remove">Remove</string>
@@ -489,4 +489,15 @@
     <string name="resolution_apply">Apply resolution</string>
     <string name="resolution_limits">Width 320–8192, height 200–8192. Up to 16,777,216 pixels.</string>
     <string name="resolution_unconfirmed">The server did not confirm the requested resolution.</string>
+    <string name="tunnels">Tunnels</string>
+    <string name="tunnel_direct">Direct connection</string>
+    <string name="tunnel_legacy">This connection only</string>
+    <string name="tunnel_missing">Unavailable tunnel</string>
+    <string name="tunnel_create">New tunnel…</string>
+    <string name="tunnel_selection">Tunnel · %1$s</string>
+    <string name="tunnel_failed">Could not save changes. Check the name and connections using this tunnel.</string>
+    <string name="tunnel_delete_confirm">Delete this tunnel and its saved settings?</string>
+    <string name="tunnel_empty">Create a tunnel to share it across connections.</string>
+    <string name="tunnel_host_help">Enter the SSH jump host.</string>
+    <string name="pve_encrypted">Saved with this connection using Android Keystore encryption. Clear the field to remove it.</string>
 </resources>

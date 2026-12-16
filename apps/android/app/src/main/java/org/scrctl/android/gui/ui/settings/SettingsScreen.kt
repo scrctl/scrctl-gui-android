@@ -80,7 +80,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    sshKeyCount: Int,
+    sshKeys: List<org.scrctl.android.gui.data.SshKey>,
     onThemeModeChange: (ThemeMode) -> Unit,
     onToolbarItemsChange: (List<SessionToolbarItem>) -> Unit,
     onDiscoverNearbyChange: (Boolean) -> Unit,
@@ -93,6 +93,10 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     ThemedSystemBarIcons()
+    var manageTunnels by remember { mutableStateOf(false) }
+    if (manageTunnels) {
+        org.scrctl.android.gui.ui.editor.TunnelManager(sshKeys) { manageTunnels = false }
+    }
     var editingToolbar by rememberSaveable { mutableStateOf(false) }
     if (editingToolbar) {
         SessionToolbarSettings(settings.toolbarItems, onToolbarItemsChange) { editingToolbar = false }
@@ -251,6 +255,13 @@ fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
             SectionHeader(stringResource(R.string.settings_security))
             SettingsCard {
+                Text(
+                    text = stringResource(R.string.tunnels),
+                    modifier = Modifier.fillMaxWidth().clickable { manageTunnels = true }.padding(16.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            SettingsCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -267,7 +278,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = stringResource(R.string.settings_ssh_keys_count, sshKeyCount),
+                            text = stringResource(R.string.settings_ssh_keys_count, sshKeys.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

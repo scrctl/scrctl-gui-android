@@ -107,7 +107,7 @@
     <string name="spice_keyboard_unsupported">SPICE 键盘无法输入其中部分字符。若来宾代理支持剪贴板，请使用「发送文本」后在远端手动粘贴。</string>
     <string name="spice_send_text_hint">确认后仅发送到来宾剪贴板，需在远端手动粘贴。</string>
     <string name="spice_invalid_ca">请粘贴不含私钥的 PEM 证书，或留空使用公共 CA。</string>
-    <string name="spice_tunnel_unsupported">SPICE 暂不支持 SSH、WireGuard 或 OpenVPN。若要直连，请先在编辑页切到 VNC 并移除隧道配置。</string>
+    <string name="spice_tunnel_unsupported">隧道不可用或不兼容。请选择其他隧道或直连。</string>
     <string name="spice_observe_hint">以仅观看模式启动 SPICE 后，本次连接不能切换为控制模式。</string>
     <string name="spice_file_open">打开 SPICE 文件…</string>
     <string name="spice_file_invalid">请选择不超过 256 KB 且支持 TLS 的 SPICE .vv 文件。</string>
@@ -151,14 +151,14 @@
     <string name="editor_ssh_fingerprint">主机密钥 SHA-256（可选）</string>
     <string name="editor_ssh_fingerprint_help">用于固定 SSH 服务器密钥；留空则接受首次密钥。</string>
     <string name="editor_wireguard_title">WireGuard</string>
-    <string name="editor_wireguard_description">通过用户态 WireGuard 隧道转发 VNC 流量。导入 wg-quick .conf 文件。SSH、WireGuard 与 OpenVPN 只能选择一种。</string>
+    <string name="editor_wireguard_description">导入 wg-quick .conf 配置文件。</string>
     <string name="editor_wireguard_import">导入 .conf 文件</string>
     <string name="editor_wireguard_loaded">已导入的 WireGuard 配置</string>
     <string name="editor_wireguard_remove">移除</string>
     <string name="editor_wireguard_import_failed">无法读取文件，请选择不超过 64 KiB 的 UTF-8 .conf 文件。</string>
     <string name="editor_wireguard_conflict">关闭 SSH 和 OpenVPN 后才能使用 WireGuard。</string>
     <string name="editor_openvpn_title">OpenVPN</string>
-    <string name="editor_openvpn_description">通过用户态 OpenVPN 隧道转发 VNC 流量。导入内嵌证书的 .ovpn 配置。SSH、WireGuard 与 OpenVPN 只能选择一种。</string>
+    <string name="editor_openvpn_description">导入内嵌证书的 .ovpn 配置文件。</string>
     <string name="editor_openvpn_import">导入 .ovpn 配置</string>
     <string name="editor_openvpn_loaded">已导入的 OpenVPN 配置</string>
     <string name="editor_openvpn_remove">移除</string>
@@ -487,4 +487,15 @@
     <string name="resolution_apply">应用分辨率</string>
     <string name="resolution_limits">宽度 320～8192，高度 200～8192，总像素不超过 16,777,216。</string>
     <string name="resolution_unconfirmed">服务器未确认新分辨率，请核对远端画面。</string>
+    <string name="tunnels">隧道</string>
+    <string name="tunnel_direct">直连</string>
+    <string name="tunnel_legacy">仅此连接</string>
+    <string name="tunnel_missing">隧道不可用</string>
+    <string name="tunnel_create">新建隧道…</string>
+    <string name="tunnel_selection">隧道 · %1$s</string>
+    <string name="tunnel_failed">无法保存更改。请检查名称和使用此隧道的连接。</string>
+    <string name="tunnel_delete_confirm">删除此隧道及其已保存的配置？</string>
+    <string name="tunnel_empty">新建隧道后，可在多个连接中选用。</string>
+    <string name="tunnel_host_help">请输入 SSH 跳板机地址。</string>
+    <string name="pve_encrypted">密码由 Android Keystore 加密保护。清空后保存即可移除。</string>
 </resources>

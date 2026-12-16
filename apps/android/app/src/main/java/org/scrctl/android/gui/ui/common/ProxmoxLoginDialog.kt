@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.scrctl.android.gui.R
@@ -33,6 +34,9 @@ import org.scrctl.android.gui.session.ProxmoxTrust
 import org.scrctl.android.gui.session.checkCertificate
 import org.scrctl.android.gui.session.proxmoxAuthenticationFailed
 import org.scrctl.android.gui.ui.editor.PasswordField
+import uniffi.rfb_ffi.NetworkRoute
+import org.scrctl.android.gui.session.openRoute
+import org.scrctl.android.gui.session.resolveTunnel
 import uniffi.rfb_ffi.ProxmoxClient
 import uniffi.rfb_ffi.ProxmoxMachine
 import uniffi.rfb_ffi.proxmoxCertificate
@@ -46,24 +50,35 @@ internal fun ProxmoxLoginDialog(
     account: ProxmoxAccount,
     onCancel: () -> Unit,
     expired: Boolean = false,
+    initialPassword: String = "",
     onAuthenticated: (() -> Unit)? = null,
-    onSelect: ((ProxmoxMachine, String?) -> Unit)? = null,
+    onSelect: ((ProxmoxMachine, String?, String) -> Unit)? = null,
 ) = key(account) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    var route by remember { mutableStateOf<NetworkRoute?>(null) }
     var step by remember { mutableStateOf(Step.Probe) }
     var fingerprint by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(if (expired) R.string.pve_expired else null) }
+    var acceptedPassword by remember { mutableStateOf("") }
     var machines by remember { mutableStateOf(emptyList<ProxmoxMachine>()) }
     var pending by remember { mutableStateOf<ProxmoxClient?>(null) }
 
     DisposableEffect(Unit) {
-        onDispose { pending?.close() }
+        onDispose { pending?.close(); route?.close() }
     }
 
     LaunchedEffect(Unit) {
         try {
-            fingerprint = proxmoxCertificate(account.host, account.port.toUShort()).ifEmpty { null }
+            val path = account.resolveTunnel(context)?.openRoute(context)
+            if (!isActive) {
+                path?.close()
+                return@LaunchedEffect
+            }
+            route = path
+            fingerprint = (if (path == null) proxmoxCertificate(account.host, account.port.toUShort())
+                else path.certificate(account.host, account.port.toUShort())).ifEmpty { null }
             step = when (account.checkCertificate(fingerprint, editing = onSelect != null)) {
                 ProxmoxTrust.Accepted -> Step.Password
                 ProxmoxTrust.Confirm -> Step.Confirm
@@ -89,7 +104,9 @@ internal fun ProxmoxLoginDialog(
         scope.launch {
             var client: ProxmoxClient? = null
             try {
-                val authenticated = proxmoxLogin(account.host, account.port.toUShort(), account.username, secret, fingerprint)
+                val authenticated = if (account.tunnelId != null) {
+                    checkNotNull(route).login(account.host, account.port.toUShort(), account.username, secret, fingerprint)
+                } else proxmoxLogin(account.host, account.port.toUShort(), account.username, secret, fingerprint)
                 client = authenticated
                 ensureActive()
                 if (onSelect != null) {
@@ -99,6 +116,7 @@ internal fun ProxmoxLoginDialog(
                         error = R.string.pve_empty
                         step = Step.Failed
                     } else {
+                        acceptedPassword = secret
                         pending = authenticated
                         client = null
                         step = Step.Select
@@ -123,6 +141,16 @@ internal fun ProxmoxLoginDialog(
         }
     }
 
+    // Auto-submit only after checking the exact saved certificate and route.
+    LaunchedEffect(step) {
+        if (step == Step.Password && error == null && initialPassword.isNotEmpty() &&
+            fingerprint == account.fingerprint
+        ) {
+            password = initialPassword
+            login()
+        }
+    }
+
     fun select(machine: ProxmoxMachine) {
         val client = pending ?: return
         if (step != Step.Select) return
@@ -130,7 +158,7 @@ internal fun ProxmoxLoginDialog(
         scope.launch {
             ProxmoxSessions.remember(account.copy(fingerprint = fingerprint), client)
             pending = null
-            onSelect?.invoke(machine, fingerprint)
+            onSelect?.invoke(machine, fingerprint, acceptedPassword)
         }
     }
 
@@ -165,7 +193,7 @@ internal fun ProxmoxLoginDialog(
                         value = password,
                         onValueChange = { password = it },
                         label = stringResource(R.string.pve_password),
-                        supportingText = stringResource(R.string.pve_memory_only),
+                        supportingText = stringResource(if (onSelect != null) R.string.pve_encrypted else R.string.pve_memory_only),
                     )
                     Step.Select -> machines.forEach { machine ->
                         TextButton(onClick = { select(machine) }, modifier = Modifier.fillMaxWidth()) {

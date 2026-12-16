@@ -1,10 +1,5 @@
 package org.scrctl.android.gui.ui.editor
 
-import android.content.Context
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,9 +31,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,13 +60,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.Connection
@@ -86,24 +76,22 @@ import org.scrctl.android.gui.data.ConnectionAccent
 import org.scrctl.android.gui.data.ConnectionGroup
 import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
-import org.scrctl.android.gui.data.SshAuthMode
 import org.scrctl.android.gui.session.ProxmoxAccount
 import org.scrctl.android.gui.session.proxmoxAccount
 import org.scrctl.android.gui.session.qualifiedProxmoxUser
 import org.scrctl.android.gui.ui.common.ProxmoxLoginDialog
 import org.scrctl.android.gui.ui.common.label
 import org.scrctl.android.gui.ui.common.summary
-import org.scrctl.android.gui.data.SshCredentials
 import org.scrctl.android.gui.data.SshKey
 import org.scrctl.android.gui.ui.theme.ThemedSystemBarIcons
 import org.scrctl.android.gui.ui.theme.autoAccent
 import org.scrctl.android.gui.ui.theme.gradient
 import org.scrctl.android.gui.ui.theme.labelRes
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import uniffi.rfb_ffi.validateOpenvpnProfile
 
+import androidx.compose.runtime.collectAsState
+import org.scrctl.android.gui.data.ConnectionStore
+import org.scrctl.android.gui.data.accepts
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ConnectionEditorScreen(
@@ -188,113 +176,18 @@ fun ConnectionEditorScreen(
     }
     var groupId by rememberSaveable(editorKey) { mutableStateOf(seed?.groupId) }
     var groupMenuExpanded by remember { mutableStateOf(false) }
-    var sshEnabled by rememberSaveable(editorKey) { mutableStateOf(seed?.ssh != null) }
-    var sshHost by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.ssh?.host.orEmpty())
-    }
-    var sshUsername by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.ssh?.username.orEmpty())
-    }
-    var sshPassword by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.ssh?.password.orEmpty())
-    }
-    var sshPort by rememberSaveable(editorKey) {
-        mutableStateOf((seed?.ssh?.port ?: SshCredentials.DEFAULT_SSH_PORT).toString())
-    }
-    var sshFingerprint by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.ssh?.hostKeyFingerprint.orEmpty())
-    }
-    var sshAuthMode by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.ssh?.authMode ?: SshAuthMode.Password)
-    }
-    var sshKeyId by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.ssh?.keyId.orEmpty())
-    }
-    var wireGuardConfig by rememberSaveable(editorKey) {
-        mutableStateOf<String?>(seed?.wireGuardConfig)
-    }
-    var wireGuardFileName by rememberSaveable(editorKey) {
-        mutableStateOf<String?>(null)
-    }
-    var wireGuardImportFailed by remember { mutableStateOf(false) }
-    var openVpnConfig by rememberSaveable(editorKey) {
-        mutableStateOf<String?>(seed?.openVpnConfig)
-    }
-    var openVpnFileName by rememberSaveable(editorKey) {
-        mutableStateOf<String?>(null)
-    }
-    var openVpnSummary by rememberSaveable(editorKey) { mutableStateOf<String?>(null) }
-    var openVpnImportError by rememberSaveable(editorKey) { mutableStateOf<String?>(null) }
-    var keyMenuExpanded by remember { mutableStateOf(false) }
+    val library = ConnectionStore.shared(LocalContext.current)
+    val tunnels by library.tunnels.collectAsState()
+    var tunnelId by rememberSaveable(editorKey) { mutableStateOf(seed?.tunnelId) }
+    var keepInline by rememberSaveable(editorKey) { mutableStateOf(seed?.hasInlineTunnel == true) }
+    val selected = tunnels.singleOrNull { it.id == tunnelId }
+    val unsupportedTunnel = (keepInline && (spice || tunnelId != null)) ||
+        (tunnelId != null && (selected == null || !protocol.accepts(selected.kind)))
     var validate by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val wireGuardPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val text = withContext(Dispatchers.IO) { readWireGuardConfig(context, uri) }
-            if (text == null) {
-                wireGuardImportFailed = true
-            } else {
-                wireGuardConfig = text
-                wireGuardFileName = uri.lastPathSegment
-                    ?.substringAfterLast('/')
-                    ?.take(64)
-                    ?.takeIf { it.isNotBlank() }
-                wireGuardImportFailed = false
-            }
-        }
-    }
-
-    val openVpnPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val text = withContext(Dispatchers.IO) { readOpenVpnConfig(context, uri) }
-            if (text == null) {
-                openVpnImportError = context.getString(R.string.editor_openvpn_import_failed)
-                return@launch
-            }
-            val result = withContext(Dispatchers.IO) { runCatching { validateOpenvpnProfile(text) } }
-            result.fold(
-                onSuccess = {
-                    openVpnConfig = text
-                    openVpnFileName = uri.lastPathSegment
-                        ?.substringAfterLast('/')
-                        ?.take(64)
-                        ?.takeIf { it.isNotBlank() }
-                    openVpnImportError = null
-                },
-                onFailure = { error ->
-                    openVpnImportError = error.message
-                        ?.takeIf { it.isNotBlank() }
-                        ?: context.getString(R.string.editor_openvpn_import_failed)
-                },
-            )
-        }
-    }
-
-    LaunchedEffect(openVpnConfig) {
-        openVpnSummary = null
-        val text = openVpnConfig
-        if (text.isNullOrBlank()) return@LaunchedEffect
-        openVpnSummary = withContext(Dispatchers.IO) {
-            runCatching { validateOpenvpnProfile(text) }.getOrNull()?.let { summary ->
-                buildList {
-                    add(summary.remote)
-                    add(summary.proto)
-                    add(summary.cipher)
-                    summary.tlsWrap?.let(::add)
-                }.joinToString(" · ")
-            }
-        }
-    }
-
     val nameError = if (!pve && name.isBlank()) R.string.editor_error_required else null
     val hostError = when {
         host.isBlank() -> R.string.editor_error_required
@@ -307,64 +200,28 @@ fun ConnectionEditorScreen(
         portNumber == null || portNumber !in 1..65535 -> R.string.editor_error_port
         else -> null
     }
-    val sshUsernameError = if (sshEnabled && sshUsername.isBlank()) {
-        R.string.editor_error_required
-    } else {
-        null
-    }
-    val sshPortNumber = sshPort.toIntOrNull()
-    val sshPortError = if (sshEnabled && (sshPortNumber == null || sshPortNumber !in 1..65535)) {
-        R.string.editor_error_port
-    } else {
-        null
-    }
-    val selectedSshKey = sshKeys.firstOrNull { it.id == sshKeyId }
-    val sshKeyError = if (sshEnabled && sshAuthMode == SshAuthMode.PrivateKey && selectedSshKey == null) {
-        R.string.editor_ssh_key_required
-    } else {
-        null
-    }
-    val hasWireGuard = !wireGuardConfig.isNullOrBlank()
-    val hasOpenVpn = !openVpnConfig.isNullOrBlank()
-    val wireGuardConflict = hasWireGuard && (sshEnabled || hasOpenVpn)
-    val openVpnConflict = hasOpenVpn && (sshEnabled || hasWireGuard)
-    val spiceTunnel = spice && (sshEnabled || hasWireGuard || hasOpenVpn)
-    val tunnelConflict = wireGuardConflict || openVpnConflict || spiceTunnel
-
-    val account = ProxmoxAccount(host.trim(), portNumber ?: 0, qualifiedProxmoxUser(pveUser))
-    val savedVm = pveSeed?.takeIf { it.proxmoxAccount.copy(fingerprint = null) == account }
-    val canChoose = pve && account.valid && hostError == null && !tunnelConflict
+    val account = ProxmoxAccount(host.trim(), portNumber ?: 0, qualifiedProxmoxUser(pveUser),
+        tunnelId = tunnelId, tunnelRevision = selected?.revision)
+    val savedVm = pveSeed?.takeIf { it.proxmoxAccount.copy(fingerprint = null, tunnelRevision = selected?.revision) == account }
+    var pvePassword by remember(editorKey, account) { mutableStateOf(savedVm?.proxmoxPassword.orEmpty()) }
+    val canChoose = pve && account.valid && hostError == null && !unsupportedTunnel
     val needsVm = pve && savedVm?.proxmoxVmId == null
     fun save(vmId: Int?, machineName: String?, fingerprint: String?) {
         validate = true
-        if (tunnelConflict) {
+        if (unsupportedTunnel) {
             scope.launch {
                 snackbarHostState.showSnackbar(context.getString(
-                    if (spiceTunnel) R.string.spice_tunnel_unsupported else R.string.editor_tunnel_conflict,
+                    R.string.spice_tunnel_unsupported,
                 ))
             }
         }
         if (nameError == null && hostError == null && portError == null &&
-            sshUsernameError == null && sshPortError == null && sshKeyError == null &&
-            !tunnelConflict && !invalidCa && protocol != ConnectionProtocol.Unsupported &&
+            !unsupportedTunnel && !invalidCa && protocol != ConnectionProtocol.Unsupported &&
             (!pve || canChoose)
         ) {
             if (pve && vmId == null) {
                 choosingVm = true
                 return
-            }
-            val ssh = if (sshEnabled) {
-                SshCredentials(
-                    host = sshHost.trim(),
-                    username = sshUsername.trim(),
-                    password = if (sshAuthMode == SshAuthMode.Password) sshPassword else "",
-                    port = sshPortNumber ?: SshCredentials.DEFAULT_SSH_PORT,
-                    hostKeyFingerprint = sshFingerprint.trim(),
-                    authMode = sshAuthMode,
-                    keyId = if (sshAuthMode == SshAuthMode.PrivateKey) sshKeyId else "",
-                )
-            } else {
-                null
             }
             val draft = (connection ?: initialDraft ?: Connection(name = "", host = "")).copy(
                 name = name.trim().ifBlank { machineName.orEmpty().ifBlank { "VM $vmId" } },
@@ -396,9 +253,11 @@ fun ConnectionEditorScreen(
                 disconnectAction = disconnectAction.takeIf { it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
                 sharedClipboard = sharing,
                 groupId = groupId,
-                ssh = ssh,
-                wireGuardConfig = wireGuardConfig?.takeIf { it.isNotBlank() },
-                openVpnConfig = openVpnConfig?.takeIf { it.isNotBlank() },
+                tunnelId = tunnelId,
+                proxmoxPassword = if (pve) pvePassword else "",
+                ssh = seed?.ssh.takeIf { keepInline },
+                wireGuardConfig = seed?.wireGuardConfig.takeIf { keepInline },
+                openVpnConfig = seed?.openVpnConfig.takeIf { keepInline },
             )
             onSave(draft)
         }
@@ -406,9 +265,11 @@ fun ConnectionEditorScreen(
 
     if (choosingVm && canChoose) {
         ProxmoxLoginDialog(
-            account = savedVm?.proxmoxAccount ?: account,
+            account = account.copy(fingerprint = savedVm?.proxmoxFingerprint),
+            initialPassword = pvePassword,
             onCancel = { choosingVm = false },
-            onSelect = { machine, fingerprint ->
+            onSelect = { machine, fingerprint, savedPassword ->
+                pvePassword = savedPassword
                 choosingVm = false
                 save(machine.vmId.toInt(), machine.name, fingerprint)
             },
@@ -498,9 +359,13 @@ fun ConnectionEditorScreen(
                         label = { Text(stringResource(R.string.pve_title)) },
                     )
                 }
-                if (protocol == ConnectionProtocol.Unsupported || spiceTunnel) {
+                TunnelPicker(protocol, tunnels, tunnelId, keepInline, seed, sshKeys) { id, preserve ->
+                    tunnelId = id
+                    keepInline = preserve
+                }
+                if (protocol == ConnectionProtocol.Unsupported || unsupportedTunnel) {
                     Text(
-                        stringResource(if (spiceTunnel) R.string.spice_tunnel_unsupported else R.string.protocol_unsupported),
+                        stringResource(if (unsupportedTunnel) R.string.spice_tunnel_unsupported else R.string.protocol_unsupported),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -570,6 +435,12 @@ fun ConnectionEditorScreen(
                             }
                         },
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    )
+                    PasswordField(
+                        value = pvePassword,
+                        onValueChange = { pvePassword = it },
+                        label = stringResource(R.string.pve_password),
+                        supportingText = stringResource(R.string.pve_encrypted),
                     )
                     OutlinedButton(
                         onClick = { choosingVm = true },
@@ -933,343 +804,6 @@ fun ConnectionEditorScreen(
                     Spacer(Modifier.width(12.dp))
                     Switch(checked = sharing, onCheckedChange = null)
                 }
-                if (spice) {
-                    Spacer(Modifier.height(24.dp))
-                    return@Column
-                }
-
-
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = sshEnabled,
-                            role = Role.Switch,
-                            onValueChange = { sshEnabled = it },
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_ssh_toggle),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = stringResource(R.string.editor_ssh_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = sshEnabled, onCheckedChange = null)
-                }
-
-                AnimatedVisibility(visible = sshEnabled) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = sshHost,
-                            onValueChange = { sshHost = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.editor_ssh_host)) },
-                            singleLine = true,
-                            supportingText = {
-                                Text(stringResource(R.string.editor_ssh_host_help))
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        OutlinedTextField(
-                            value = sshUsername,
-                            onValueChange = { sshUsername = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.editor_ssh_username)) },
-                            singleLine = true,
-                            isError = validate && sshUsernameError != null,
-                            supportingText = if (validate && sshUsernameError != null) {
-                                { Text(stringResource(sshUsernameError)) }
-                            } else {
-                                null
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = sshAuthMode == SshAuthMode.Password,
-                                onClick = { sshAuthMode = SshAuthMode.Password },
-                                label = { Text(stringResource(R.string.editor_ssh_auth_password)) },
-                            )
-                            FilterChip(
-                                selected = sshAuthMode == SshAuthMode.PrivateKey,
-                                onClick = { sshAuthMode = SshAuthMode.PrivateKey },
-                                label = { Text(stringResource(R.string.editor_ssh_auth_key)) },
-                            )
-                        }
-                        if (sshAuthMode == SshAuthMode.Password) {
-                            PasswordField(
-                                value = sshPassword,
-                                onValueChange = { sshPassword = it },
-                                label = stringResource(R.string.editor_ssh_password),
-                                supportingText = stringResource(R.string.editor_ssh_password_optional),
-                            )
-                        } else {
-                            Box {
-                                OutlinedButton(
-                                    onClick = { keyMenuExpanded = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(selectedSshKey?.name ?: stringResource(R.string.editor_ssh_select_key))
-                                }
-                                DropdownMenu(
-                                    expanded = keyMenuExpanded,
-                                    onDismissRequest = { keyMenuExpanded = false },
-                                ) {
-                                    sshKeys.forEach { key ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    Text(key.name)
-                                                    Text(
-                                                        text = key.fingerprint,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
-                                            },
-                                            onClick = {
-                                                sshKeyId = key.id
-                                                keyMenuExpanded = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = stringResource(
-                                    if (sshKeys.isEmpty()) {
-                                        R.string.editor_ssh_no_keys
-                                    } else {
-                                        R.string.editor_ssh_manage_keys
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (validate && sshKeyError != null) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                        OutlinedTextField(
-                            value = sshPort,
-                            onValueChange = { sshPort = it.filter(Char::isDigit) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.editor_ssh_port)) },
-                            singleLine = true,
-                            isError = validate && sshPortError != null,
-                            supportingText = if (validate && sshPortError != null) {
-                                { Text(stringResource(sshPortError)) }
-                            } else {
-                                null
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        OutlinedTextField(
-                            value = sshFingerprint,
-                            onValueChange = { sshFingerprint = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.editor_ssh_fingerprint)) },
-                            singleLine = true,
-                            supportingText = {
-                                Text(stringResource(R.string.editor_ssh_fingerprint_help))
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Done,
-                            ),
-                        )
-                    }
-                }
-
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.editor_wireguard_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.editor_wireguard_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val selectedWireGuard = wireGuardConfig
-                    if (selectedWireGuard.isNullOrBlank()) {
-                        OutlinedButton(
-                            onClick = {
-                                wireGuardImportFailed = false
-                                wireGuardPicker.launch(arrayOf("*/*"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.editor_wireguard_import))
-                        }
-                    } else {
-                        val preview = wireGuardPreview(selectedWireGuard)
-                        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(top = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = wireGuardFileName
-                                            ?: stringResource(R.string.editor_wireguard_loaded),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (preview.isNotBlank()) {
-                                        Text(
-                                            text = preview,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 4,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                TextButton(
-                                    onClick = {
-                                        wireGuardConfig = null
-                                        wireGuardFileName = null
-                                        wireGuardImportFailed = false
-                                    },
-                                ) {
-                                    Text(stringResource(R.string.editor_wireguard_remove))
-                                }
-                            }
-                        }
-                    }
-                    if (wireGuardImportFailed) {
-                        Text(
-                            text = stringResource(R.string.editor_wireguard_import_failed),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    if (wireGuardConflict) {
-                        Text(
-                            text = stringResource(R.string.editor_wireguard_conflict),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.editor_openvpn_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.editor_openvpn_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val selectedOpenVpn = openVpnConfig
-                    if (selectedOpenVpn.isNullOrBlank()) {
-                        OutlinedButton(
-                            onClick = {
-                                openVpnImportError = null
-                                openVpnPicker.launch(arrayOf("*/*"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.editor_openvpn_import))
-                        }
-                    } else {
-                        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(top = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = openVpnFileName
-                                            ?: stringResource(R.string.editor_openvpn_loaded),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val summary = openVpnSummary
-                                    if (!summary.isNullOrBlank()) {
-                                        Text(
-                                            text = summary,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                TextButton(
-                                    onClick = {
-                                        openVpnConfig = null
-                                        openVpnFileName = null
-                                        openVpnSummary = null
-                                        openVpnImportError = null
-                                    },
-                                ) {
-                                    Text(stringResource(R.string.editor_openvpn_remove))
-                                }
-                            }
-                        }
-                    }
-                    openVpnImportError?.let { message ->
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    if (openVpnConflict) {
-                        Text(
-                            text = stringResource(R.string.editor_openvpn_conflict),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -1312,50 +846,4 @@ internal fun PasswordField(
         },
         supportingText = { Text(supportingText) },
     )
-}
-
-private const val WIREGUARD_CONFIG_MAX_BYTES = 64 * 1024
-
-/** Reads a picked wg-quick file; null when it is unreadable, empty, or over 64 KiB. */
-private fun readWireGuardConfig(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { stream ->
-        val bytes = ByteArray(WIREGUARD_CONFIG_MAX_BYTES + 1)
-        var total = 0
-        while (total < bytes.size) {
-            val count = stream.read(bytes, total, bytes.size - total)
-            if (count < 0) break
-            total += count
-        }
-        check(total <= WIREGUARD_CONFIG_MAX_BYTES) { "WireGuard config exceeds 64 KiB" }
-        String(bytes, 0, total, Charsets.UTF_8)
-    }
-}.getOrNull()?.takeIf { it.isNotBlank() }
-
-private const val OPENVPN_CONFIG_MAX_BYTES = 256 * 1024
-
-/** Reads a picked .ovpn profile; null when it is unreadable, empty, or over 256 KiB. */
-private fun readOpenVpnConfig(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { stream ->
-        val bytes = ByteArray(OPENVPN_CONFIG_MAX_BYTES + 1)
-        var total = 0
-        while (total < bytes.size) {
-            val count = stream.read(bytes, total, bytes.size - total)
-            if (count < 0) break
-            total += count
-        }
-        check(total <= OPENVPN_CONFIG_MAX_BYTES) { "OpenVPN profile exceeds 256 KiB" }
-        String(bytes, 0, total, Charsets.UTF_8)
-    }
-}.getOrNull()?.takeIf { it.isNotBlank() }
-
-/** A few non-secret lines so the selected config can be recognised later. */
-private fun wireGuardPreview(config: String): String {
-    val secretKeys = setOf("privatekey", "presharedkey")
-    return config.lineSequence()
-        .map(String::trim)
-        .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith(";") }
-        .filterNot { secretKeys.contains(it.substringBefore('=').trim().lowercase()) }
-        .take(4)
-        .joinToString("\n")
-        .take(240)
 }

@@ -111,7 +111,7 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
 
                 Route.Settings -> SettingsScreen(
                     settings = settings,
-                    sshKeyCount = sshKeys.size,
+                    sshKeys = sshKeys,
                     onThemeModeChange = viewModel::setThemeMode,
                     onToolbarItemsChange = viewModel::setToolbarItems,
                     onDiscoverNearbyChange = viewModel::setDiscoverNearby,

@@ -19,8 +19,10 @@ internal fun Connection.protocolError(): Int? = when {
 
 internal suspend fun <T> Connection.connectSpiceTls(
     viewOnly: Boolean,
+    routed: Boolean = false,
     connect: suspend (String, UShort, String, String?, Boolean) -> T,
 ): T {
     require(protocol == ConnectionProtocol.SpiceTls && protocolError() == null)
+    require((tunnelId != null) == routed)
     return connect(host, port.toUShort(), vncPassword, spiceCaPem?.trim()?.ifEmpty { null }, viewOnly)
 }

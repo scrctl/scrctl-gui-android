@@ -17,6 +17,9 @@ import org.scrctl.android.gui.data.ConnectionPreviewStore
 import org.scrctl.android.gui.data.FrameUpdateMode
 import org.scrctl.android.gui.data.FrameUpdatePolicy
 import org.scrctl.android.gui.data.QualityPreset
+import org.scrctl.android.gui.data.ConnectionStore
+import org.scrctl.android.gui.data.SshKeyStore
+import org.scrctl.android.gui.data.resolveTunnel
 import org.scrctl.android.gui.data.SshAuthMode
 import org.scrctl.android.gui.data.SshKey
 import java.nio.ByteBuffer
@@ -51,7 +54,6 @@ import uniffi.rfb_ffi.SessionConfig
 import uniffi.rfb_ffi.SessionFailure
 import uniffi.rfb_ffi.SessionFailureKind
 import uniffi.rfb_ffi.SpiceViewerFile
-import uniffi.rfb_ffi.SshAuthConfig
 import uniffi.rfb_ffi.SessionEvent as NativeEvent
 import uniffi.rfb_ffi.RemoteSession as NativeSession
 import uniffi.rfb_ffi.TransferEntry as NativeTransferEntry
@@ -265,8 +267,8 @@ internal class UniFfiRemoteSession(
         }
     }
 
-    private suspend fun requestProxmoxConsole(): SpiceViewerFile? = try {
-        ProxmoxSessions.open(connection, disposed::get)
+    private suspend fun requestProxmoxConsole(revision: String?): SpiceViewerFile? = try {
+        ProxmoxSessions.open(connection, revision, disposed::get)
     } catch (login: ProxmoxLoginRequired) {
         val challenge = if (login.expired) CredentialChallenge.Rejected else CredentialChallenge.MissingPassword
         if (!disposed.get()) _events.emit(SessionEvent.Failed(context.getString(R.string.pve_login), challenge))
@@ -289,30 +291,29 @@ internal class UniFfiRemoteSession(
         spiceLayoutAllowsResize = true // no layout received on this transport yet
         _events.emit(SessionEvent.Connecting)
 
-        // SPICE currently has its own direct TLS transport. Never bypass a saved tunnel.
         val errorRes = connection.protocolError()
         if (errorRes != null) {
             _events.emit(SessionEvent.Failed(context.getString(errorRes)))
             return
         }
 
-        val ssh = connection.ssh
-        val sshAuth = when {
-            ssh == null -> null
-            ssh.authMode == SshAuthMode.PrivateKey -> {
-                val key = sshKey
-                if (key == null) {
-                    _events.emit(
-                        SessionEvent.Failed(context.getString(R.string.session_error_ssh_key_missing)),
-                    )
-                    return
-                }
-                SshAuthConfig.PrivateKey(
-                    pem = key.privateKeyPem,
-                    passphrase = key.passphrase.ifBlank { null },
-                )
+        val tunnel = try {
+            connection.resolveTunnel(ConnectionStore.shared(context).tunnels.value).also {
+                require(it == null || viewer == null)
             }
-            else -> SshAuthConfig.Password(password = ssh.password)
+        } catch (_: IllegalArgumentException) {
+            _events.emit(SessionEvent.Failed(context.getString(R.string.spice_tunnel_unsupported)))
+            return
+        }
+        val ssh = if (spice) null else tunnel?.ssh ?: connection.ssh
+        val sshAuth = try {
+            ssh?.authentication(
+                if (tunnel != null && ssh.authMode == SshAuthMode.PrivateKey) SshKeyStore(context).find(ssh.keyId)
+                else sshKey,
+            )
+        } catch (_: IllegalArgumentException) {
+            _events.emit(SessionEvent.Failed(context.getString(R.string.session_error_ssh_key_missing)))
+            return
         }
         val config = if (spice) null else SessionConfig(
             host = connection.host,
@@ -323,9 +324,9 @@ internal class UniFfiRemoteSession(
             localCursor = true,
             quality = quality.jpegLevel,
             frameIntervalMs = 16u,
-            wireguardConfig = connection.wireGuardConfig,
-            wireguardDnsFallback = true,
-            openvpnConfig = connection.openVpnConfig,
+            wireguardConfig = tunnel?.wireGuardConfig ?: connection.wireGuardConfig,
+            wireguardDnsFallback = tunnel == null,
+            openvpnConfig = tunnel?.openVpnConfig ?: connection.openVpnConfig,
             sshHost = ssh?.let { it.host.ifBlank { connection.host } },
             sshPort = ssh?.let { it.port.toUShort() },
             sshUsername = ssh?.username?.ifBlank { null },
@@ -356,10 +357,15 @@ internal class UniFfiRemoteSession(
                         viewerConsumed = true
                         attempt.connectSpiceFile(viewer, spiceReadOnly)
                     }
-                    connection.isProxmox -> connectProxmoxConsole(disposed::get, ::requestProxmoxConsole) {
+                    connection.isProxmox -> connectProxmoxConsole(disposed::get, { requestProxmoxConsole(tunnel?.revision) }) {
                         attempt.connectSpiceFile(it, spiceReadOnly)
                     } ?: return
-                    else -> connection.connectSpiceTls(spiceReadOnly, attempt::connectSpice)
+                    tunnel != null -> tunnel.openRoute(context).use { route ->
+                        connection.connectSpiceTls(spiceReadOnly, routed = true) { host, port, ticket, ca, viewOnly ->
+                            attempt.connectSpiceVia(route, host, port, ticket, ca, viewOnly)
+                        }
+                    }
+                    else -> connection.connectSpiceTls(spiceReadOnly, connect = attempt::connectSpice)
                 }
             } else {
                 attempt.connect(checkNotNull(config), target)

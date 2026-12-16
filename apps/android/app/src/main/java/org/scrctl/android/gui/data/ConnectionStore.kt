@@ -42,6 +42,29 @@ class ConnectionStore(
         isSaved = { find(it) != null },
     )
 
+    private val _tunnels = MutableStateFlow(loaded?.tunnels.orEmpty())
+    internal val tunnels = _tunnels.asStateFlow()
+
+    @Synchronized
+    internal fun saveTunnel(tunnel: NetworkTunnel): Boolean {
+        val current = _tunnels.value
+        if (current.any { it.id != tunnel.id && it.name.equals(tunnel.name, ignoreCase = true) }) return false
+        if (_connections.value.any { it.tunnelId == tunnel.id && !it.protocol.accepts(tunnel.kind) }) return false
+        val next = (current.filterNot { it.id == tunnel.id } + tunnel).sortedBy { it.name.lowercase() }
+        if (!persist(tunnels = next)) return false
+        _tunnels.value = next
+        return true
+    }
+
+    @Synchronized
+    internal fun deleteTunnel(tunnel: NetworkTunnel): Boolean {
+        if (_connections.value.any { it.tunnelId == tunnel.id } || tunnel !in _tunnels.value) return false
+        val next = _tunnels.value - tunnel
+        if (!persist(tunnels = next)) return false
+        _tunnels.value = next
+        return true
+    }
+
     private var cursorModes = loaded?.cursorModes.orEmpty()
 
     private val _groups = MutableStateFlow(loaded?.groups.orEmpty())
@@ -202,8 +225,11 @@ class ConnectionStore(
         null
     }
 
-    private fun persist(connections: List<Connection> = _connections.value): Boolean = runCatching {
-        val payload = encrypt(encode(connections, _groups.value).toByteArray(Charsets.UTF_8))
+    private fun persist(
+        connections: List<Connection> = _connections.value,
+        tunnels: List<NetworkTunnel> = _tunnels.value,
+    ): Boolean = runCatching {
+        val payload = encrypt(encode(connections, _groups.value, tunnels).toByteArray(Charsets.UTF_8))
         val stream = file.startWrite()
         try {
             stream.write(payload)
@@ -217,6 +243,7 @@ class ConnectionStore(
     private fun encode(
         connections: List<Connection>,
         groups: List<ConnectionGroup>,
+        tunnels: List<NetworkTunnel>,
     ): String {
         val array = JSONArray()
         connections.forEach { connection ->
@@ -242,19 +269,8 @@ class ConnectionStore(
             connection.accent?.let { item.put("accent", it.name) }
             connection.wireGuardConfig?.let { item.put("wireGuardConfig", it) }
             connection.openVpnConfig?.let { item.put("openVpnConfig", it) }
-            connection.ssh?.let { ssh ->
-                item.put(
-                    "ssh",
-                    JSONObject()
-                        .put("host", ssh.host)
-                        .put("username", ssh.username)
-                        .put("password", ssh.password)
-                        .put("port", ssh.port)
-                        .put("hostKeyFingerprint", ssh.hostKeyFingerprint)
-                        .put("authMode", ssh.authMode.name)
-                        .put("keyId", ssh.keyId),
-                )
-            }
+            connection.ssh?.let { item.put("ssh", it.encode()) }
+            connection.tunnelId?.let { item.put("tunnelId", it) }
             connection.lastConnectedAt?.let { item.put("lastConnectedAt", it) }
             connection.groupId?.let { item.put("groupId", it) }
             array.put(item)
@@ -268,7 +284,8 @@ class ConnectionStore(
             )
         }
         return JSONObject()
-            .put("version", 2)
+            .put("version", 3)
+            .put("tunnels", JSONArray(tunnels.map { it.encode() }))
             .put("connections", array)
             .put("groups", groupArray)
             .put("cursorModes", JSONObject(cursorModes.mapValues { it.value.name }))
@@ -281,19 +298,7 @@ class ConnectionStore(
         val connections = buildList {
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
-                val ssh = item.optJSONObject("ssh")?.let {
-                    SshCredentials(
-                        host = it.optString("host"),
-                        username = it.optString("username"),
-                        password = it.optString("password"),
-                        port = it.optInt("port", SshCredentials.DEFAULT_SSH_PORT),
-                        hostKeyFingerprint = it.optString("hostKeyFingerprint"),
-                        authMode = runCatching {
-                            SshAuthMode.valueOf(it.optString("authMode", SshAuthMode.Password.name))
-                        }.getOrDefault(SshAuthMode.Password),
-                        keyId = it.optString("keyId"),
-                    )
-                }
+                val ssh = item.optJSONObject("ssh")?.toSshCredentials()
                 val protocol = ConnectionProtocol.fromStored(item.optString("protocol"))
                 add(
                     Connection(
@@ -334,6 +339,8 @@ class ConnectionStore(
                         // Legacy connections never granted automatic reads of local text.
                         sharedClipboard = item.optBoolean("sharedClipboard", false),
                         ssh = ssh,
+                        tunnelId = if (item.has("tunnelId")) item.getString("tunnelId") else null,
+                        proxmoxPassword = if (protocol == ConnectionProtocol.Proxmox) item.optString("proxmoxPassword") else "",
                         lastConnectedAt = if (item.has("lastConnectedAt") && !item.isNull("lastConnectedAt")) {
                             item.getLong("lastConnectedAt")
                         } else {
@@ -367,7 +374,9 @@ class ConnectionStore(
                 }
             }
         }
-        return StoredLibrary(connections = connections, groups = groups, cursorModes = cursorModes)
+        val tunnelItems = root.optJSONArray("tunnels") ?: JSONArray()
+        val tunnels = List(tunnelItems.length()) { NetworkTunnel.decode(tunnelItems.getJSONObject(it)) }
+        return StoredLibrary(tunnels = tunnels, connections = connections, groups = groups, cursorModes = cursorModes)
     }
 
     private fun secretKey(): SecretKey {
@@ -408,6 +417,7 @@ class ConnectionStore(
     }
 
     private data class StoredLibrary(
+        val tunnels: List<NetworkTunnel>,
         val connections: List<Connection>,
         val groups: List<ConnectionGroup>,
         val cursorModes: Map<String, SessionPointerMode>,
@@ -452,6 +462,7 @@ private fun sampleConnections(now: Long = System.currentTimeMillis()): List<Conn
 /** PVE accounts and console tickets never use the saved VNC/SPICE secret field. */
 internal fun JSONObject.putProtocolFields(connection: Connection) {
     if (connection.isProxmox) {
+        connection.proxmoxPassword.takeIf(String::isNotEmpty)?.let { put("proxmoxPassword", it) }
         connection.proxmoxVmId?.let { put("proxmoxVmId", it) }
         connection.proxmoxFingerprint?.let { put("proxmoxFingerprint", it) }
     } else {

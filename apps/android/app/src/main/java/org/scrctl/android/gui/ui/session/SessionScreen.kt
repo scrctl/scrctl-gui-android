@@ -1119,7 +1119,11 @@ fun SessionScreen(
 
     login.challenge?.let { required ->
         if (login.attempt.isProxmox) ProxmoxLoginDialog(
-            account = login.attempt.proxmoxAccount,
+            account = login.attempt.proxmoxAccount.copy(
+                tunnelRevision = org.scrctl.android.gui.data.ConnectionStore.shared(context)
+                    .tunnels.value.singleOrNull { it.id == login.attempt.tunnelId }?.revision,
+            ),
+            initialPassword = login.attempt.proxmoxPassword,
             expired = required == CredentialChallenge.Rejected,
             onCancel = exitSession,
             onAuthenticated = {
