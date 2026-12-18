@@ -1531,6 +1531,7 @@ fun SessionScreen(
         } else if (showControls) {
             SessionToolbar(
                 highPerformance = hp,
+                onRefreshPicture = { (session as? HpRemoteSession)?.refreshPicture() },
                 toolbarItems = toolbarItems,
                 spice = spice,
                 spiceReadOnly = spiceReadOnly,

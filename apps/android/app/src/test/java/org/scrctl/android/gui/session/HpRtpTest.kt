@@ -33,6 +33,21 @@ class HpRtpTest {
         assertFalse(lane.waiting)
     }
 
+    @Test fun manualRefreshDropsPartialPictureAndWaitsForIntactSync() {
+        lane.accept(parameters(1))
+        val first = lane.accept(packet(2, 2, 38, 1, 128))!!
+        lane.accept(packet(3, 3, 98, 1, 0x93, 128, last = false))
+        val generation = lane.generation
+        lane.lost()
+        assertEquals(generation + 1, lane.generation)
+        assertNull(lane.accept(packet(4, 3, 98, 1, 0x53, 1)))
+        assertNull(lane.accept(packet(5, 4, 2, 1, 128)))
+        assertTrue(lane.waiting)
+        val fresh = lane.accept(packet(6, 5, 38, 1, 128))!!
+        assertArrayEquals(first.config, fresh.config)
+        assertFalse(lane.waiting)
+    }
+
     @Test fun parametersAreOnlyInCodecConfig() {
         val combined = packet(1, 1, 96, 1, 0, 3, 64, 1, 9, 0, 3, 66, 1, 8,
             0, 3, 68, 1, 7, 0, 3, 38, 1, 128)

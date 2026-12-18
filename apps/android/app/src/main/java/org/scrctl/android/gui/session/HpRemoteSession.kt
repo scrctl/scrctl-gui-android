@@ -22,6 +22,11 @@ internal class HpRemoteSession(
     private var worker: Job? = null
     private var current: HpSession? = null
     private var ready = false
+    private val refresh = java.util.concurrent.atomic.AtomicBoolean()
+
+    fun refreshPicture() {
+        if (current != null) refresh.set(true)
+    }
     private var size = target.hpSize
     private val width get() = when (size) { "4k" -> 3840; "720p" -> 1280; else -> 1920 }
     private val height get() = width * 9 / 16
@@ -84,10 +89,11 @@ internal class HpRemoteSession(
                     check(tunnel == null || store.tunnels.value.contains(tunnel))
                     stage = HpStage.Login
                     val session = HpSession.openVia(target.host, size, target.username, target.hpPassword, route)
+                    refresh.set(false)
                     current = session
                     try {
                         withContext(Dispatchers.IO) {
-                            session.renderHp(surface, width, height) { shown ->
+                            session.renderHp(surface, width, height, refresh) { shown ->
                                 withContext(Dispatchers.Main.immediate) {
                                     ensureActive()
                                     if (!shown) releaseHeldInput()

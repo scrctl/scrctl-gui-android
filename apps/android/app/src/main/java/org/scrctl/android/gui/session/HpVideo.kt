@@ -5,6 +5,7 @@ import android.media.MediaFormat
 import android.os.SystemClock
 import android.view.Surface
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -14,7 +15,7 @@ import uniffi.rfb_ffi.HpEvent
 import uniffi.rfb_ffi.HpSession
 
 /** Feed Annex B access units to a surface decoder. Pixel buffers stay out of the JVM. */
-internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: Int, visible: suspend (Boolean) -> Unit) {
+internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: Int, refresh: AtomicBoolean, visible: suspend (Boolean) -> Unit) {
     val until = SystemClock.elapsedRealtime() + 35000
     var ready: HpEvent.Ready? = null
     while (ready == null) {
@@ -30,7 +31,7 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
     val start = ready
     if (start.tiled != (width == HpDesktop.WIDTH)) throw HpFailure(HpStage.Stream)
     if (width != HpDesktop.WIDTH) {
-        decodeHp(surface, width, height, null, start, null, visible)
+        decodeHp(surface, width, height, null, start, null, refresh, visible)
         return
     }
     check(height == HpDesktop.HEIGHT)
@@ -39,7 +40,7 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
             suspend fun tiled(name: String?) {
                 HpCompositor().use { gpu ->
                     val input = composeFrame { gpu.setup(surface) }
-                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, visible)
+                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, refresh, visible)
                 }
             }
             try {
@@ -84,7 +85,7 @@ private inline fun <T> composeFrame(block: () -> T): T = try {
 private data class StripOutput(val strip: Int, val stamp: Int)
 
 private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int, gpu: HpCompositor?,
-    start: HpEvent.Ready, preferred: String?,
+    start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean,
     visible: suspend (Boolean) -> Unit) {
     val pending = mutableMapOf<Long, StripOutput>()
     var pts = 0L
@@ -106,11 +107,16 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         val current = lane
         if (generation == current.generation) return
         generation = current.generation
-        if (software != null) {
-            software?.close()
-            software = null
-            config = null
-        }
+        // Abandon the old reference chain, even when the next IDR has identical CSD.
+        // Reconfigure lazily so repeated gaps do not create codecs while waiting.
+        val hadDecoder = config != null
+        codec?.release()
+        codec = null
+        software?.close()
+        software = null
+        config = null
+        if (hadDecoder && lane.waiting) feedbackDue = 0L
+        if (hadDecoder) android.util.Log.i("ScrctlHP", "Discarded HEVC references")
         pending.clear()
         composeFrame { gpu?.clear() }
         if (shown) {
@@ -122,6 +128,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
 
     suspend fun presented() {
         if (!shown && !lane.waiting) {
+            android.util.Log.i("ScrctlHP", "HEVC picture ready")
             shown = true
             visible(true)
         }
@@ -162,6 +169,12 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
     try {
         while (surface.isValid) {
             currentCoroutineContext().ensureActive()
+            if (refresh.getAndSet(false)) {
+                lane.lost()
+                resetIfLost()
+                feedbackDue = 0L
+                android.util.Log.i("ScrctlHP", "Manual picture refresh")
+            }
             val poll = SystemClock.elapsedRealtime() < pollingUntil
             val event = nextEvent(if (poll) 5u else 75u) ?: throw HpFailure(HpStage.Closed)
             val now = SystemClock.elapsedRealtime()
@@ -237,8 +250,10 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
             resetIfLost()
             if (lane.waiting || gpu?.complete == false) {
                 if (now >= feedbackDue) {
-                    if (!submit(byteArrayOf(4, 0, 0, 0, 0, 0, 0, 0))) throw HpFailure(HpStage.Closed)
-                    feedbackDue = now + 500
+                    // A full Core command queue is transient. A closed session ends nextEvent.
+                    val sent = submit(byteArrayOf(4, 0, 0, 0, 0, 0, 0, 0))
+                    feedbackDue = now + if (sent) 500 else 75
+                    if (sent && lane.waiting) android.util.Log.d("ScrctlHP", "Requested key frame")
                 }
             }
             drain()

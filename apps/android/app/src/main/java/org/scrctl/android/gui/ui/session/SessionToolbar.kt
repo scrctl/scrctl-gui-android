@@ -98,6 +98,7 @@ private data class SessionAction(
 @Composable
 internal fun SessionToolbar(
     highPerformance: Boolean = false,
+    onRefreshPicture: () -> Unit,
     toolbarItems: List<SessionToolbarItem>,
     spice: Boolean,
     spiceReadOnly: Boolean,
@@ -260,6 +261,11 @@ internal fun SessionToolbar(
                     stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
                     if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
                     onClick = onToggleFullscreen,
+                ))
+                if (highPerformance) add(SessionAction(
+                    stringResource(R.string.hp_refresh_picture),
+                    enabled = connected,
+                    onClick = onRefreshPicture,
                 ))
                 if (spice && audioSupported) add(SessionAction(
                     stringResource(R.string.spice_playback),

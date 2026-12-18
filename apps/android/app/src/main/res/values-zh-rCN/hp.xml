@@ -23,4 +23,5 @@
     <string name="hp_stale">连接或隧道已更改，请重新打开连接。</string>
     <string name="hp_input">发送按键（美式键盘）</string>
     <string name="hp_send">发送</string>
+    <string name="hp_refresh_picture">刷新画面</string>
 </resources>
