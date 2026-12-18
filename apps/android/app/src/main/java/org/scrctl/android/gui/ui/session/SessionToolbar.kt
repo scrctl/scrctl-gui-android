@@ -107,6 +107,8 @@ internal fun SessionToolbar(
     observing: Boolean,
     onObserveModeChange: (Boolean) -> Unit,
     pointerMode: SessionPointerMode,
+    scrollSettings: HpScrollSettings,
+    onScrollSettings: (HpScrollSettings) -> Unit,
     onPointerModeSelected: (SessionPointerMode) -> Unit,
     resolutionBlock: Int?,
     onResolution: () -> Unit,
@@ -178,6 +180,21 @@ internal fun SessionToolbar(
             SessionAction(stringResource(command.title), onClick = { onCommand(command) })
         },
     )
+    val scrollActions = if (!highPerformance) emptyList() else buildList {
+        add(SessionAction(stringResource(R.string.hp_scroll), dividerBefore = true, sectionHeader = true))
+        for (speed in HpScrollSpeed.entries) {
+            val label = when (speed) {
+                HpScrollSpeed.Slow -> R.string.hp_scroll_slow
+                HpScrollSpeed.Normal -> R.string.hp_scroll_normal
+                HpScrollSpeed.Fast -> R.string.hp_scroll_fast
+            }
+            add(SessionAction(stringResource(label), checked = speed == scrollSettings.speed,
+                onClick = { onScrollSettings(scrollSettings.copy(speed = speed)) }))
+        }
+        add(SessionAction(stringResource(R.string.hp_scroll_accelerate),
+            checked = scrollSettings.accelerate,
+            onClick = { onScrollSettings(scrollSettings.copy(accelerate = !scrollSettings.accelerate)) }))
+    }
     val actions = buildMap {
         if (!observing) {
             put(SessionToolbarItem.Pointer, SessionAction(
@@ -191,7 +208,7 @@ internal fun SessionToolbar(
                         checked = mode == pointerMode,
                         onClick = { onPointerModeSelected(mode) },
                     )
-                },
+                } + scrollActions,
             ))
         }
         if (displays.size > 1 || selectedDisplayId != null) {

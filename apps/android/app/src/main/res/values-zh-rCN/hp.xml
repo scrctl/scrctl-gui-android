@@ -28,4 +28,9 @@
     <string name="hp_input">发送按键（美式键盘）</string>
     <string name="hp_send">发送</string>
     <string name="hp_refresh_picture">刷新画面</string>
+    <string name="hp_scroll">双指滚动</string>
+    <string name="hp_scroll_slow">慢速</string>
+    <string name="hp_scroll_normal">标准</string>
+    <string name="hp_scroll_fast">快速</string>
+    <string name="hp_scroll_accelerate">快滑加速</string>
 </resources>

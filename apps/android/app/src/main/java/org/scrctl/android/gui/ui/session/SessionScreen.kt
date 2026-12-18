@@ -185,6 +185,16 @@ fun SessionScreen(
 ) {
     val hp = connection.isHp
     val context = LocalContext.current
+    val scrollPrefs = remember(context, hp) {
+        if (hp) context.getSharedPreferences("hp_scroll", android.content.Context.MODE_PRIVATE) else null
+    }
+    var hpScrollSettings by remember(scrollPrefs) {
+        val speed = scrollPrefs?.getString("speed", null)
+        mutableStateOf(HpScrollSettings(
+            HpScrollSpeed.entries.firstOrNull { it.name == speed } ?: HpScrollSpeed.Normal,
+            scrollPrefs?.getBoolean("accelerate", true) ?: true,
+        ))
+    }
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
     val toolbarUpdates = remember(settings) { settings.observeToolbarItems() }
     val toolbarItems by toolbarUpdates.collectAsStateWithLifecycle(initialValue = settings.load().toolbarItems)
@@ -1446,7 +1456,7 @@ fun SessionScreen(
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
                     touchSession, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
-                    observing || frame == null, isAppleRemote, desktopScreens, selectedDisplayId,
+                    observing || frame == null, isAppleRemote, hpScrollSettings, desktopScreens, selectedDisplayId,
                     screenSizePx, bandSizePx, minimumZoom, maximumZoom,
                     scope, pointerMemory, taps, twoFingerTaps, trackPointer,
                     onWheelPosition = { cursorPosition = it },
@@ -1583,6 +1593,11 @@ fun SessionScreen(
                 showDiagnostics = showDiagnostics,
                 onToggleDiagnostics = { showDiagnostics = !showDiagnostics },
                 pointerMode = pointerMode,
+                scrollSettings = hpScrollSettings,
+                onScrollSettings = {
+                    hpScrollSettings = it
+                    scrollPrefs?.edit()?.putString("speed", it.speed.name)?.putBoolean("accelerate", it.accelerate)?.apply()
+                },
                 onPointerModeSelected = selectPointerMode,
                 vertical = verticalToolbar,
                 // A pending request disables the menu only. Keep its response handler active.

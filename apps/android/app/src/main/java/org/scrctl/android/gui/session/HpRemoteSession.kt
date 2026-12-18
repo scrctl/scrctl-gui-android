@@ -181,6 +181,9 @@ internal class HpRemoteSession(
 
     override fun sendWheel(x: Int, y: Int, step: WheelStep) = pointer(x, y, step.stepsX, step.stepsY)
 
+    internal fun sendScroll(x: Int, y: Int, dx: Int, dy: Int) =
+        pointer(x, y, dx.coerceIn(-32, 32), dy.coerceIn(-32, 32))
+
     private fun pointer(x: Int, y: Int, dx: Int, dy: Int) {
         if (x !in 0 until width || y !in 0 until height) return
         input(byteArrayOf(1, buttons.toByte(), (x shr 8).toByte(), x.toByte(),

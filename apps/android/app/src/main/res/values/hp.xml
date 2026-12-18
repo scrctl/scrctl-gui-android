@@ -28,4 +28,9 @@
     <string name="hp_input">Send keystrokes (US keyboard)</string>
     <string name="hp_send">Send</string>
     <string name="hp_refresh_picture">Refresh picture</string>
+    <string name="hp_scroll">Two-finger scrolling</string>
+    <string name="hp_scroll_slow">Slow</string>
+    <string name="hp_scroll_normal">Standard</string>
+    <string name="hp_scroll_fast">Fast</string>
+    <string name="hp_scroll_accelerate">Accelerate fast swipes</string>
 </resources>

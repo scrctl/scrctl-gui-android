@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.scrctl.android.gui.data.SessionPointerMode
 import org.scrctl.android.gui.session.DisplayScreen
+import org.scrctl.android.gui.session.HpRemoteSession
 import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.WheelStep
 import org.scrctl.android.gui.session.sendChord
@@ -42,6 +43,7 @@ internal fun Modifier.remoteTouchInput(
     zoomEnabled: Boolean,
     observing: Boolean,
     appleRemote: Boolean,
+    hpScrollSettings: HpScrollSettings,
     displays: List<DisplayScreen>,
     selectedDisplayId: Int?,
     screenSizePx: IntSize,
@@ -58,7 +60,7 @@ internal fun Modifier.remoteTouchInput(
     onToggleChrome: () -> Unit,
 ): Modifier = pointerInput(
     session, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled, observing,
-    screenSizePx, bandSizePx, minimumZoom, maximumZoom, appleRemote, displays, selectedDisplayId,
+    screenSizePx, bandSizePx, minimumZoom, maximumZoom, appleRemote, hpScrollSettings, displays, selectedDisplayId,
 ) {
     val trackpadMode = pointerMode == SessionPointerMode.Trackpad
     val hybridMode = pointerMode == SessionPointerMode.Hybrid
@@ -196,6 +198,7 @@ internal fun Modifier.remoteTouchInput(
         var multiTouchStartSpan = Offset.Zero
         var multiTouchZoom = 1f
         var scrollAccum = Offset.Zero
+        var hpScroll: HpScroll? = null
         var threeFinger = false
         var multiTouchMoved = false
         var multiTouchTapCandidate = false
@@ -344,7 +347,7 @@ internal fun Modifier.remoteTouchInput(
             }
         }
 
-        fun scrollBy(delta: Offset) {
+        fun scrollBy(delta: Offset, time: Long) {
             val (x, y) = if (trackpadMode) trackpadTarget()
                 else pointerMemory.resolve(remoteWidth, remoteHeight)
             val wheelTarget = IntOffset(x, y)
@@ -352,6 +355,13 @@ internal fun Modifier.remoteTouchInput(
                 baseWheelStep, appleRemote, IntSize(remoteWidth, remoteHeight),
                 displays, selectedDisplayId, wheelTarget,
             )
+            if (session is HpRemoteSession) {
+                hpScroll?.move(delta.x, delta.y, time, density, wheelStep) { dx, dy ->
+                    onWheelPosition(wheelTarget)
+                    session.sendScroll(x, y, dx, dy)
+                }
+                return
+            }
             scrollAccum += delta
             var steps = 0
             val maxSteps = if (appleRemote) MAX_APPLE_WHEEL_STEPS_PER_EVENT else MAX_WHEEL_STEPS_PER_EVENT
@@ -548,6 +558,7 @@ internal fun Modifier.remoteTouchInput(
                     multiTouchStartZoom = viewport.zoom
                     multiTouchStartPan = viewport.pan
                     multiTouchStartCentroid = centroidNow
+                    if (session is HpRemoteSession) hpScroll = HpScroll(hpScrollSettings, event.changes.first().uptimeMillis)
                     multiTouchStartSpan = pressed[1].position - pressed[0].position
                     multiTouchZoom = 1f
                     scrollAccum = Offset.Zero
@@ -625,7 +636,7 @@ internal fun Modifier.remoteTouchInput(
                             holdTouches = 0
                             mode = GestureMode.Scroll
                             scrollAccum = Offset.Zero
-                            if (appleRemote) scrollBy(translation)
+                            if (appleRemote) scrollBy(translation, event.changes.first().uptimeMillis)
                         }
                         event.changes.forEach { it.consume() }
                         continue
@@ -645,7 +656,7 @@ internal fun Modifier.remoteTouchInput(
                             }
                         }
 
-                        scrollBy(panChange)
+                        scrollBy(panChange, event.changes.first().uptimeMillis)
                         event.changes.forEach { it.consume() }
                         continue
                     }
