@@ -33,4 +33,7 @@
     <string name="hp_scroll_normal">Standard</string>
     <string name="hp_scroll_fast">Fast</string>
     <string name="hp_scroll_accelerate">Accelerate fast swipes</string>
+    <string name="gesture_controls">Controls</string>
+    <string name="gesture_pointer">Pointer speed</string>
+    <string name="gesture_scope">Applies to all sessions on this device. Pointer speed affects trackpad movement only.</string>
 </resources>

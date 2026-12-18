@@ -33,4 +33,7 @@
     <string name="hp_scroll_normal">标准</string>
     <string name="hp_scroll_fast">快速</string>
     <string name="hp_scroll_accelerate">快滑加速</string>
+    <string name="gesture_controls">控制</string>
+    <string name="gesture_pointer">指针速度</string>
+    <string name="gesture_scope">适用于本机所有支持的会话。指针速度只影响触控板移动。</string>
 </resources>

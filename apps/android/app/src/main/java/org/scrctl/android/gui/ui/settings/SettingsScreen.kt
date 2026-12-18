@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.BuildConfig
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.AppSettings
+import org.scrctl.android.gui.ui.session.GestureControls
+import org.scrctl.android.gui.ui.session.rememberGestureSettings
 import org.scrctl.android.gui.data.FrameRenderer
 import org.scrctl.android.gui.data.SessionToolbarItem
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -229,6 +231,12 @@ fun SettingsScreen(
                 }
             }
 
+            Spacer(Modifier.height(4.dp))
+            SectionHeader(stringResource(R.string.gesture_controls))
+            SettingsCard {
+                var gestures by rememberGestureSettings()
+                Column(Modifier.padding(16.dp)) { GestureControls(gestures) { gestures = it } }
+            }
             Spacer(Modifier.height(4.dp))
             SectionHeader(stringResource(R.string.settings_frame_renderer))
             SettingsCard {

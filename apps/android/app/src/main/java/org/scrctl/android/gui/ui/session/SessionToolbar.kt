@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -107,8 +110,8 @@ internal fun SessionToolbar(
     observing: Boolean,
     onObserveModeChange: (Boolean) -> Unit,
     pointerMode: SessionPointerMode,
-    scrollSettings: HpScrollSettings,
-    onScrollSettings: (HpScrollSettings) -> Unit,
+    scrollSettings: GestureSettings,
+    onScrollSettings: (GestureSettings) -> Unit,
     onPointerModeSelected: (SessionPointerMode) -> Unit,
     resolutionBlock: Int?,
     onResolution: () -> Unit,
@@ -180,21 +183,20 @@ internal fun SessionToolbar(
             SessionAction(stringResource(command.title), onClick = { onCommand(command) })
         },
     )
-    val scrollActions = buildList<SessionAction> {
-        if (!highPerformance || observing || !connected) return@buildList
-        add(SessionAction(stringResource(R.string.hp_scroll), dividerBefore = true, sectionHeader = true))
-        for (speed in HpScrollSpeed.entries) {
-            val label = when (speed) {
-                HpScrollSpeed.Slow -> R.string.hp_scroll_slow
-                HpScrollSpeed.Normal -> R.string.hp_scroll_normal
-                HpScrollSpeed.Fast -> R.string.hp_scroll_fast
-            }
-            add(SessionAction(stringResource(label), checked = speed == scrollSettings.speed,
-                onClick = { onScrollSettings(scrollSettings.copy(speed = speed)) }))
-        }
-        add(SessionAction(stringResource(R.string.hp_scroll_accelerate),
-            checked = scrollSettings.accelerate,
-            onClick = { onScrollSettings(scrollSettings.copy(accelerate = !scrollSettings.accelerate)) }))
+    var showControls by remember { mutableStateOf(false) }
+    if (showControls && !observing && connected) {
+        AlertDialog(
+            onDismissRequest = { showControls = false },
+            title = { Text(stringResource(R.string.gesture_controls)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    GestureControls(scrollSettings, onScrollSettings)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showControls = false }) { Text(stringResource(android.R.string.ok)) }
+            },
+        )
     }
     val actions = buildMap {
         if (!observing) {
@@ -287,7 +289,9 @@ internal fun SessionToolbar(
                     enabled = connected,
                     onClick = onRefreshPicture,
                 ))
-                addAll(scrollActions)
+                if (connected && !observing) add(SessionAction(
+                    stringResource(R.string.gesture_controls), onClick = { showControls = true },
+                ))
                 if (spice && audioSupported) add(SessionAction(
                     stringResource(R.string.spice_playback),
                     checked = playAudio,
@@ -295,7 +299,6 @@ internal fun SessionToolbar(
                     onClick = onTogglePlayback,
                 ))
                 add(SessionAction(stringResource(R.string.session_info), checked = showTraffic,
-                    dividerBefore = scrollActions.isNotEmpty(),
                     enabled = connected, onClick = onTraffic))
                 if (!spice && !highPerformance) add(SessionAction(
                     stringResource(R.string.session_debug_info),

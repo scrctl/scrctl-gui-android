@@ -43,7 +43,7 @@ internal fun Modifier.remoteTouchInput(
     zoomEnabled: Boolean,
     observing: Boolean,
     appleRemote: Boolean,
-    hpScrollSettings: HpScrollSettings,
+    gestureSettings: GestureSettings,
     displays: List<DisplayScreen>,
     selectedDisplayId: Int?,
     screenSizePx: IntSize,
@@ -60,7 +60,7 @@ internal fun Modifier.remoteTouchInput(
     onToggleChrome: () -> Unit,
 ): Modifier = pointerInput(
     session, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled, observing,
-    screenSizePx, bandSizePx, minimumZoom, maximumZoom, appleRemote, hpScrollSettings, displays, selectedDisplayId,
+    screenSizePx, bandSizePx, minimumZoom, maximumZoom, appleRemote, gestureSettings, displays, selectedDisplayId,
 ) {
     val trackpadMode = pointerMode == SessionPointerMode.Trackpad
     val hybridMode = pointerMode == SessionPointerMode.Hybrid
@@ -188,6 +188,8 @@ internal fun Modifier.remoteTouchInput(
         var last = start
         var lastTouch = down.position
         val downTime = down.uptimeMillis
+        val pointerMotion = GestureMotion(gestureSettings, downTime)
+        fun adjusted(delta: Offset, time: Long) = delta * pointerMotion.gain(delta.x, delta.y, time, density, pointer = true)
         var tapEndedAt = downTime
 
         // Two-finger state: a pinch is anchored at the touch
@@ -198,7 +200,7 @@ internal fun Modifier.remoteTouchInput(
         var multiTouchStartSpan = Offset.Zero
         var multiTouchZoom = 1f
         var scrollAccum = Offset.Zero
-        var hpScroll: HpScroll? = null
+        var scrollMotion: GestureMotion? = null
         var threeFinger = false
         var multiTouchMoved = false
         var multiTouchTapCandidate = false
@@ -225,10 +227,10 @@ internal fun Modifier.remoteTouchInput(
         var threeFingerSwipe: SwipeDirection? = null
         var threeFingerStart = Offset.Zero
 
-        fun movePress(position: Offset) {
+        fun movePress(position: Offset, time: Long) {
             currentCentroid = position
             if (trackpadMode) {
-                pressTarget = moveTrackpad(position - lastTouch)
+                pressTarget = moveTrackpad(adjusted(position - lastTouch, time))
                 lastTouch = position
             } else {
                 pressTarget = remotePoint(
@@ -356,13 +358,13 @@ internal fun Modifier.remoteTouchInput(
                 displays, selectedDisplayId, wheelTarget,
             )
             if (session is HpRemoteSession) {
-                hpScroll?.move(delta.x, delta.y, time, density, wheelStep) { dx, dy ->
+                scrollMotion?.move(delta.x, delta.y, time, density, wheelStep) { dx, dy ->
                     onWheelPosition(wheelTarget)
                     session.sendScroll(x, y, dx, dy)
                 }
                 return
             }
-            scrollAccum += delta
+            scrollAccum += delta * (scrollMotion?.gain(delta.x, delta.y, time, density) ?: 1f)
             var steps = 0
             val maxSteps = if (appleRemote) MAX_APPLE_WHEEL_STEPS_PER_EVENT else MAX_WHEEL_STEPS_PER_EVENT
             while (steps < maxSteps) {
@@ -395,6 +397,7 @@ internal fun Modifier.remoteTouchInput(
                 }
                 steps++
             }
+            if (steps == maxSteps) scrollAccum = Offset(scrollAccum.x % wheelStep, scrollAccum.y % wheelStep)
         }
 
         fun scheduleTwoFingerTap(position: Offset) {
@@ -508,7 +511,7 @@ internal fun Modifier.remoteTouchInput(
                     if (!wasTransforming && !touchSetChanged && !holdChanged && finger != null && finger.previousPressed) {
                         val delta = finger.position - finger.previousPosition
                         if (delta != Offset.Zero) {
-                            pressTarget = moveTrackpad(delta, followsCursor = trackpadMode)
+                            pressTarget = moveTrackpad(adjusted(delta, event.changes.first().uptimeMillis), followsCursor = trackpadMode)
                             session.sendPointer(pressTarget.first, pressTarget.second, pressButton)
                             trackPointer(pressTarget.first, pressTarget.second)
                         }
@@ -533,7 +536,7 @@ internal fun Modifier.remoteTouchInput(
                 } / pressed.size.toFloat()
                 currentCentroid = centroidNow
                 if (pressActive) {
-                    movePress(centroidNow)
+                    movePress(centroidNow, event.changes.first().uptimeMillis)
                     event.changes.forEach { it.consume() }
                     continue
                 }
@@ -558,7 +561,7 @@ internal fun Modifier.remoteTouchInput(
                     multiTouchStartZoom = viewport.zoom
                     multiTouchStartPan = viewport.pan
                     multiTouchStartCentroid = centroidNow
-                    if (session is HpRemoteSession) hpScroll = HpScroll(hpScrollSettings, event.changes.first().uptimeMillis)
+                    scrollMotion = GestureMotion(gestureSettings, event.changes.first().uptimeMillis)
                     multiTouchStartSpan = pressed[1].position - pressed[0].position
                     multiTouchZoom = 1f
                     scrollAccum = Offset.Zero
@@ -689,7 +692,7 @@ internal fun Modifier.remoteTouchInput(
             currentTouches = 1
             currentCentroid = change.position
             if (pressActive) {
-                movePress(change.position)
+                movePress(change.position, change.uptimeMillis)
                 change.consume()
                 continue
             }
@@ -726,7 +729,7 @@ internal fun Modifier.remoteTouchInput(
             } else if (mode == GestureMode.Move) {
                 val delta = change.position - lastTouch
                 lastTouch = change.position
-                val (x, y) = moveTrackpad(delta)
+                val (x, y) = moveTrackpad(adjusted(delta, change.uptimeMillis))
                 trackPointer(x, y)
                 session.sendPointer(x, y, 0)
                 change.consume()
