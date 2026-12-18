@@ -93,6 +93,7 @@ private fun IphoneSession(
     val state by controller.state.collectAsStateWithLifecycle()
     val mirror = remember { AtomicReference<MirrorView?>() }
     var observing by rememberSaveable(device.id) { mutableStateOf(false) }
+    var showTraffic by remember(device.id) { mutableStateOf(false) }
     var fullscreen by rememberSaveable { mutableStateOf(true) }
     var controls by rememberSaveable { mutableStateOf(true) }
     var attempt by remember { mutableStateOf(0) }
@@ -139,9 +140,14 @@ private fun IphoneSession(
         } else if (!state.hasFrame) {
             CircularProgressIndicator()
         }
+        if (showTraffic && active && state.mirroring) {
+            org.scrctl.android.gui.ui.session.TrafficPanel(controller, true,
+                Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(8.dp), controller::trafficBytes)
+        }
         val dock = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp)
         if (controls) {
             MirrorSessionToolbar(
+                showTraffic = showTraffic, onTraffic = { showTraffic = !showTraffic },
                 items = toolbarItems,
                 observing = observing,
                 onToggleObserve = {

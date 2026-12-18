@@ -86,6 +86,7 @@ interface RemoteSession {
 
     fun setFrameDiagnosticsEnabled(enabled: Boolean) = Unit
 
+    fun trafficBytes(): Pair<Long, Long>? = null
     fun frameDiagnostics(): FrameDiagnostics? = null
 
     /**

@@ -270,6 +270,7 @@ fun SessionScreen(
     var clipboardDraft by remember(session) { mutableStateOf<String?>(null) }
     val showClipboardDialog = clipboardDraft != null
     var isFullscreen by rememberSaveable { mutableStateOf(true) }
+    var showTraffic by remember(session) { mutableStateOf(false) }
     var showDiagnostics by remember(session) { mutableStateOf(false) }
     val presentationMeter = if (showDiagnostics && status == SessionStatus.Connected) {
         rememberFrameSubmissionMeter(view, session)
@@ -1498,8 +1499,11 @@ fun SessionScreen(
             )
         }
 
-        if (showDiagnostics && status == SessionStatus.Connected) {
-            SessionDiagnosticsPanel(session, presentationMeter, Modifier.align(Alignment.TopStart).padding(8.dp))
+        if ((showDiagnostics || showTraffic) && status == SessionStatus.Connected && foreground) {
+            Column(Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                if (showTraffic) TrafficPanel(session, false, Modifier.padding(bottom = 4.dp), session::trafficBytes)
+                if (showDiagnostics) SessionDiagnosticsPanel(session, presentationMeter, Modifier)
+            }
         }
 
         val transferLabels = listOfNotNull(uploadLabel, downloadLabel)
@@ -1575,6 +1579,7 @@ fun SessionScreen(
                 changingFrameMode = changingFrameMode,
                 onFrameUpdatePolicySelected = selectFrameUpdatePolicy,
                 isFullscreen = isFullscreen,
+                showTraffic = showTraffic, onTraffic = { showTraffic = !showTraffic },
                 showDiagnostics = showDiagnostics,
                 onToggleDiagnostics = { showDiagnostics = !showDiagnostics },
                 pointerMode = pointerMode,

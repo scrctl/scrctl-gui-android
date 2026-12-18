@@ -958,6 +958,8 @@ internal class UniFfiRemoteSession(
         }
     }
 
+    override fun trafficBytes() = session?.trafficTotals()?.let { it.received.toLong() to it.sent.toLong() }
+
     override fun setFrameDiagnosticsEnabled(enabled: Boolean) {
         session?.let { runCatching { it.setFrameDiagnosticsEnabled(enabled) } }
     }

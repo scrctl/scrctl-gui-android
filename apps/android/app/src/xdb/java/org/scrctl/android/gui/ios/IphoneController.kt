@@ -70,12 +70,16 @@ internal class IphoneController(private val context: Context) {
         mutableState.value = mutableState.value.copy(message = context.getString(org.scrctl.android.gui.R.string.iphone_prepared))
     }
 
+    @Volatile private var trafficSession: IosSession? = null
+    fun trafficBytes() = trafficSession?.let { it.serviceReceived().toLong() to it.serviceSent().toLong() }
+
     suspend fun mirror(device: NearbyDevice.Iphone, onFrame: (VideoFrame) -> Boolean) = operation { _, port ->
         input.clear()
         val pixels = MirrorPixels()
         IosSession.open(port, device.udid, IosTransport.WIFI, true).use { session ->
             var failure: Throwable? = null
             try {
+                trafficSession = session
                 mutableState.value = mutableState.value.copy(mirroring = true, busy = false)
                 var serial = 0uL
                 while (true) {
@@ -91,6 +95,7 @@ internal class IphoneController(private val context: Context) {
                 failure = error
                 throw error
             } finally {
+                trafficSession = null
                 input.clear()
                 try {
                     session.shutdown()

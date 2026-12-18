@@ -128,6 +128,8 @@ internal fun SessionToolbar(
     changingFrameMode: Boolean,
     onFrameUpdatePolicySelected: (FrameUpdatePolicy) -> Unit,
     isFullscreen: Boolean,
+    showTraffic: Boolean,
+    onTraffic: () -> Unit,
     showDiagnostics: Boolean,
     onToggleDiagnostics: () -> Unit,
     onKeyboard: () -> Unit,
@@ -273,6 +275,8 @@ internal fun SessionToolbar(
                     enabled = connected,
                     onClick = onTogglePlayback,
                 ))
+                add(SessionAction(stringResource(R.string.session_info), checked = showTraffic,
+                    enabled = connected, onClick = onTraffic))
                 if (!spice && !highPerformance) add(SessionAction(
                     stringResource(R.string.session_debug_info),
                     checked = showDiagnostics,
@@ -346,6 +350,8 @@ internal fun SessionToolbar(
 
 @Composable
 internal fun MirrorSessionToolbar(
+    showTraffic: Boolean,
+    onTraffic: () -> Unit,
     items: List<SessionToolbarItem>,
     observing: Boolean,
     onToggleObserve: () -> Unit,
@@ -361,9 +367,12 @@ internal fun MirrorSessionToolbar(
             Icons.Outlined.Visibility, checked = observing, onClick = onToggleObserve,
         ),
         SessionToolbarItem.DisplayOptions to SessionAction(
-            stringResource(if (fullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
-            if (fullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-            onClick = onToggleFullscreen,
+            stringResource(R.string.session_display_options),
+            Icons.Outlined.Monitor,
+            submenu = listOf(
+                SessionAction(stringResource(if (fullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen), onClick = onToggleFullscreen),
+                SessionAction(stringResource(R.string.session_info), checked = showTraffic, onClick = onTraffic),
+            ),
         ),
         SessionToolbarItem.Hide to SessionAction(
             stringResource(R.string.session_hide_controls), Icons.Filled.KeyboardArrowDown, onClick = onHide,

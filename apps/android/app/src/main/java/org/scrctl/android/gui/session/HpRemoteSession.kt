@@ -152,6 +152,8 @@ internal class HpRemoteSession(
         observing = enabled
     }
 
+    override fun trafficBytes() = current?.trafficTotals()?.let { it.received.toLong() to it.sent.toLong() }
+
     fun pasteCommit(text: String): Boolean {
         val record = hpPasteRecord(text) ?: return false
         return ready && !observing && buttons == 0 && current?.submit(record) == true

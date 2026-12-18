@@ -163,3 +163,44 @@ private fun byteSize(bytes: Double, format: NumberFormat): String = when {
 private fun DiagnosticLine(label: Int, value: String) {
     Text("${stringResource(label)}  ${value}", style = MaterialTheme.typography.labelSmall)
 }
+
+internal fun trafficRate(current: Long, before: Long?, elapsed: Long): Long? {
+    if (before == null || current < before || elapsed <= 0) return null
+    return ((current - before) * 1000.0 / elapsed).toLong()
+}
+
+@Composable
+internal fun TrafficPanel(owner: Any, local: Boolean, modifier: Modifier, read: () -> Pair<Long, Long>?) {
+    val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
+    fun size(value: Long?): String {
+        if (value == null) return "—"
+        val units = listOf("B", "KiB", "MiB", "GiB", "TiB")
+        var n = value.toDouble()
+        var i = 0
+        while (n >= 1024 && i < units.lastIndex) { n /= 1024; i++ }
+        return format.format(n) + " " + units[i]
+    }
+    var lines by remember(owner) { mutableStateOf("") }
+    LaunchedEffect(owner) {
+        var last: Pair<Long, Long>? = null
+        var then = 0L
+        while (isActive) {
+            val now = SystemClock.elapsedRealtime()
+            val totals = runCatching { read() }.getOrNull()
+            fun line(arrow: String, value: Long, old: Long?) =
+                "$arrow ${size(trafficRate(value, old, now - then))}/s   Σ ${size(value)}"
+            lines = if (totals == null) "" else line("↓", totals.first, last?.first) +
+                "\n" + line("↑", totals.second, last?.second)
+            last = totals
+            then = now
+            delay(1000)
+        }
+    }
+    if (lines.isNotEmpty()) Surface(modifier = modifier, shape = RoundedCornerShape(10.dp),
+        color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+        contentColor = androidx.compose.ui.graphics.Color.White) {
+        Text((if (local) stringResource(R.string.xdb_local_data) + "\n" else "") + lines,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelSmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
+}

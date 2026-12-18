@@ -1,0 +1,4 @@
+<resources>
+    <string name="session_info">Connection info</string>
+    <string name="xdb_local_data">XDB local service</string>
+</resources>
