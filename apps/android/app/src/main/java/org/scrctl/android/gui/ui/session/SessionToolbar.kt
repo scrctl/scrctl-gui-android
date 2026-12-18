@@ -180,7 +180,8 @@ internal fun SessionToolbar(
             SessionAction(stringResource(command.title), onClick = { onCommand(command) })
         },
     )
-    val scrollActions = if (!highPerformance) emptyList() else buildList {
+    val scrollActions = buildList<SessionAction> {
+        if (!highPerformance || observing || !connected) return@buildList
         add(SessionAction(stringResource(R.string.hp_scroll), dividerBefore = true, sectionHeader = true))
         for (speed in HpScrollSpeed.entries) {
             val label = when (speed) {
@@ -208,7 +209,7 @@ internal fun SessionToolbar(
                         checked = mode == pointerMode,
                         onClick = { onPointerModeSelected(mode) },
                     )
-                } + scrollActions,
+                },
             ))
         }
         if (displays.size > 1 || selectedDisplayId != null) {
@@ -286,6 +287,7 @@ internal fun SessionToolbar(
                     enabled = connected,
                     onClick = onRefreshPicture,
                 ))
+                addAll(scrollActions)
                 if (spice && audioSupported) add(SessionAction(
                     stringResource(R.string.spice_playback),
                     checked = playAudio,
@@ -293,6 +295,7 @@ internal fun SessionToolbar(
                     onClick = onTogglePlayback,
                 ))
                 add(SessionAction(stringResource(R.string.session_info), checked = showTraffic,
+                    dividerBefore = scrollActions.isNotEmpty(),
                     enabled = connected, onClick = onTraffic))
                 if (!spice && !highPerformance) add(SessionAction(
                     stringResource(R.string.session_debug_info),
