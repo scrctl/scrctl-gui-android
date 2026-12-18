@@ -56,6 +56,15 @@ class HpRtpTest {
         assertArrayEquals(byteArrayOf(0,0,0,1,38,1,128.toByte()), frame.bytes)
     }
 
+    @Test fun remoteInputSourceUsesBalancedControlSpace() {
+        val keys = HpKeys()
+        val events = mutableListOf<Pair<Int, Int>>()
+        sendChord(' '.code, listOf(0xffe3)) { symbol, down ->
+            keys.send(symbol, down) { events.add(it[3].toInt() to it[1].toInt()) }
+        }
+        assertEquals(listOf(59 to 1, 49 to 1, 49 to 0, 59 to 0), events)
+    }
+
     @Test fun sharedKeyboardMapsChordsAndPunctuation() {
         val keys = HpKeys()
         val events = mutableListOf<Pair<Byte, Byte>>()

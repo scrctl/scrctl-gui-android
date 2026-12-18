@@ -17,7 +17,8 @@
     <string name="hp_error_timeout">Connected to the Mac, but no complete %1$s frame arrived in time.</string>
     <string name="hp_once_1080">Use 1080p this time</string>
     <string name="hp_reenter">Enter password again</string>
-    <string name="hp_key_unsupported">Mac High Performance currently supports US keyboard characters only.</string>
+    <string name="hp_key_unsupported">Use an English keyboard and switch the input source on the remote Mac to compose text.</string>
+    <string name="hp_switch_input">Switch Mac input source</string>
     <string name="hp_control">Control</string>
     <string name="hp_waiting">Waiting for the Mac display…</string>
     <string name="hp_stale">Connection or tunnel changed. Open the card again.</string>

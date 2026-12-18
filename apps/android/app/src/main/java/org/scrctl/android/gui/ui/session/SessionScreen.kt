@@ -1395,6 +1395,7 @@ fun SessionScreen(
 
         if (!observing) {
             HiddenKeyboardField(
+                remoteIME = hp,
                 enabled = keyboardActive,
                 focusRequester = focusRequester,
                 allowCommit = { text ->
@@ -1518,6 +1519,12 @@ fun SessionScreen(
 
         if (keyboardActive) {
             SessionKeyboardBar(
+                onSwitchInput = if (hp) ({
+                    modifiers = 0
+                    if (foreground && !observing && !isExiting && status == SessionStatus.Connected) {
+                        sendChord(' '.code, listOf(KEY_CONTROL), session::sendKey)
+                    }
+                }) else null,
                 modifiers = modifiers,
                 onToggleModifier = { flag -> modifiers = modifiers xor flag },
                 onKey = { keysym, _ -> sendKeysym(keysym) },
@@ -1819,6 +1826,7 @@ private fun ToolbarButton(
  */
 @Composable
 private fun HiddenKeyboardField(
+    remoteIME: Boolean,
     enabled: Boolean,
     focusRequester: FocusRequester,
     allowCommit: (String) -> Boolean,
@@ -1843,7 +1851,7 @@ private fun HiddenKeyboardField(
             .onFocusChanged { onFocusChange(it.isFocused) },
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.Transparent),
         keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Text,
+            keyboardType = if (remoteIME) KeyboardType.Ascii else KeyboardType.Text,
             imeAction = ImeAction.None,
             autoCorrectEnabled = false,
             showKeyboardOnFocus = true,
@@ -1855,6 +1863,7 @@ private fun HiddenKeyboardField(
 
 @Composable
 private fun SessionKeyboardBar(
+    onSwitchInput: (() -> Unit)?,
     modifiers: Int,
     onToggleModifier: (Int) -> Unit,
     onKey: (Int, String) -> Unit,
@@ -1890,6 +1899,9 @@ private fun SessionKeyboardBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                onSwitchInput?.let { switch ->
+                    AssistChip(onClick = switch, label = { Text(stringResource(R.string.hp_switch_input)) })
+                }
                 MODIFIER_KEYS.forEach { key ->
                     FilterChip(
                         selected = modifiers and key.flag != 0,

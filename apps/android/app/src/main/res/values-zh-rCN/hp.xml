@@ -17,7 +17,8 @@
     <string name="hp_error_timeout">已连接到 Mac，等待完整的 %1$s 画面超时。</string>
     <string name="hp_once_1080">本次改用 1080p</string>
     <string name="hp_reenter">重新输入密码</string>
-    <string name="hp_key_unsupported">Mac 高性能目前只支持美式键盘字符。</string>
+    <string name="hp_key_unsupported">请用手机英文键盘输入拼音，点「切换远端输入法」在 Mac 上选字。</string>
+    <string name="hp_switch_input">切换远端输入法</string>
     <string name="hp_control">控制</string>
     <string name="hp_waiting">正在等待 Mac 画面…</string>
     <string name="hp_stale">连接或隧道已更改，请重新打开连接。</string>
