@@ -87,6 +87,10 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
                         },
                         onAddConnection = { viewModel.navigate(Route.Editor(connectionId = null)) },
                         onEditConnection = { viewModel.navigate(Route.Editor(it.id)) },
+                        onCloneConnection = { source ->
+                            val name = context.getString(R.string.library_copy_name, source.name.ifBlank { source.host })
+                            viewModel.saveConnection(source.duplicate(name))
+                        },
                         onOpenSettings = { viewModel.navigate(Route.Settings) },
                         onQuickHp = { viewModel.openEndpoint(it) },
                         onQuickConnect = viewModel::quickConnect,

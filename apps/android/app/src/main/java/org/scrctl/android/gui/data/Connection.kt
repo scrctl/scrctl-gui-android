@@ -81,6 +81,18 @@ data class Connection(
     val hpPassword: String = "",
     val hpTunnelRevision: String? = null,
 ) {
+    // Keep the selected route, including legacy inline VPN profiles. Never reuse login passwords.
+    internal fun duplicate(copyName: String) = copy(
+        id = UUID.randomUUID().toString(),
+        name = copyName,
+        lastConnectedAt = null,
+        vncPassword = "",
+        proxmoxPassword = "",
+        hpPassword = "",
+        hpTunnelRevision = null,
+        ssh = ssh?.copy(password = ""),
+    )
+
     val isHp: Boolean get() = protocol.engine == Engine.MacHighPerformance
     val isProxmox: Boolean get() = protocol == ConnectionProtocol.Proxmox
     val isSpice: Boolean get() = protocol.engine == Engine.Spice

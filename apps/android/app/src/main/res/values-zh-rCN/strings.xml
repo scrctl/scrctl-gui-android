@@ -500,4 +500,6 @@
     <string name="pve_encrypted">密码由 Android Keystore 加密保护。清空后保存即可移除。</string>
     <string name="tunnel_convert">另存为共享隧道…</string>
     <string name="iphone_prepared">已准备好开发者镜像</string>
+    <string name="library_clone_connection">克隆连接</string>
+    <string name="library_copy_name">%1$s 副本</string>
 </resources>

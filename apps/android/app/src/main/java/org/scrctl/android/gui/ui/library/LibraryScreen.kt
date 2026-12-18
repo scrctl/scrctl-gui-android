@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Monitor
@@ -176,6 +177,7 @@ internal fun LibraryScreen(
     onOpenInNewWindow: (Connection) -> Unit,
     onAddConnection: () -> Unit,
     onEditConnection: (Connection) -> Unit,
+    onCloneConnection: (Connection) -> Unit,
     onOpenSettings: () -> Unit,
     onQuickHp: (Connection) -> Unit,
     onQuickConnect: (host: String, port: Int, username: String?) -> Unit,
@@ -512,6 +514,7 @@ internal fun LibraryScreen(
                                         { onConnectAsGuest(connection) }
                                     } else null,
                                     onEdit = { onEditConnection(connection) },
+                                    onClone = { onCloneConnection(connection) },
                                     onDelete = { requestDelete(connection) },
                                     onOpenInNewWindow = { onOpenInNewWindow(connection) },
                                     onMoveUp = if (manual && index > 0) {
@@ -548,6 +551,7 @@ internal fun LibraryScreen(
                                         { onConnectAsGuest(connection) }
                                     } else null,
                                     onEdit = { onEditConnection(connection) },
+                                    onClone = { onCloneConnection(connection) },
                                     onDelete = { requestDelete(connection) },
                                     onOpenInNewWindow = { onOpenInNewWindow(connection) },
                                     onMoveUp = if (manual && index > 0) {
@@ -992,6 +996,7 @@ private fun ConnectionCard(
     previewVersion: ConnectionPreviewStore.Version?,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    onClone: () -> Unit,
     onDelete: () -> Unit,
     onObserve: () -> Unit,
     onConnectAsGuest: (() -> Unit)?,
@@ -1119,6 +1124,14 @@ private fun ConnectionCard(
                 onEdit()
             },
         )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_clone_connection)) },
+            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+            onClick = {
+                menuExpanded = false
+                onClone()
+            },
+        )
         MoveMenuItems(
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
@@ -1142,6 +1155,7 @@ private fun ConnectionRow(
     connection: Connection,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    onClone: () -> Unit,
     onDelete: () -> Unit,
     onObserve: () -> Unit,
     onConnectAsGuest: (() -> Unit)?,
@@ -1251,6 +1265,14 @@ private fun ConnectionRow(
             onClick = {
                 menuExpanded = false
                 onEdit()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.library_clone_connection)) },
+            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+            onClick = {
+                menuExpanded = false
+                onClone()
             },
         )
         MoveMenuItems(

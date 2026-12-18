@@ -502,4 +502,6 @@
     <string name="pve_encrypted">Saved with this connection using Android Keystore encryption. Clear the field to remove it.</string>
     <string name="tunnel_convert">Save as shared tunnel…</string>
     <string name="iphone_prepared">Developer disk image prepared</string>
+    <string name="library_clone_connection">Clone connection</string>
+    <string name="library_copy_name">%1$s Copy</string>
 </resources>
