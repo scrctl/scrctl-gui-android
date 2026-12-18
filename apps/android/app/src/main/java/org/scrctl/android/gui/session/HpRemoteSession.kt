@@ -152,6 +152,11 @@ internal class HpRemoteSession(
         observing = enabled
     }
 
+    fun pasteCommit(text: String): Boolean {
+        val record = hpPasteRecord(text) ?: return false
+        return ready && !observing && buttons == 0 && current?.submit(record) == true
+    }
+
     private fun input(record: ByteArray) {
         val session = current ?: return
         if (ready && !observing && !session.submit(record)) session.disconnect()

@@ -17,7 +17,10 @@
     <string name="hp_error_timeout">已连接到 Mac，等待完整的 %1$s 画面超时。</string>
     <string name="hp_once_1080">本次改用 1080p</string>
     <string name="hp_reenter">重新输入密码</string>
-    <string name="hp_key_unsupported">请用手机英文键盘输入拼音，点「切换远端输入法」在 Mac 上选字。</string>
+    <string name="hp_local_ime">本地输入法</string>
+    <string name="hp_local_note">提交的文字会覆盖远端 Mac 剪贴板并自动粘贴。</string>
+    <string name="hp_commit_failed">文字未发送。请松开组合键或缩短文字后重试。</string>
+    <string name="hp_key_unsupported">请开启「本地输入法」发送中文，或用英文键盘在远端输入拼音。</string>
     <string name="hp_switch_input">切换远端输入法</string>
     <string name="hp_control">控制</string>
     <string name="hp_waiting">正在等待 Mac 画面…</string>

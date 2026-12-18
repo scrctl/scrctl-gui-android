@@ -280,6 +280,7 @@ fun SessionScreen(
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     var toolbarWidth by remember { mutableIntStateOf(0) }
+    var hpLocalIME by remember(session) { mutableStateOf(false) }
     var keyboardActive by remember { mutableStateOf(false) }
     var modifiers by remember { mutableIntStateOf(0) }
     var backgroundedAt by remember { mutableLongStateOf(0L) }
@@ -1395,12 +1396,19 @@ fun SessionScreen(
 
         if (!observing) {
             HiddenKeyboardField(
-                remoteIME = hp,
+                remoteIME = hp && !hpLocalIME,
                 enabled = keyboardActive,
                 focusRequester = focusRequester,
                 allowCommit = { text ->
                     when {
                         status != SessionStatus.Connected || isExiting || observing || !foreground -> false
+                        hp && hpLocalIME && text.isNotEmpty() && text !in listOf("\n", "\r", "\t") &&
+                            (modifiers == 0 || !supportsSpiceKeys(text)) -> {
+                            val sent = modifiers == 0 && (session as? HpRemoteSession)?.pasteCommit(text) == true
+                            modifiers = 0
+                            if (!sent) scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.hp_commit_failed)) }
+                            false
+                        }
                         hp && !supportsSpiceKeys(text) -> {
                             modifiers = 0
                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.hp_key_unsupported)) }
@@ -1519,7 +1527,15 @@ fun SessionScreen(
 
         if (keyboardActive) {
             SessionKeyboardBar(
-                onSwitchInput = if (hp) ({
+                localIME = hpLocalIME,
+                onToggleIME = if (hp) ({
+                    modifiers = 0
+                    hpLocalIME = !hpLocalIME
+                    if (hpLocalIME) scope.launch {
+                        snackbarHostState.showSnackbar(context.getString(R.string.hp_local_note))
+                    }
+                }) else null,
+                onSwitchInput = if (hp && !hpLocalIME) ({
                     modifiers = 0
                     if (foreground && !observing && !isExiting && status == SessionStatus.Connected) {
                         sendChord(' '.code, listOf(KEY_CONTROL), session::sendKey)
@@ -1835,7 +1851,7 @@ private fun HiddenKeyboardField(
     onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val buffer = remember(enabled) { RemoteKeyboardBuffer() }
+    val buffer = remember(enabled, remoteIME) { RemoteKeyboardBuffer() }
     val send by rememberUpdatedState(onCodePoint)
     val allow by rememberUpdatedState(allowCommit)
     LaunchedEffect(buffer) { if (enabled) buffer.forward({ allow(it) }) { send(it) } }
@@ -1863,6 +1879,8 @@ private fun HiddenKeyboardField(
 
 @Composable
 private fun SessionKeyboardBar(
+    localIME: Boolean,
+    onToggleIME: (() -> Unit)?,
     onSwitchInput: (() -> Unit)?,
     modifiers: Int,
     onToggleModifier: (Int) -> Unit,
@@ -1899,6 +1917,10 @@ private fun SessionKeyboardBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                onToggleIME?.let { toggle ->
+                    FilterChip(selected = localIME, onClick = toggle,
+                        label = { Text(stringResource(R.string.hp_local_ime)) })
+                }
                 onSwitchInput?.let { switch ->
                     AssistChip(onClick = switch, label = { Text(stringResource(R.string.hp_switch_input)) })
                 }

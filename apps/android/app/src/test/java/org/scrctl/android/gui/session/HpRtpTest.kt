@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HpRtpTest {
+    @Test fun localTextUsesOneBoundedUtf8Record() {
+        val text = "A中🍎"
+        assertArrayEquals(byteArrayOf(6,0,0,0,0,0,0,8) + text.toByteArray(), hpPasteRecord(text))
+        assertEquals(4096, hpPasteRecord("a".repeat(4088))!!.size)
+        assertNull(hpPasteRecord("中".repeat(1363)))
+        assertNull(hpPasteRecord("a\u0000b"))
+        assertNull(hpPasteRecord(""))
+    }
+
     private val lane = HpRtp(7u, 101u)
     private fun packet(seq: Int, ts: Int, vararg payload: Int, last: Boolean = true): ByteArray =
         byteArrayOf(0x80.toByte(), (if (last) 229 else 101).toByte(), (seq shr 8).toByte(), seq.toByte(),

@@ -36,3 +36,10 @@ internal class HpKeys {
         )
     }
 }
+
+internal fun hpPasteRecord(text: String): ByteArray? {
+    if (text.isEmpty() || text.length > 4088 || '\u0000' in text) return null
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    if (bytes.size > 4088 || bytes.toString(Charsets.UTF_8) != text) return null
+    return byteArrayOf(6, 0, 0, 0, 0, 0, (bytes.size shr 8).toByte(), bytes.size.toByte()) + bytes
+}
