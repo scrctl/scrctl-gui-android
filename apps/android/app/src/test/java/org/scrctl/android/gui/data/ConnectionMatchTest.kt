@@ -5,6 +5,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConnectionMatchTest {
+    @Test fun duplicateKeepsRouteAndClearsCredentials() {
+        val source = Connection(name = "Mac", host = "mac.local", username = "alice",
+            protocol = ConnectionProtocol.MacHighPerformance, hpSize = "4k",
+            hpPassword = "secret", lastConnectedAt = 42L, tunnelId = "vpn", hpTunnelRevision = "v2")
+        val copy = source.duplicate("Mac Copy")
+        org.junit.Assert.assertNotEquals(source.id, copy.id)
+        assertEquals(source.copy(id = copy.id, name = "Mac Copy", hpPassword = "", lastConnectedAt = null), copy)
+        assertEquals("secret", source.hpPassword)
+        val other = Connection(name = "Host", host = "office.local", vncPassword = "vnc",
+            proxmoxPassword = "pve", ssh = SshCredentials(username = "user", password = "ssh"))
+        val otherCopy = other.duplicate("Host Copy")
+        assertEquals("", otherCopy.vncPassword)
+        assertEquals("", otherCopy.proxmoxPassword)
+        assertEquals("", otherCopy.ssh?.password)
+    }
+
     @Test fun sourcesDoNotIntroduceExtraEngines() {
         assertEquals(Engine.Vnc, ConnectionProtocol.fromStored("").engine)
         assertEquals(Engine.MacHighPerformance, ConnectionProtocol.MacHighPerformance.engine)

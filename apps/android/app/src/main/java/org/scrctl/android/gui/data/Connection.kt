@@ -89,7 +89,6 @@ data class Connection(
         vncPassword = "",
         proxmoxPassword = "",
         hpPassword = "",
-        hpTunnelRevision = null,
         ssh = ssh?.copy(password = ""),
     )
 
