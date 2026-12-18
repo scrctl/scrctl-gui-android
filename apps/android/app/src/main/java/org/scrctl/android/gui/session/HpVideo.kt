@@ -90,6 +90,8 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
     val pending = mutableMapOf<Long, StripOutput>()
     var pts = 0L
     var generation = 0L
+    var inputTimeouts = 0L
+    var largestFrame = 0
     var lastOutput = 0L
     val info = MediaCodec.BufferInfo()
     var codec: MediaCodec? = null
@@ -116,7 +118,10 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         software = null
         config = null
         if (hadDecoder && lane.waiting) feedbackDue = 0L
-        if (hadDecoder) android.util.Log.i("ScrctlHP", "Discarded HEVC references")
+        if (hadDecoder) {
+            android.util.Log.i("ScrctlHP", "Discarded HEVC references: missingTotal=${lane.missingPackets} inputTimeouts=$inputTimeouts largestFrame=$largestFrame pending=${pending.size}")
+            largestFrame = 0
+        }
         pending.clear()
         composeFrame { gpu?.clear() }
         if (shown) {
@@ -186,6 +191,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                     val frame = stream.accept(event.packet)
                     resetIfLost()
                     if (frame != null) {
+                        largestFrame = maxOf(largestFrame, frame.bytes.size)
                         if (!frame.config.contentEquals(config)) {
                             check(frame.sync)
                             pending.clear()
@@ -225,7 +231,10 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                                 drain()
                             } while (SystemClock.elapsedRealtime() < until)
                         }
-                        if (native == null && index < 0) stream.lost() else {
+                        if (native == null && index < 0) {
+                            inputTimeouts++
+                            stream.lost()
+                        } else {
                             pts = maxOf(pts + 1, System.nanoTime() / 1000)
                             check(pending.size < 64)
                             pending[pts] = StripOutput(frame.strip, frame.desktop)

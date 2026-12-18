@@ -25,6 +25,8 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
     private var lastStrip = -1
     private var strip = -1
     private var nextOrder = -1
+    var missingPackets = 0L
+        private set
     var generation = 0L
         private set
     private var stamp: Int? = null
@@ -62,7 +64,10 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         next[lane] = (seq + 1) and 65535
         val time = int(4)
         if (time != stamp) lastStrip = -1
-        if (gap > 0) lost()
+        if (gap > 0) {
+            missingPackets += gap.toLong()
+            lost()
+        }
         if (time != stamp || strip != lane) {
             expire()
             if (lane <= lastStrip || (time == stamp && lane < strip)) return reject()

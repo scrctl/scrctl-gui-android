@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HpRtpTest {
+    @Test fun burstLossCountsMissingPacketsOnceAcrossWrap() {
+        lane.accept(parameters(65534))
+        lane.accept(parameters(2))
+        lane.accept(parameters(1))
+        lane.accept(parameters(2))
+        assertEquals(3L, lane.missingPackets)
+    }
+
     @Test fun localTextUsesOneBoundedUtf8Record() {
         val text = "A中🍎"
         assertArrayEquals(byteArrayOf(6,0,0,0,0,0,0,8) + text.toByteArray(), hpPasteRecord(text))
