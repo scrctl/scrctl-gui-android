@@ -138,6 +138,15 @@ class HpRtpTest {
             0, 3, 68, 1, 7, 0, 3, 38, 1, 134))!!
     }
 
+    @Test fun onlyDecodedAnchorCandidatesCarryWireOrder() {
+        val four = HpRtp(7u, 101u, true)
+        init4(four)
+        assertNull(four.accept(tiled(1, 77, 1, 2, 1, 0, 0, 137))!!.anchorOrder)
+        assertEquals(1, four.accept(tiled(0, 11, 2, 2, 1, 0, 1, 137))!!.anchorOrder)
+        lane.accept(parameters(1))
+        assertNull(lane.accept(packet(2, 2, 38, 1, 131))!!.anchorOrder)
+    }
+
     @Test fun stripsUseOneChainAndPerSourceSequenceNumbers() {
         val four = HpRtp(7u, 101u, true)
         init4(four)

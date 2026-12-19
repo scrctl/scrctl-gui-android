@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 
 /** Reassembles one RFC 7798 lane after SRTP authentication in Core. */
 internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private val tiled: Boolean = false) {
-    data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int, val reference: Boolean)
+    data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int, val reference: Boolean, val anchorOrder: Int?)
 
     private val bytes = object : ByteArrayOutputStream() {
         fun validHeader(offset: Int) = count - offset >= 7 &&
@@ -95,12 +95,14 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         }
         if (start + 2 > end || bytes.size() + 2 * size > 4 * 1024 * 1024) return reject()
         val marker = (u(1) and 128) != 0
+        var anchorOrder: Int? = null
         if (tiled) {
             // Mode 7 adds the shared 16-bit picture order after the NAL or FU header.
             val header = if (((u(start) shr 1) and 63) == 49) 3 else 2
             if (start + header + 2 >= end) return reject()
             if (marker) {
                 val order = short(start + header)
+                if (lane == 0) anchorOrder = order
                 if (nextOrder >= 0 && order != nextOrder) {
                     // Keep an intact IDR that immediately follows a missing picture.
                     waiting = true
@@ -128,7 +130,7 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         }
         if (!picture || (waiting && !sync) || parts.any { it == null }) return null
         waiting = false
-        Picture(bytes.toByteArray(), parts[0]!! + parts[1]!! + parts[2]!!, sync, lane, time, reference)
+        Picture(bytes.toByteArray(), parts[0]!! + parts[1]!! + parts[2]!!, sync, lane, time, reference, anchorOrder)
     }
 
     private fun reject(): Picture? {

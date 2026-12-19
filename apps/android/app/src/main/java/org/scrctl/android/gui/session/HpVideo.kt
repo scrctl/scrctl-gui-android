@@ -103,7 +103,7 @@ private inline fun <T> composeFrame(block: () -> T): T = try {
     throw HpFailure(HpStage.Surface)
 }
 
-private data class StripOutput(val strip: Int, val stamp: Int, val reference: Boolean, val sync: Boolean)
+private data class StripOutput(val strip: Int, val stamp: Int, val reference: Boolean, val sync: Boolean, val anchorOrder: Int?)
 
 private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int, gpu: HpCompositor?,
     start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean, probe: HpDecoderProbe?,
@@ -165,6 +165,12 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         }
     }
 
+    fun acknowledge(tag: StripOutput) {
+        val order = tag.anchorOrder ?: return
+        // Optional: dropping a receipt under input backpressure is harmless.
+        submit(byteArrayOf(7, 0, 0, 0, 0, 0, (order ushr 8).toByte(), order.toByte()))
+    }
+
     suspend fun drain() {
         software?.let { decoder ->
             while (true) {
@@ -173,6 +179,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                 val tag = checkNotNull(pending.remove(timestamp))
                 lastOutput = SystemClock.elapsedRealtime()
                 if (composeFrame { checkNotNull(gpu).accept(tag.strip, tag.stamp) }) presented()
+                acknowledge(tag)
             }
         }
         val active = codec ?: return
@@ -207,6 +214,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                 active.releaseOutputBuffer(index, true)
                 probe?.output()
                 if (gpu == null || composeFrame { gpu.accept(tag.strip, tag.stamp) }) presented()
+                acknowledge(tag)
             }
         }
     }
@@ -284,7 +292,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                             stream.lost()
                         } else {
                             pts = maxOf(pts + 1, System.nanoTime() / 1000)
-                            pending[pts] = StripOutput(frame.strip, frame.desktop, frame.reference, frame.sync)
+                            pending[pts] = StripOutput(frame.strip, frame.desktop, frame.reference, frame.sync, frame.anchorOrder)
                             if (native != null) {
                                 native.push(frame, pts)
                             } else {
