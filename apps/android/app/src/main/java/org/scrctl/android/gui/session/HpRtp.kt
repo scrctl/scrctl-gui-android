@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 
 /** Reassembles one RFC 7798 lane after SRTP authentication in Core. */
 internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private val tiled: Boolean = false) {
-    data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int)
+    data class Picture(val bytes: ByteArray, val config: ByteArray, val sync: Boolean, val strip: Int, val desktop: Int, val reference: Boolean)
 
     private val bytes = object : ByteArrayOutputStream() {
         fun validHeader(offset: Int) = count - offset >= 7 &&
@@ -34,6 +34,7 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
     private var fragmentOffset = 0
     private var picture = false
     private var sync = false
+    private var reference = false
     private var finished = true
     var waiting = true
         private set
@@ -127,7 +128,7 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
         }
         if (!picture || (waiting && !sync) || parts.any { it == null }) return null
         waiting = false
-        Picture(bytes.toByteArray(), parts[0]!! + parts[1]!! + parts[2]!!, sync, lane, time)
+        Picture(bytes.toByteArray(), parts[0]!! + parts[1]!! + parts[2]!!, sync, lane, time, reference)
     }
 
     private fun reject(): Picture? {
@@ -197,7 +198,10 @@ internal class HpRtp(private val ssrc: UInt, private val payload: UByte, private
             // The first VCL NAL must start a picture. After loss, a later IDR
             // slice must never allow a partial picture into the prediction chain.
             if (bytes.startsPicture(offset) == picture) return false
-            if (!picture) sync = type in 16..21
+            if (!picture) {
+                sync = type in 16..21
+                reference = sync || (type in 1..9 && type % 2 == 1)
+            }
             picture = true
         }
         return true

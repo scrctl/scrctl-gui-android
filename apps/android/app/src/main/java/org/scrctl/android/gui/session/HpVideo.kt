@@ -82,7 +82,7 @@ private inline fun <T> composeFrame(block: () -> T): T = try {
     throw HpFailure(HpStage.Surface)
 }
 
-private data class StripOutput(val strip: Int, val stamp: Int)
+private data class StripOutput(val strip: Int, val stamp: Int, val reference: Boolean, val sync: Boolean)
 
 private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int, gpu: HpCompositor?,
     start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean,
@@ -101,7 +101,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
     var decoderName = preferred
     var shown = false
     var lastPacket = 0L
-    var feedbackDue = 0L
+    val recovery = HpVideoRecovery()
     var deadline = SystemClock.elapsedRealtime() + 35000
     var pollingUntil = 0L
 
@@ -117,12 +117,16 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         software?.close()
         software = null
         config = null
-        if (hadDecoder && lane.waiting) feedbackDue = 0L
         if (hadDecoder) {
             android.util.Log.i("ScrctlHP", "Discarded HEVC references: missingTotal=${lane.missingPackets} inputTimeouts=$inputTimeouts largestFrame=$largestFrame pending=${pending.size}")
+            pending.entries.firstOrNull()?.let { (timestamp, output) ->
+                val age = (System.nanoTime() / 1000 - timestamp) / 1000
+                android.util.Log.i("ScrctlHP", "Oldest pending ageMs=$age reference=${output.reference} sync=${output.sync} lastOutputMs=${SystemClock.elapsedRealtime() - lastOutput}")
+            }
             largestFrame = 0
         }
         pending.clear()
+        recovery.resetDecoder()
         composeFrame { gpu?.clear() }
         if (shown) {
             shown = false
@@ -163,9 +167,22 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
             if (index < 0) break
             val frame = info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0
             val tag = if (frame) pending.remove(info.presentationTimeUs) else null
-            active.releaseOutputBuffer(index, tag != null)
-            if (tag != null) {
+            if (tag == null) {
+                active.releaseOutputBuffer(index, false)
+            } else {
                 lastOutput = SystemClock.elapsedRealtime()
+                if (gpu == null) {
+                    // A decoded sync picture supersedes all older references.
+                    if (tag.sync) pending.keys.removeAll { it < info.presentationTimeUs }
+                    val oldest = pending.entries.firstOrNull { it.value.reference }?.key
+                    if (recovery.output(lastOutput, info.presentationTimeUs, oldest)) {
+                        android.util.Log.w("ScrctlHP", "HEVC reference output skipped pending=${pending.size}")
+                        active.releaseOutputBuffer(index, false)
+                        lane.lost()
+                        return
+                    }
+                }
+                active.releaseOutputBuffer(index, true)
                 if (gpu == null || composeFrame { gpu.accept(tag.strip, tag.stamp) }) presented()
             }
         }
@@ -177,7 +194,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
             if (refresh.getAndSet(false)) {
                 lane.lost()
                 resetIfLost()
-                feedbackDue = 0L
+                recovery.force()
                 android.util.Log.i("ScrctlHP", "Manual picture refresh")
             }
             val poll = SystemClock.elapsedRealtime() < pollingUntil
@@ -195,6 +212,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                         if (!frame.config.contentEquals(config)) {
                             check(frame.sync)
                             pending.clear()
+                            recovery.resetDecoder()
                             codec?.release()
                             codec = null
                             lane.format?.let { summary ->
@@ -218,6 +236,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                             config = frame.config
                         }
                         drain()
+                        if (lane.waiting) { resetIfLost(); continue }
                         val native = software
                         val decoder = codec
                         var index = -1
@@ -229,15 +248,18 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                                 index = decoder.dequeueInputBuffer(5000)
                                 if (index >= 0) break
                                 drain()
-                            } while (SystemClock.elapsedRealtime() < until)
+                            } while (!lane.waiting && SystemClock.elapsedRealtime() < until)
                         }
-                        if (native == null && index < 0) {
+                        if (lane.waiting) { resetIfLost(); continue }
+                        if (pending.size >= 64) {
+                            android.util.Log.w("ScrctlHP", "HEVC pending queue full")
+                            stream.lost()
+                        } else if (native == null && index < 0) {
                             inputTimeouts++
                             stream.lost()
                         } else {
                             pts = maxOf(pts + 1, System.nanoTime() / 1000)
-                            check(pending.size < 64)
-                            pending[pts] = StripOutput(frame.strip, frame.desktop)
+                            pending[pts] = StripOutput(frame.strip, frame.desktop, frame.reference, frame.sync)
                             if (native != null) {
                                 native.push(frame, pts)
                             } else {
@@ -249,6 +271,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                                 decoder.queueInputBuffer(index, 0, frame.bytes.size, pts,
                                     if (frame.sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                             }
+                            if (gpu == null) recovery.submitted(SystemClock.elapsedRealtime())
                             pollingUntil = now + 100
                         }
                     }
@@ -257,18 +280,22 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                 is HpEvent.Clipboard -> Unit
             }
             resetIfLost()
-            if (lane.waiting || gpu?.complete == false) {
-                if (now >= feedbackDue) {
-                    // A full Core command queue is transient. A closed session ends nextEvent.
-                    val sent = submit(byteArrayOf(4, 0, 0, 0, 0, 0, 0, 0))
-                    feedbackDue = now + if (sent) 500 else 75
-                    if (sent && lane.waiting) android.util.Log.d("ScrctlHP", "Requested key frame")
-                }
-            }
             drain()
             if (gpu?.pending == true && pending.isEmpty() && now - lastOutput >= 10) {
                 composeFrame { gpu.present() }
                 presented()
+            }
+            val checkedAt = SystemClock.elapsedRealtime()
+            if (recovery.stalled(checkedAt)) {
+                android.util.Log.w("ScrctlHP", "HEVC output stalled pending=${pending.size}")
+                lane.lost()
+            }
+            resetIfLost()
+            recovery.feedback(checkedAt, lane.waiting || gpu?.complete == false,
+                lane.waiting && generation > 0, event is HpEvent.Video) {
+                val sent = submit(byteArrayOf(4, 0, 0, 0, 0, 0, 0, 0))
+                if (sent) android.util.Log.d("ScrctlHP", "Requested key frame")
+                sent
             }
             if (!shown && now >= deadline) throw HpFailure(HpStage.Timeout)
         }
