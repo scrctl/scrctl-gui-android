@@ -58,6 +58,7 @@ internal fun SessionTexture(
                         }
 
                         override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+                            (session as? org.scrctl.android.gui.session.HpRemoteSession)?.textureUpdated()
                             receivedBuffer = true
                         }
                     }

@@ -14,8 +14,29 @@ import kotlinx.coroutines.ensureActive
 import uniffi.rfb_ffi.HpEvent
 import uniffi.rfb_ffi.HpSession
 
+/** Debug-only A/B test. Read the local choice only when opening a decoder.
+ * Never trigger a refresh or persist any image or compressed video data. */
+internal class HpDecoderProbe(
+    private val software: java.io.File,
+    private val updates: java.util.concurrent.atomic.AtomicLong,
+) {
+    private var baseline = updates.get()
+    private var decoded = 0L
+
+    fun codec(): String? = if (software.isFile) "c2.android.hevc.decoder" else null
+
+    fun output() { decoded++ }
+
+    fun report(name: String?) {
+        val current = updates.get()
+        android.util.Log.i("ScrctlHP", "decoder=$name decoded=$decoded textureUpdates=${current - baseline}")
+        decoded = 0
+        baseline = current
+    }
+}
+
 /** Feed Annex B access units to a surface decoder. Pixel buffers stay out of the JVM. */
-internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: Int, refresh: AtomicBoolean, visible: suspend (Boolean) -> Unit) {
+internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: Int, refresh: AtomicBoolean, probe: HpDecoderProbe?, visible: suspend (Boolean) -> Unit) {
     val until = SystemClock.elapsedRealtime() + 35000
     var ready: HpEvent.Ready? = null
     while (ready == null) {
@@ -31,7 +52,7 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
     val start = ready
     if (start.tiled != (width == HpDesktop.WIDTH)) throw HpFailure(HpStage.Stream)
     if (width != HpDesktop.WIDTH) {
-        decodeHp(surface, width, height, null, start, null, refresh, visible)
+        decodeHp(surface, width, height, null, start, null, refresh, probe, visible)
         return
     }
     check(height == HpDesktop.HEIGHT)
@@ -40,7 +61,7 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
             suspend fun tiled(name: String?) {
                 HpCompositor().use { gpu ->
                     val input = composeFrame { gpu.setup(surface) }
-                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, refresh, visible)
+                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, refresh, null, visible)
                 }
             }
             try {
@@ -85,7 +106,7 @@ private inline fun <T> composeFrame(block: () -> T): T = try {
 private data class StripOutput(val strip: Int, val stamp: Int, val reference: Boolean, val sync: Boolean)
 
 private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int, gpu: HpCompositor?,
-    start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean,
+    start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean, probe: HpDecoderProbe?,
     visible: suspend (Boolean) -> Unit) {
     val pending = mutableMapOf<Long, StripOutput>()
     var pts = 0L
@@ -118,6 +139,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         software = null
         config = null
         if (hadDecoder) {
+            probe?.report(decoderName)
             android.util.Log.i("ScrctlHP", "Discarded HEVC references: missingTotal=${lane.missingPackets} inputTimeouts=$inputTimeouts largestFrame=$largestFrame pending=${pending.size}")
             pending.entries.firstOrNull()?.let { (timestamp, output) ->
                 val age = (System.nanoTime() / 1000 - timestamp) / 1000
@@ -183,6 +205,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                     }
                 }
                 active.releaseOutputBuffer(index, true)
+                probe?.output()
                 if (gpu == null || composeFrame { gpu.accept(tag.strip, tag.stamp) }) presented()
             }
         }
@@ -226,12 +249,14 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                                 val format = MediaFormat.createVideoFormat("video/hevc", width, height)
                                 format.setByteBuffer("csd-0", ByteBuffer.wrap(frame.config))
                                 format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
-                                val decoder = if (preferred == null) MediaCodec.createDecoderByType("video/hevc")
-                                    else MediaCodec.createByCodecName(preferred)
+                                val selected = preferred ?: probe?.codec()
+                                val decoder = if (selected == null) MediaCodec.createDecoderByType("video/hevc")
+                                    else MediaCodec.createByCodecName(selected)
                                 decoderName = decoder.name
                                 codec = decoder
                                 decoder.configure(format, surface, null, 0)
                                 decoder.start()
+                                if (probe != null) android.util.Log.i("ScrctlHP", "Opened decoder=$decoderName")
                             }
                             config = frame.config
                         }

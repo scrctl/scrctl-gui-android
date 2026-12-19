@@ -24,6 +24,12 @@ internal class HpRemoteSession(
     private var ready = false
     private val refresh = java.util.concurrent.atomic.AtomicBoolean()
 
+    private val textureUpdates = java.util.concurrent.atomic.AtomicLong()
+
+    fun textureUpdated() {
+        if (org.scrctl.android.gui.BuildConfig.DEBUG) textureUpdates.incrementAndGet()
+    }
+
     fun refreshPicture() {
         if (current != null) refresh.set(true)
     }
@@ -93,7 +99,10 @@ internal class HpRemoteSession(
                     current = session
                     try {
                         withContext(Dispatchers.IO) {
-                            session.renderHp(surface, width, height, refresh) { shown ->
+                            val probe = if (org.scrctl.android.gui.BuildConfig.DEBUG && width == 1920)
+                                HpDecoderProbe(java.io.File(context.cacheDir, "hp-test-software"), textureUpdates)
+                            else null
+                            session.renderHp(surface, width, height, refresh, probe) { shown ->
                                 withContext(Dispatchers.Main.immediate) {
                                     ensureActive()
                                     if (!shown) releaseHeldInput()
