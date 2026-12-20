@@ -50,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
@@ -199,6 +200,7 @@ fun ConnectionEditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val nameFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val nameError = if (!pve && name.isBlank()) R.string.editor_error_required else null
     val hostError = when {
         hp && !privateMacAddress(host.trim()) -> R.string.hp_address
@@ -220,6 +222,9 @@ fun ConnectionEditorScreen(
     val needsVm = pve && savedVm?.proxmoxVmId == null
     fun save(vmId: Int?, machineName: String?, fingerprint: String?) {
         validate = true
+        if (nameError != null && hostError == null && portError == null && !hpInvalid && !invalidCa && !unsupportedTunnel) {
+            nameFocus.requestFocus()
+        }
         if (unsupportedTunnel) {
             scope.launch {
                 snackbarHostState.showSnackbar(context.getString(
@@ -338,25 +343,7 @@ fun ConnectionEditorScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FormSection(R.string.editor_basic) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.editor_name)) },
-                        placeholder = { Text(stringResource(if (pve) R.string.pve_name else R.string.editor_name_placeholder)) },
-                        singleLine = true,
-                        isError = validate && nameError != null,
-                        supportingText = if (validate && nameError != null) {
-                            { Text(stringResource(nameError)) }
-                        } else {
-                            null
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Next,
-                        ),
-                    )
+                FormSection(R.string.editor_connection) {
                     ProtocolPicker(protocol) { protocol = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
@@ -561,63 +548,6 @@ fun ConnectionEditorScreen(
                             { stringResource(R.string.editor_scale_percent, it) }) { remoteScalePercent = it }
                     }
                 }
-                FormSection(R.string.editor_library) {
-                    ChoiceRow(stringResource(R.string.editor_group), groupId, listOf(null) + groups.map { it.id },
-                        { id -> groups.firstOrNull { it.id == id }?.name ?: stringResource(R.string.editor_group_none) }) {
-                        groupId = it
-                    }
-                    Text(
-                        text = stringResource(R.string.editor_color),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    val effectiveAccent = accent ?: autoAccent(
-                        name.ifBlank { seed?.name.orEmpty() },
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ConnectionAccent.entries.forEach { option ->
-                            val selected = option == effectiveAccent
-                            val gradient = option.gradient
-                            val label = stringResource(option.labelRes)
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .then(
-                                        if (selected) {
-                                            Modifier.border(
-                                                2.dp,
-                                                MaterialTheme.colorScheme.onSurface,
-                                                CircleShape,
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .selectable(
-                                        selected = selected,
-                                        role = Role.RadioButton,
-                                        onClick = { accent = option },
-                                    )
-                                    .semantics { contentDescription = label },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(gradient.start, gradient.end),
-                                            ),
-                                        ),
-                                )
-                            }
-                        }
-                    }
-                }
                 FormSection(R.string.editor_controls) {
                     Row(
                         modifier = Modifier
@@ -700,6 +630,81 @@ fun ConnectionEditorScreen(
                     }
                     if (!hp && DisconnectAction.options(platform).size > 1) {
                         DisconnectActionPicker(platform, disconnectAction) { disconnectAction = it }
+                    }
+                }
+                FormSection(R.string.editor_library) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
+                        label = { Text(stringResource(R.string.editor_name)) },
+                        placeholder = { Text(stringResource(if (pve) R.string.pve_name else R.string.editor_name_placeholder)) },
+                        singleLine = true,
+                        isError = validate && nameError != null,
+                        supportingText = if (validate && nameError != null) {
+                            { Text(stringResource(nameError)) }
+                        } else {
+                            null
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done,
+                        ),
+                    )
+                    ChoiceRow(stringResource(R.string.editor_group), groupId, listOf(null) + groups.map { it.id },
+                        { id -> groups.firstOrNull { it.id == id }?.name ?: stringResource(R.string.editor_group_none) }) {
+                        groupId = it
+                    }
+                    Text(
+                        text = stringResource(R.string.editor_color),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val effectiveAccent = accent ?: autoAccent(
+                        name.ifBlank { seed?.name.orEmpty() },
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ConnectionAccent.entries.forEach { option ->
+                            val selected = option == effectiveAccent
+                            val gradient = option.gradient
+                            val label = stringResource(option.labelRes)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(
+                                                2.dp,
+                                                MaterialTheme.colorScheme.onSurface,
+                                                CircleShape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = { accent = option },
+                                    )
+                                    .semantics { contentDescription = label },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(gradient.start, gradient.end),
+                                            ),
+                                        ),
+                                )
+                            }
+                        }
                     }
                 }
                 if (!hp && !spice) FormSection(R.string.editor_advanced, collapsible = true) {
