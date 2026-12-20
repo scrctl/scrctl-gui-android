@@ -140,8 +140,7 @@ fun ConnectionEditorScreen(
         directSpice -> tlsPort
         else -> vncPort
     }
-    var vncPassword by rememberSaveable(editorKey) { mutableStateOf(vncSeed?.vncPassword.orEmpty()) }
-    var spiceTicket by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.vncPassword.orEmpty()) }
+    var spiceTicket by remember(editorKey) { mutableStateOf(spiceSeed?.vncPassword.orEmpty()) }
     var spiceCa by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.spiceCaPem.orEmpty()) }
     val invalidCa = directSpice && !looksLikeSpiceCa(spiceCa)
     var quality by rememberSaveable(editorKey) {
@@ -178,6 +177,11 @@ fun ConnectionEditorScreen(
     var username by rememberSaveable(editorKey) {
         mutableStateOf(vncSeed?.username.orEmpty())
     }
+    var vncPassword by remember(editorKey) {
+        mutableStateOf(vncSeed?.takeIf { it.username == username }?.vncPassword.orEmpty())
+    }
+    var vncRemember by remember(editorKey) { mutableStateOf(vncPassword.isNotEmpty()) }
+    var spiceRemember by remember(editorKey) { mutableStateOf(spiceTicket.isNotEmpty()) }
     var groupId by rememberSaveable(editorKey) { mutableStateOf(seed?.groupId) }
     val library = ConnectionStore.shared(LocalContext.current)
     val tunnels by library.tunnels.collectAsState()
@@ -218,6 +222,7 @@ fun ConnectionEditorScreen(
         tunnelId = tunnelId, tunnelRevision = selected?.revision)
     val savedVm = pveSeed?.takeIf { it.proxmoxAccount.copy(fingerprint = null, tunnelRevision = selected?.revision) == account }
     var pvePassword by remember(editorKey, account) { mutableStateOf(savedVm?.proxmoxPassword.orEmpty()) }
+    var pveRemember by remember(editorKey, account) { mutableStateOf(pvePassword.isNotEmpty()) }
     val canChoose = pve && account.valid && hostError == null && !unsupportedTunnel
     val needsVm = pve && savedVm?.proxmoxVmId == null
     fun save(vmId: Int?, machineName: String?, fingerprint: String?) {
@@ -257,8 +262,8 @@ fun ConnectionEditorScreen(
                 hpSize = hpSize,
                 vncPassword = when {
                     hp || pve -> ""
-                    directSpice -> spiceTicket
-                    else -> vncPassword
+                    directSpice -> if (spiceRemember) spiceTicket else ""
+                    else -> if (vncRemember) vncPassword else ""
                 },
                 spiceCaPem = spiceCa.trim().takeIf { directSpice && it.isNotEmpty() },
                 proxmoxVmId = vmId.takeIf { pve },
@@ -275,11 +280,12 @@ fun ConnectionEditorScreen(
                 sharedClipboard = !hp && sharing,
                 groupId = groupId,
                 tunnelId = tunnelId,
-                proxmoxPassword = if (pve) pvePassword else "",
+                proxmoxPassword = if (pve && pveRemember) pvePassword else "",
                 ssh = seed?.ssh.takeIf { keepInline },
                 wireGuardConfig = seed?.wireGuardConfig.takeIf { keepInline },
                 openVpnConfig = seed?.openVpnConfig.takeIf { keepInline },
             )
+            library.rememberUsername(protocol, draft.username)
             onSave(draft)
         }
     }
@@ -288,6 +294,7 @@ fun ConnectionEditorScreen(
         ProxmoxLoginDialog(
             account = account.copy(fingerprint = savedVm?.proxmoxFingerprint),
             initialPassword = pvePassword,
+            rememberPassword = pveRemember,
             onCancel = { choosingVm = false },
             onSelect = { machine, fingerprint, savedPassword ->
                 pvePassword = savedPassword
@@ -412,6 +419,7 @@ fun ConnectionEditorScreen(
                     if (pve) {
                         OutlinedTextField(
                             value = pveUser,
+                            trailingIcon = { UsernameMenu(protocol, pveUser) { pveUser = it } },
                             onValueChange = { pveUser = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(stringResource(R.string.editor_username)) },
@@ -427,7 +435,11 @@ fun ConnectionEditorScreen(
                             },
                             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                         )
-                        PasswordField(
+                        RememberSecret(pveRemember) {
+                            pveRemember = it
+                            if (!it) pvePassword = ""
+                        }
+                        if (pveRemember) PasswordField(
                             value = pvePassword,
                             onValueChange = { pvePassword = it },
                             label = stringResource(R.string.pve_password),
@@ -442,22 +454,27 @@ fun ConnectionEditorScreen(
                                 ?: stringResource(R.string.pve_choose))
                         }
                     } else if (hp) {
-                        OutlinedTextField(value = hpUser, onValueChange = { hpUser = it }, singleLine = true,
+                        OutlinedTextField(trailingIcon = { UsernameMenu(protocol, hpUser) { hpUser = it } },
+                            value = hpUser, onValueChange = { hpUser = it }, singleLine = true,
                             label = { Text(stringResource(R.string.editor_username)) },
                             isError = validate && !validHpField(hpUser.trim()), modifier = Modifier.fillMaxWidth())
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.hp_remember), modifier = Modifier.weight(1f))
-                            Switch(checked = hpRemember, onCheckedChange = { hpRemember = it; if (!it) hpPassword = "" })
+                        RememberSecret(hpRemember) {
+                            hpRemember = it
+                            if (!it) hpPassword = ""
                         }
                         if (hpRemember) PasswordField(hpPassword, { hpPassword = it },
                             label = stringResource(R.string.hp_password), supportingText = stringResource(R.string.hp_store))
                         if (validate && hpInvalid) Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
                     } else if (directSpice) {
-                        PasswordField(
+                        RememberSecret(spiceRemember, R.string.remember_ticket) {
+                            spiceRemember = it
+                            if (!it) spiceTicket = ""
+                        }
+                        if (spiceRemember) PasswordField(
                             value = spiceTicket,
                             onValueChange = { spiceTicket = it },
                             label = stringResource(R.string.editor_spice_ticket),
-                            supportingText = stringResource(R.string.editor_optional),
+                            supportingText = stringResource(R.string.hp_store),
                         )
                         OutlinedTextField(
                             value = spiceCa,
@@ -474,7 +491,14 @@ fun ConnectionEditorScreen(
                         )
                     } else OutlinedTextField(
                         value = username,
-                        onValueChange = { username = it },
+                        trailingIcon = { UsernameMenu(protocol, username) {
+                            if (username != it) vncPassword = ""
+                            username = it
+                        } },
+                        onValueChange = {
+                            if (username != it) vncPassword = ""
+                            username = it
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.editor_username)) },
                         singleLine = true,
@@ -484,11 +508,15 @@ fun ConnectionEditorScreen(
                             imeAction = ImeAction.Next,
                         ),
                     )
-                    if (!hp && !spice) PasswordField(
+                    if (protocol == ConnectionProtocol.Vnc) RememberSecret(vncRemember) {
+                        vncRemember = it
+                        if (!it) vncPassword = ""
+                    }
+                    if (protocol == ConnectionProtocol.Vnc && vncRemember) PasswordField(
                         value = vncPassword,
                         onValueChange = { vncPassword = it },
                         label = stringResource(R.string.editor_vnc_password),
-                        supportingText = stringResource(R.string.editor_optional),
+                        supportingText = stringResource(R.string.hp_store),
                     )
                 }
                 FormSection(R.string.editor_display) {
@@ -808,4 +836,13 @@ internal fun PasswordField(
         },
         supportingText = { Text(supportingText) },
     )
+}
+
+@Composable
+private fun RememberSecret(checked: Boolean, label: Int = R.string.hp_remember, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }

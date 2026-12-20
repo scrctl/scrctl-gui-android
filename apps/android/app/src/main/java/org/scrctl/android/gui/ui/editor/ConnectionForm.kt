@@ -103,3 +103,26 @@ internal fun ResolutionPicker(selected: String, onSelect: (String) -> Unit) {
     ChoiceRow(stringResource(R.string.editor_resolution), selected, listOf("720p", "1080p", "4k"),
         { if (it == "4k") "4K" else it }, onSelect = onSelect)
 }
+
+@Composable
+internal fun UsernameMenu(protocol: ConnectionProtocol, query: String, select: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val names = remember(context, protocol) {
+        org.scrctl.android.gui.data.ConnectionStore.shared(context).usernameChoices(protocol)
+    }
+    if (names.isEmpty()) return
+    var expanded by remember(protocol) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.username_history))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            names.sortedByDescending { it.startsWith(query.trim(), ignoreCase = true) }.forEach { name ->
+                DropdownMenuItem(text = { Text(name) }, onClick = {
+                    expanded = false
+                    select(name)
+                })
+            }
+        }
+    }
+}

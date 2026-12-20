@@ -514,4 +514,6 @@
     <string name="editor_system">远端系统</string>
     <string name="editor_disconnect">断开连接前</string>
     <string name="editor_hp_compact">Mac 高性能（实验性）</string>
+    <string name="username_history">历史用户名</string>
+    <string name="remember_ticket">为此连接记住票据</string>
 </resources>

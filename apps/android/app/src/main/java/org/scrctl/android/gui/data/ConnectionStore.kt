@@ -31,6 +31,36 @@ class ConnectionStore(
     initial: List<Connection>? = null,
 ) {
     private val file = AtomicFile(File(context.applicationContext.filesDir, "connections.enc"))
+    private val usernames by lazy {
+        context.applicationContext.getSharedPreferences("recent-users", Context.MODE_PRIVATE)
+    }
+
+    private fun recentUsers(protocol: ConnectionProtocol): List<String> = runCatching {
+        val encoded = usernames.getString(protocol.name, null) ?: return emptyList()
+        val bytes = android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP)
+        val names = JSONArray(String(decrypt(bytes), Charsets.UTF_8))
+        List(names.length()) { names.getString(it) }
+    }.getOrDefault(emptyList())
+
+    internal fun usernameChoices(protocol: ConnectionProtocol): List<String> =
+        (recentUsers(protocol) + connections.value.filter { it.protocol == protocol }.map { it.username.trim() })
+            .filter { it.isNotBlank() }.distinct()
+
+    @Synchronized
+    internal fun rememberUsername(protocol: ConnectionProtocol, value: String) {
+        val name = value.trim()
+        if (name.isEmpty() || name.length > 256 || name.any { it.isISOControl() } ||
+            protocol == ConnectionProtocol.SpiceTls || protocol == ConnectionProtocol.Unsupported) return
+        runCatching {
+            val old = recentUsers(protocol)
+            if (old.firstOrNull() == name) return
+            val names = (listOf(name) + old).distinct().take(10)
+            val encrypted = encrypt(JSONArray(names).toString().toByteArray(Charsets.UTF_8))
+            usernames.edit().putString(protocol.name,
+                android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP)).apply()
+        }.onFailure { Log.w(TAG, "Could not save recent usernames") }
+    }
+
     private val loaded = if (initial == null) load() else null
     private val _connections = MutableStateFlow(
         initial ?: loaded?.connections ?: if (BuildConfig.DEBUG) sampleConnections() else emptyList(),

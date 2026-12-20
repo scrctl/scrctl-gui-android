@@ -51,6 +51,7 @@ internal fun ProxmoxLoginDialog(
     onCancel: () -> Unit,
     expired: Boolean = false,
     initialPassword: String = "",
+    rememberPassword: Boolean = false,
     onAuthenticated: (() -> Unit)? = null,
     onSelect: ((ProxmoxMachine, String?, String) -> Unit)? = null,
 ) = key(account) {
@@ -117,7 +118,7 @@ internal fun ProxmoxLoginDialog(
                         error = R.string.pve_empty
                         step = Step.Failed
                     } else {
-                        acceptedPassword = secret
+                        acceptedPassword = if (rememberPassword) secret else ""
                         pending = authenticated
                         client = null
                         step = Step.Select
@@ -193,7 +194,7 @@ internal fun ProxmoxLoginDialog(
                         value = password,
                         onValueChange = { password = it },
                         label = stringResource(R.string.pve_password),
-                        supportingText = stringResource(if (onSelect != null) R.string.pve_encrypted else R.string.pve_memory_only),
+                        supportingText = stringResource(if (rememberPassword) R.string.pve_encrypted else R.string.pve_memory_only),
                     )
                     Step.Select -> machines.forEach { machine ->
                         TextButton(onClick = { select(machine) }, modifier = Modifier.fillMaxWidth()) {

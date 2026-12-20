@@ -51,7 +51,15 @@ internal fun CredentialDialog(
     val canConnect = if (highPerformance) org.scrctl.android.gui.data.validHpField(password)
         && org.scrctl.android.gui.data.validHpField(username)
         else password.isNotEmpty() && (!requiresUsername || username.isNotBlank())
-    val submit = { if (canConnect) onSubmit(username.trim(), password, rememberLogin) }
+    val store = org.scrctl.android.gui.data.ConnectionStore.shared(androidx.compose.ui.platform.LocalContext.current)
+    val kind = if (highPerformance) org.scrctl.android.gui.data.ConnectionProtocol.MacHighPerformance
+        else org.scrctl.android.gui.data.ConnectionProtocol.Vnc
+    val submit = {
+        if (canConnect) {
+            store.rememberUsername(kind, username)
+            onSubmit(username.trim(), password, rememberLogin)
+        }
+    }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.session_auth_required)) },
@@ -70,7 +78,14 @@ internal fun CredentialDialog(
                 }
                 if (showUsername) {
                     OutlinedTextField(
-                        value = username, readOnly = highPerformance, onValueChange = { username = it }, singleLine = true,
+                        value = username, readOnly = highPerformance, singleLine = true,
+                        onValueChange = { if (it != username) password = ""; username = it },
+                        trailingIcon = {
+                            if (!highPerformance) org.scrctl.android.gui.ui.editor.UsernameMenu(kind, username) {
+                                if (it != username) password = ""
+                                username = it
+                            }
+                        },
                         label = { Text(stringResource(R.string.editor_username)) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )

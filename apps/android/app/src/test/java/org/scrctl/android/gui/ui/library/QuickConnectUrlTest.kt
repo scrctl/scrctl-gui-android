@@ -6,6 +6,14 @@ import org.junit.Test
 
 class QuickConnectUrlTest {
     @Test
+    fun choosing_user_preserves_endpoint_and_replaces_previous_credentials() {
+        val url = quickAddressWithUser("vnc://old:discard@[::1]:5901", false, "a@b")
+        assertEquals(QuickConnectTarget("::1", 5901, "a@b"), parseQuickConnectUrl(url))
+        assertEquals("demo@10.24.24.3", quickAddressWithUser("old＠10.24.24.3", true, "demo"))
+        assertEquals("demo@", quickAddressWithUser("", true, "demo"))
+    }
+
+    @Test
     fun bare_host_uses_the_default_port() {
         assertEquals(
             QuickConnectTarget("mac.local", 5900, null),

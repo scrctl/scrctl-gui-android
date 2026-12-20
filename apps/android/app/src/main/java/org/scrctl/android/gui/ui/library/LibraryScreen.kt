@@ -943,6 +943,12 @@ private fun QuickConnectDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = url,
+                    trailingIcon = {
+                        val kind = if (hp) ConnectionProtocol.MacHighPerformance else ConnectionProtocol.Vnc
+                        org.scrctl.android.gui.ui.editor.UsernameMenu(kind, url.substringAfter("://").substringBefore('@')) {
+                            url = quickAddressWithUser(url, hp, it)
+                        }
+                    },
                     onValueChange = { url = it },
                     singleLine = true,
                     label = { Text(stringResource(R.string.library_quick_connect_url)) },
@@ -979,7 +985,16 @@ private fun QuickConnectDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { if (hp) hpTarget?.let(onHp) else target?.let(onConnect) },
+                onClick = {
+                    val store = ConnectionStore.shared(context)
+                    if (hp) hpTarget?.let {
+                        store.rememberUsername(it.protocol, it.username)
+                        onHp(it)
+                    } else target?.let {
+                        store.rememberUsername(ConnectionProtocol.Vnc, it.username.orEmpty())
+                        onConnect(it)
+                    }
+                },
                 enabled = target != null || hpTarget != null,
             ) {
                 Text(stringResource(R.string.library_quick_connect_action))

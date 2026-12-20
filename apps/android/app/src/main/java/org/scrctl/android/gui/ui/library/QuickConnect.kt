@@ -31,3 +31,11 @@ internal fun parseQuickHp(raw: String): Connection? {
         protocol = ConnectionProtocol.MacHighPerformance, platform = RemotePlatform.MacOS,
         sharedClipboard = false)
 }
+
+internal fun quickAddressWithUser(raw: String, hp: Boolean, username: String): String {
+    val address = raw.trim()
+    val scheme = if (!hp && address.startsWith("vnc://", ignoreCase = true)) address.take(6) else ""
+    val endpoint = address.drop(scheme.length).substringAfterLast('@').substringAfterLast('＠')
+    val user = if (hp) username else java.net.URLEncoder.encode(username, "UTF-8").replace("+", "%20")
+    return "$scheme$user@$endpoint"
+}
