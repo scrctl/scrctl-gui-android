@@ -14,7 +14,8 @@ internal class HpRemoteSession(
     private val context: Context,
     private val target: Connection,
     private var observing: Boolean,
-) : RemoteSession {
+    private val services: UniFfiRemoteSession = UniFfiRemoteSession(context, target, target.quality, null, observing),
+) : RemoteSession by services {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val output = MutableStateFlow<Surface?>(null)
     private val channel = Channel<SessionEvent>(Channel.UNLIMITED)
@@ -28,6 +29,24 @@ internal class HpRemoteSession(
 
     fun textureUpdated() {
         if (org.scrctl.android.gui.BuildConfig.DEBUG) textureUpdates.incrementAndGet()
+    }
+
+    suspend fun screenshotBitmap(): android.graphics.Bitmap? {
+        val surface = output.value?.takeIf { ready && it.isValid } ?: return null
+        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        return suspendCancellableCoroutine { result ->
+            try {
+                android.view.PixelCopy.request(surface, bitmap, { status ->
+                    val valid = result.isActive && status == android.view.PixelCopy.SUCCESS &&
+                        output.value === surface && ready
+                    if (!valid) bitmap.recycle()
+                    result.resumeWith(Result.success(if (valid) bitmap else null))
+                }, android.os.Handler(android.os.Looper.getMainLooper()))
+            } catch (_: IllegalArgumentException) {
+                bitmap.recycle()
+                result.resumeWith(Result.success(null))
+            }
+        }
     }
 
     fun refreshPicture() {
@@ -52,6 +71,53 @@ internal class HpRemoteSession(
 
     private fun post(event: SessionEvent) { channel.trySend(event) }
 
+    // A system document picker can destroy the TextureView while the decoder
+    // is still producing frames. Retain its queue only for that bounded trip.
+    private var retained: android.graphics.SurfaceTexture? = null
+
+    fun retainForPicker(texture: android.graphics.SurfaceTexture): Boolean {
+        if (!choosingUpload || retained != null) return false
+        retained = texture
+        return true
+    }
+
+    fun restoreAfterPicker(view: android.view.TextureView): Boolean {
+        val texture = retained ?: return false
+        retained = null
+        view.setSurfaceTexture(texture)
+        return true
+    }
+
+    private var picker: Job? = null
+    val choosingUpload get() = picker?.isActive == true
+
+    fun beginUploadPicker(): Job? {
+        if (!ready || observing || choosingUpload) return null
+        val intent = android.content.Intent(context, HpPickerService::class.java)
+        try {
+            context.startForegroundService(intent) ?: return null
+        } catch (_: IllegalStateException) {
+            return null
+        } catch (_: SecurityException) {
+            return null
+        }
+        return scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                delay(120_000)
+                interrupt()
+            } finally {
+                context.stopService(intent)
+            }
+        }.also { picker = it }
+    }
+
+    fun finishUploadPicker(token: Job?): Boolean {
+        if (picker !== token || token?.isActive != true) return false
+        token.cancel()
+        picker = null
+        return ready && !observing
+    }
+
     fun interrupt() {
         if (worker?.isActive != true) return
         stop()
@@ -59,6 +125,10 @@ internal class HpRemoteSession(
     }
 
     private fun stop() {
+        retained?.release()
+        retained = null
+        picker?.cancel()
+        picker = null
         releaseHeldInput()
         ready = false
         current?.disconnect()
@@ -81,7 +151,7 @@ internal class HpRemoteSession(
             post(SessionEvent.Failed("", CredentialChallenge.MissingPassword))
             return
         }
-        worker = scope.launch {
+        worker = scope.launch workerScope@ {
             var stage = HpStage.Surface
             var first = true
             try {
@@ -97,6 +167,10 @@ internal class HpRemoteSession(
                     val session = HpSession.openVia(target.host, size, target.username, target.hpPassword, route)
                     refresh.set(false)
                     current = session
+                    var reader: Job? = null
+                    val forwarding = launch(start = CoroutineStart.UNDISPATCHED) {
+                        services.events.collect { if (current === session && it !is SessionEvent.Disconnected) post(it) }
+                    }
                     try {
                         withContext(Dispatchers.IO) {
                             val probe = if (org.scrctl.android.gui.BuildConfig.DEBUG && width == 1920)
@@ -109,7 +183,13 @@ internal class HpRemoteSession(
                                     ready = shown
                                     if (shown && first) {
                                         first = false
-                                        post(SessionEvent.Connected(width, height, false, true, false, false))
+                                        val native = checkNotNull(session.takeServices())
+                                        val upload = native.supportsFileUpload()
+                                        val download = native.supportsFileDownload()
+                                        reader = this@workerScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                            services.collectHpServices(native)
+                                        }
+                                        post(SessionEvent.Connected(width, height, false, true, upload, download))
                                         post(SessionEvent.Frame(1L, null, SessionEvent.Viewport(0, 0, width, height, 1)))
                                     }
                                 }
@@ -118,8 +198,14 @@ internal class HpRemoteSession(
                         throw HpFailure(HpStage.Closed)
                     } finally {
                         ready = false
+                        retained?.release()
+                        retained = null
+                        picker?.cancel()
+                        picker = null
                         current = null
                         session.disconnect()
+                        forwarding.cancel()
+                        reader?.cancel()
                         session.destroy()
                     }
                 } finally {
@@ -151,6 +237,7 @@ internal class HpRemoteSession(
 
     override fun close() {
         stop()
+        services.close()
         scope.cancel()
         channel.close()
         setSurface(null)
@@ -158,6 +245,7 @@ internal class HpRemoteSession(
 
     override fun setObserveMode(enabled: Boolean) {
         if (enabled) releaseHeldInput()
+        services.setObserveMode(enabled)
         observing = enabled
     }
 
@@ -203,30 +291,15 @@ internal class HpRemoteSession(
     override suspend fun setViewport(x: Int, y: Int, width: Int, height: Int, screenPixelWidth: Int) = Unit
     override suspend fun checkpointPreview() = Unit
     override val lastUserInputAt: Long? = null
-    override fun lastUploadProgressAt(handle: Int): Long? = null
     override suspend fun requestRecoveryFrame() = Unit
     override suspend fun failStalledTransport(lastObservedFrame: Long, stillStalled: () -> Boolean) = false
-    override suspend fun requestClipboard() = false
-    override suspend fun setClipboardSharing(enabled: Boolean) = Unit
     override fun spiceUploadTarget(): SpiceUploadTarget? = null
 
     private fun unsupported(): Nothing = throw UnsupportedOperationException()
-    override suspend fun sendClipboard(text: String, automatic: Boolean) = unsupported()
     override suspend fun copyRegion(x: Int, y: Int, width: Int, height: Int) = unsupported()
     override suspend fun setQuality(quality: QualityPreset) = unsupported()
     override suspend fun setFrameUpdatePolicy(policy: FrameUpdatePolicy) = unsupported()
     override suspend fun playSpiceAudio() = unsupported()
-    override fun nextTransferHandle() = unsupported()
-    override suspend fun announceUpload(handle: Int, fileUrls: List<String>) = unsupported()
-    override suspend fun uploadDestination(handle: Int, folder: String) = unsupported()
-    override suspend fun uploadSummary(handle: Int, totalBytes: Long, files: Int, directories: Int) = unsupported()
-    override suspend fun uploadEntry(handle: Int, entry: TransferEntry) = unsupported()
-    override suspend fun uploadData(handle: Int, chunk: ByteArray) = unsupported()
-    override suspend fun uploadComplete(handle: Int) = unsupported()
-    override suspend fun cancelTransfer(handle: Int) = unsupported()
-    override suspend fun startDragOut(handle: Int) = unsupported()
-    override suspend fun requestDownload(handle: Int, path: String) = unsupported()
-    override suspend fun startDownload(handle: Int, path: String, root: String) = unsupported()
     override suspend fun requestCurtainMode(enabled: Boolean) = unsupported()
     override suspend fun selectDisplay(displayId: Int?) = unsupported()
 }

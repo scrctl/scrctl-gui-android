@@ -240,7 +240,7 @@ internal fun SessionToolbar(
             enabled = connected,
             submenu = buildList {
                 add(SessionAction(stringResource(R.string.session_clipboard_send_local), enabled = !observing, onClick = onSendClipboard))
-                add(SessionAction(
+                if (!highPerformance) add(SessionAction(
                     stringResource(R.string.session_clipboard_type),
                     enabled = connected && !observing,
                     onClick = onTypeClipboard,
@@ -363,7 +363,7 @@ internal fun SessionToolbar(
             enabled = !spiceReadOnly,
             onClick = { onObserveModeChange(!observing) },
         ))
-        if (!highPerformance) put(SessionToolbarItem.Screenshot, SessionAction(stringResource(R.string.session_screenshot), Icons.Outlined.PhotoCamera, onClick = onScreenshot))
+        put(SessionToolbarItem.Screenshot, SessionAction(stringResource(R.string.session_screenshot), Icons.Outlined.PhotoCamera, onClick = onScreenshot))
         put(SessionToolbarItem.Hide, hide)
         put(SessionToolbarItem.Disconnect, disconnect)
     }
@@ -380,6 +380,7 @@ internal fun MirrorSessionToolbar(
     onToggleObserve: () -> Unit,
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
+    onScreenshot: () -> Unit,
     onHide: () -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -396,6 +397,9 @@ internal fun MirrorSessionToolbar(
                 SessionAction(stringResource(if (fullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen), onClick = onToggleFullscreen),
                 SessionAction(stringResource(R.string.session_info), checked = showTraffic, onClick = onTraffic),
             ),
+        ),
+        SessionToolbarItem.Screenshot to SessionAction(
+            stringResource(R.string.session_screenshot), Icons.Outlined.PhotoCamera, onClick = onScreenshot,
         ),
         SessionToolbarItem.Hide to SessionAction(
             stringResource(R.string.session_hide_controls), Icons.Filled.KeyboardArrowDown, onClick = onHide,

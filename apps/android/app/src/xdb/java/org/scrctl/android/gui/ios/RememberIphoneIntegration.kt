@@ -91,6 +91,9 @@ private fun IphoneSession(
     onExit: () -> Unit,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val mirror = remember { AtomicReference<MirrorView?>() }
     var observing by rememberSaveable(device.id) { mutableStateOf(false) }
     var showTraffic by remember(device.id) { mutableStateOf(false) }
@@ -144,6 +147,7 @@ private fun IphoneSession(
             org.scrctl.android.gui.ui.session.TrafficPanel(controller, true,
                 Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(8.dp), controller::trafficBytes)
         }
+        androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
         val dock = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp)
         if (controls) {
             MirrorSessionToolbar(
@@ -156,6 +160,11 @@ private fun IphoneSession(
                 },
                 fullscreen = fullscreen,
                 onToggleFullscreen = { fullscreen = !fullscreen },
+                onScreenshot = {
+                    org.scrctl.android.gui.ui.session.captureScreenshot(context, scope, snackbar) {
+                        mirror.get()?.screenshot()
+                    }
+                },
                 onHide = { controls = false },
                 onDisconnect = onExit,
                 modifier = dock,

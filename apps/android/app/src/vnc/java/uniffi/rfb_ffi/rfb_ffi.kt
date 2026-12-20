@@ -804,6 +804,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_supports_spice_audio(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_traffic_totals(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_upload_complete(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_upload_data(
@@ -821,6 +823,16 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_method_spiceviewerfile_port(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_spiceviewerfile_proxied(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_disconnect(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_next_event(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_submit(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_take_services(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_traffic_totals(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_proxmoxclient_machines(
     ): Int
@@ -845,6 +857,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_constructor_remotesession_connect_requesting_mac_sharing(
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_spiceviewerfile_parse(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_constructor_hpsession_open(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_constructor_hpsession_open_via(
     ): Int
     external fun ffi_rfb_ffi_uniffi_contract_version(
     ): Int
@@ -986,6 +1002,8 @@ internal object UniffiLib {
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_remotesession_supports_spice_audio(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
+    external fun uniffi_rfb_ffi_fn_method_remotesession_traffic_totals(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_method_remotesession_upload_complete(`ptr`: Long,`handle`: Int,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_upload_data(`ptr`: Long,`handle`: Int,`chunk`: RustBuffer.ByValue,
@@ -1010,6 +1028,24 @@ internal object UniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_fn_method_spiceviewerfile_proxied(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
+    external fun uniffi_rfb_ffi_fn_clone_hpsession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_free_hpsession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_constructor_hpsession_open(`host`: RustBuffer.ByValue,`size`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_constructor_hpsession_open_via(`host`: RustBuffer.ByValue,`size`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`route`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_hpsession_disconnect(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_hpsession_next_event(`ptr`: Long,`waitMs`: Int,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_hpsession_submit(`ptr`: Long,`record`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Byte
+    external fun uniffi_rfb_ffi_fn_method_hpsession_take_services(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_hpsession_traffic_totals(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     external fun uniffi_rfb_ffi_fn_clone_proxmoxclient(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     external fun uniffi_rfb_ffi_fn_free_proxmoxclient(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
@@ -1352,6 +1388,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_supports_spice_audio() and 0xFFFF) != 53978) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_traffic_totals() and 0xFFFF) != 31572) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_upload_complete() and 0xFFFF) != 6976) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1377,6 +1416,21 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_spiceviewerfile_proxied() and 0xFFFF) != 53131) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_disconnect() and 0xFFFF) != 7935) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_next_event() and 0xFFFF) != 15731) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_submit() and 0xFFFF) != 29710) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_take_services() and 0xFFFF) != 26083) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_traffic_totals() and 0xFFFF) != 61673) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_proxmoxclient_machines() and 0xFFFF) != 47810) {
@@ -1413,6 +1467,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_spiceviewerfile_parse() and 0xFFFF) != 51213) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_constructor_hpsession_open() and 0xFFFF) != 44987) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_constructor_hpsession_open_via() and 0xFFFF) != 6374) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -2371,6 +2431,367 @@ public object FfiConverterTypeConnectionAttempt: FfiConverter<ConnectionAttempt,
 //
 
 
+public interface HpSessionInterface {
+
+    fun `disconnect`()
+
+    /**
+     * Zero waits for data or disconnect. A positive timeout allows the
+     * decoder to expire a missing marker even when the desktop goes idle.
+     */
+    fun `nextEvent`(`waitMs`: kotlin.UInt): HpEvent?
+
+    fun `submit`(`record`: kotlin.ByteArray): kotlin.Boolean
+
+    /**
+     * Claim once after Ready. Shares the authenticated transport and its lifetime.
+     */
+    fun `takeServices`(): RemoteSession?
+
+    fun `trafficTotals`(): TrafficTotals
+
+    companion object
+}
+
+open class HpSession: Disposable, AutoCloseable, HpSessionInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_rfb_ffi_fn_free_hpsession(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_rfb_ffi_fn_clone_hpsession(handle, status)
+        }
+    }
+
+    override fun `disconnect`()
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_disconnect(
+        it,
+        _status)
+}
+    }
+
+
+
+
+    /**
+     * Zero waits for data or disconnect. A positive timeout allows the
+     * decoder to expire a missing marker even when the desktop goes idle.
+     */override fun `nextEvent`(`waitMs`: kotlin.UInt): HpEvent? {
+            return FfiConverterOptionalTypeHpEvent.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_next_event(
+        it,
+
+        FfiConverterUInt.lower(`waitMs`),_status)
+}
+    }
+    )
+    }
+
+
+    override fun `submit`(`record`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_submit(
+        it,
+
+        FfiConverterByteArray.lower(`record`),_status)
+}
+    }
+    )
+    }
+
+
+
+    /**
+     * Claim once after Ready. Shares the authenticated transport and its lifetime.
+     */override fun `takeServices`(): RemoteSession? {
+            return FfiConverterOptionalTypeRemoteSession.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_take_services(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+    override fun `trafficTotals`(): TrafficTotals {
+            return FfiConverterTypeTrafficTotals.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_traffic_totals(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+
+
+
+
+
+
+    companion object {
+
+    @Throws(SessionFailure::class) fun `open`(`host`: kotlin.String, `size`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String): HpSession {
+            return FfiConverterTypeHpSession.lift(
+    uniffiRustCallWithError(SessionFailure) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_constructor_hpsession_open(
+
+
+        FfiConverterString.lower(`host`),
+        FfiConverterString.lower(`size`),
+        FfiConverterString.lower(`username`),
+        FfiConverterString.lower(`password`),_status)
+}
+    )
+    }
+
+
+
+    @Throws(SessionFailure::class) fun `openVia`(`host`: kotlin.String, `size`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String, `route`: NetworkRoute?): HpSession {
+            return FfiConverterTypeHpSession.lift(
+    uniffiRustCallWithError(SessionFailure) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_constructor_hpsession_open_via(
+
+
+        FfiConverterString.lower(`host`),
+        FfiConverterString.lower(`size`),
+        FfiConverterString.lower(`username`),
+        FfiConverterString.lower(`password`),
+        FfiConverterOptionalTypeNetworkRoute.lower(`route`),_status)
+}
+    )
+    }
+
+
+
+    }
+
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHpSession: FfiConverter<HpSession, Long> {
+    override fun lower(value: HpSession): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): HpSession {
+        return HpSession(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): HpSession {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: HpSession) = 8UL
+
+    override fun write(value: HpSession, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
 public interface NetworkRouteInterface {
 
     suspend fun `certificate`(`host`: kotlin.String, `port`: kotlin.UShort): kotlin.String
@@ -2952,92 +3373,92 @@ public object FfiConverterTypeProxmoxClient: FfiConverter<ProxmoxClient, Long> {
 
 
 public interface RemoteSessionInterface {
-    
+
     /**
      * Announces a drag-in with local file URLs and returns once the message is
      * queued. The server replies with a `SessionEvent::UploadRequest`.
      */
     suspend fun `announceUpload`(`handle`: kotlin.UInt, `fileUrls`: List<kotlin.String>)
-    
+
     /**
      * Starts an Apple drag-out sequence (message 0x0E) and returns the handle
      * used. The server answers with `SessionEvent.DragOutInfo`.
      */
     suspend fun `beginDragOut`(`handle`: kotlin.UInt?): kotlin.UInt
-    
+
     suspend fun `cancelSpiceUpload`(`id`: kotlin.UInt)
 
     suspend fun `cancelTransfer`(`handle`: kotlin.UInt)
-    
+
     /**
      * Returns tightly packed BGRA8888 pixels for one framebuffer region.
      */
     fun `copyRegion`(`rect`: Rect): kotlin.ByteArray?
-    
+
     /**
      * Returns a region sampled every `scale` pixels for a downscaled display.
      */
     fun `copyRegionScaled`(`rect`: Rect, `scale`: kotlin.UShort): kotlin.ByteArray?
-    
+
     suspend fun `disconnect`()
-    
+
     suspend fun `enableSpiceAudio`(`enabled`: kotlin.Boolean)
 
     suspend fun `finishSpiceUpload`(`id`: kotlin.UInt)
 
     fun `frameDiagnostics`(): FrameDiagnostics?
-    
+
     /**
      * Copies a sampled BGRA region, serializing the pixels in bulk for display.
      */
     fun `framePixelsScaled`(`rect`: Rect, `scale`: kotlin.UShort): kotlin.ByteArray?
-    
+
     /**
      * Reports whether the session negotiated Apple's RFB 3.889 variant.
      */
     fun `isAppleRemote`(): kotlin.Boolean
-    
+
     suspend fun `nextEvent`(): SessionEvent?
 
     suspend fun `nextSpiceAudio`(): SpiceAudioPacket?
-    
+
     fun `nextTransferHandle`(): kotlin.UInt
-    
+
     /**
      * Returns false for push-only servers. A successful Apple request delivers
      * the reply through the ordinary Clipboard event.
      */
     suspend fun `requestClipboard`(): kotlin.Boolean
-    
+
     suspend fun `requestCurtainMode`(`enabled`: kotlin.Boolean)
-    
+
     suspend fun `requestDownload`(`handle`: kotlin.UInt, `path`: kotlin.String)
-    
+
     suspend fun `requestRefresh`()
-    
+
     suspend fun `requestSpiceMouseMode`(`absolute`: kotlin.Boolean)
 
     /**
      * Selects an Apple display by id; `None` shows all displays.
      */
     suspend fun `selectDisplay`(`displayId`: kotlin.UInt?)
-    
+
     suspend fun `sendClipboard`(`text`: kotlin.String, `automatic`: kotlin.Boolean)
-    
+
     suspend fun `sendKey`(`down`: kotlin.Boolean, `keysym`: kotlin.UInt)
-    
+
     suspend fun `sendPointer`(`mask`: kotlin.UByte, `x`: kotlin.UShort, `y`: kotlin.UShort)
-    
+
     suspend fun `sendScroll`(`x`: kotlin.UShort, `y`: kotlin.UShort, `stepsX`: kotlin.Int, `stepsY`: kotlin.Int)
 
     suspend fun `sendSpiceRelative`(`mask`: kotlin.UByte, `dx`: kotlin.Int, `dy`: kotlin.Int, `wheel`: kotlin.Int)
-    
+
     fun `serverName`(): kotlin.String
-    
+
     suspend fun `setAutomaticFrameUpdates`()
-    
+
     suspend fun `setClipboardSharing`(`enabled`: kotlin.Boolean)
-    
+
     /**
      * Consume a one-shot native backend token; zero selects software.
      */
@@ -3046,64 +3467,66 @@ public interface RemoteSessionInterface {
     suspend fun `setDesktopSize`(`width`: kotlin.UShort, `height`: kotlin.UShort): kotlin.Boolean
 
     fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
-    
+
     /**
      * Selects manual delivery without reconnecting.
      */
     suspend fun `setOnDemandUpdates`(`enabled`: kotlin.Boolean)
-    
+
     /**
      * Sets a fixed Tight JPEG quality (0 through 9) and refreshes the
      * current viewport. The server may ignore the quality hint.
      */
     suspend fun `setQuality`(`level`: kotlin.UByte)
-    
+
     /**
      * Restricts incremental update requests to a region and refreshes it.
      * A zero width or height restores full-screen updates.
      */
     suspend fun `setViewport`(`x`: kotlin.UShort, `y`: kotlin.UShort, `width`: kotlin.UShort, `height`: kotlin.UShort)
-    
+
     fun `size`(): SessionSize?
-    
+
     /**
      * Requests `path` and materialises it below `root`; progress arrives as
      * `SessionEvent.DownloadProgress` / `DownloadComplete`.
      */
     suspend fun `startDownload`(`handle`: kotlin.UInt, `path`: kotlin.String, `root`: kotlin.String)
-    
+
     suspend fun `startDragOut`(`handle`: kotlin.UInt)
-    
+
     suspend fun `startSpiceUpload`(`id`: kotlin.UInt, `name`: kotlin.String, `size`: kotlin.ULong)
 
     fun `supportsCurtainMode`(): kotlin.Boolean
 
     fun `supportsDesktopResize`(): kotlin.Boolean
-    
+
     /**
      * Reports whether the Apple server advertised drag-out support.
      */
     fun `supportsFileDownload`(): kotlin.Boolean
-    
+
     /**
      * Reports whether the Apple server advertised drag-in support.
      */
     fun `supportsFileUpload`(): kotlin.Boolean
-    
+
     fun `supportsSpiceAudio`(): kotlin.Boolean
 
+    fun `trafficTotals`(): TrafficTotals
+
     suspend fun `uploadComplete`(`handle`: kotlin.UInt)
-    
+
     suspend fun `uploadData`(`handle`: kotlin.UInt, `chunk`: kotlin.ByteArray)
-    
+
     suspend fun `uploadDestination`(`handle`: kotlin.UInt, `folder`: kotlin.String)
-    
+
     suspend fun `uploadEntry`(`handle`: kotlin.UInt, `entry`: TransferEntry)
-    
+
     suspend fun `uploadSummary`(`handle`: kotlin.UInt, `totalBytes`: kotlin.ULong, `files`: kotlin.UInt, `directories`: kotlin.UInt)
 
     suspend fun `writeSpiceUpload`(`id`: kotlin.UInt, `chunk`: kotlin.ByteArray)
-    
+
     companion object
 }
 
@@ -4125,6 +4548,19 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_supports_spice_audio(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+    override fun `trafficTotals`(): TrafficTotals {
+            return FfiConverterTypeTrafficTotals.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_traffic_totals(
         it,
         _status)
 }
@@ -5245,6 +5681,44 @@ public object FfiConverterTypeSpiceAudioPacket: FfiConverterRustBuffer<SpiceAudi
 
 
 
+data class TrafficTotals (
+    var `received`: kotlin.ULong
+    ,
+    var `sent`: kotlin.ULong
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrafficTotals: FfiConverterRustBuffer<TrafficTotals> {
+    override fun read(buf: ByteBuffer): TrafficTotals {
+        return TrafficTotals(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrafficTotals) = (
+            FfiConverterULong.allocationSize(value.`received`) +
+            FfiConverterULong.allocationSize(value.`sent`)
+    )
+
+    override fun write(value: TrafficTotals, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`received`, buf)
+            FfiConverterULong.write(value.`sent`, buf)
+    }
+}
+
+
+
 data class TransferEntry (
     var `kind`: TransferEntryKind
     , 
@@ -5330,6 +5804,139 @@ public object FfiConverterTypeTransferEntry: FfiConverterRustBuffer<TransferEntr
             FfiConverterOptionalString.write(value.`linkTarget`, buf)
     }
 }
+
+
+
+sealed class HpEvent {
+
+    data class Ready(
+        val `ssrc`: kotlin.UInt,
+        val `payload`: kotlin.UByte,
+        val `tiled`: kotlin.Boolean) : HpEvent()
+
+    {
+
+
+        companion object
+    }
+
+    data class Video(
+        val `packet`: kotlin.ByteArray) : HpEvent()
+
+    {
+
+
+        companion object
+    }
+
+    data class Clipboard(
+        val `generation`: kotlin.UInt,
+        val `text`: kotlin.String?) : HpEvent()
+
+    {
+
+
+        companion object
+    }
+
+    object Idle : HpEvent()
+
+
+
+
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHpEvent : FfiConverterRustBuffer<HpEvent>{
+    override fun read(buf: ByteBuffer): HpEvent {
+        return when(buf.getInt()) {
+            1 -> HpEvent.Ready(
+                FfiConverterUInt.read(buf),
+                FfiConverterUByte.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            2 -> HpEvent.Video(
+                FfiConverterByteArray.read(buf),
+                )
+            3 -> HpEvent.Clipboard(
+                FfiConverterUInt.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            4 -> HpEvent.Idle
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: HpEvent): ULong = when(value) {
+        is HpEvent.Ready -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`ssrc`)
+                + FfiConverterUByte.allocationSize(value.`payload`)
+                + FfiConverterBoolean.allocationSize(value.`tiled`)
+            )
+        }
+        is HpEvent.Video -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`packet`)
+            )
+        }
+        is HpEvent.Clipboard -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`generation`)
+                + FfiConverterOptionalString.allocationSize(value.`text`)
+            )
+        }
+        is HpEvent.Idle -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: HpEvent, buf: ByteBuffer) {
+        when(value) {
+            is HpEvent.Ready -> {
+                buf.putInt(1)
+                FfiConverterUInt.write(value.`ssrc`, buf)
+                FfiConverterUByte.write(value.`payload`, buf)
+                FfiConverterBoolean.write(value.`tiled`, buf)
+                Unit
+            }
+            is HpEvent.Video -> {
+                buf.putInt(2)
+                FfiConverterByteArray.write(value.`packet`, buf)
+                Unit
+            }
+            is HpEvent.Clipboard -> {
+                buf.putInt(3)
+                FfiConverterUInt.write(value.`generation`, buf)
+                FfiConverterOptionalString.write(value.`text`, buf)
+                Unit
+            }
+            is HpEvent.Idle -> {
+                buf.putInt(4)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 
@@ -6707,6 +7314,70 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeNetworkRoute: FfiConverterRustBuffer<NetworkRoute?> {
+    override fun read(buf: ByteBuffer): NetworkRoute? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeNetworkRoute.read(buf)
+    }
+
+    override fun allocationSize(value: NetworkRoute?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeNetworkRoute.allocationSize(value)
+        }
+    }
+
+    override fun write(value: NetworkRoute?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeNetworkRoute.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeRemoteSession: FfiConverterRustBuffer<RemoteSession?> {
+    override fun read(buf: ByteBuffer): RemoteSession? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeRemoteSession.read(buf)
+    }
+
+    override fun allocationSize(value: RemoteSession?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeRemoteSession.allocationSize(value)
+        }
+    }
+
+    override fun write(value: RemoteSession?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeRemoteSession.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiagnostics?> {
     override fun read(buf: ByteBuffer): FrameDiagnostics? {
         if (buf.get().toInt() == 0) {
@@ -6793,6 +7464,38 @@ public object FfiConverterOptionalTypeSpiceAudioPacket: FfiConverterRustBuffer<S
         } else {
             buf.put(1)
             FfiConverterTypeSpiceAudioPacket.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeHpEvent: FfiConverterRustBuffer<HpEvent?> {
+    override fun read(buf: ByteBuffer): HpEvent? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeHpEvent.read(buf)
+    }
+
+    override fun allocationSize(value: HpEvent?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeHpEvent.allocationSize(value)
+        }
+    }
+
+    override fun write(value: HpEvent?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeHpEvent.write(value, buf)
         }
     }
 }

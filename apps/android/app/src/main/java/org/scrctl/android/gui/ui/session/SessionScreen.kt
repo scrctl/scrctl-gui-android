@@ -198,7 +198,7 @@ fun SessionScreen(
 
     val spice = remember(connection.id) { connection.isSpice }
     var clipboardSharing by rememberSaveable(connection.id) {
-        mutableStateOf(viewer == null && connection.sharedClipboard)
+        mutableStateOf(!hp && viewer == null && connection.sharedClipboard)
     }
     var observing by rememberSaveable(connection.id, observeOnly) {
         mutableStateOf(observeOnly || connection.startInObserveMode)
@@ -233,7 +233,7 @@ fun SessionScreen(
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
     var agent by remember(session) { mutableStateOf(SessionEvent.SpiceAgent()) }
-    fun clipboardAvailable() = !hp && (!spice || (agent.clipboard && !observing))
+    fun clipboardAvailable() = if (hp) !observing else !spice || (agent.clipboard && !observing)
     val manager = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val clipboard = remember(session) {
         SessionClipboard(
@@ -393,9 +393,15 @@ fun SessionScreen(
         }
     }
 
+    var hpPicker by remember(session) { mutableStateOf<Job?>(null) }
     val sendFilePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
+        if (session is HpRemoteSession) {
+            val valid = session.finishUploadPicker(hpPicker)
+            hpPicker = null
+            if (!valid) return@rememberLauncherForActivityResult
+        }
         if (spice || observing || !supportsFileUpload || uris.isEmpty() || pendingUpload != null || status != SessionStatus.Connected) {
             return@rememberLauncherForActivityResult
         }
@@ -408,6 +414,16 @@ fun SessionScreen(
                     handle,
                     uris.indices.map { index -> "file:///android/$index" },
                 )
+                if (session is HpRemoteSession) {
+                    delay(15_000)
+                    // The Mac requests the data only if its drop target accepts the drag.
+                    if (pendingUpload?.handle == handle && uploadJob == null) {
+                        pendingUpload = null
+                        uploadLabel = null
+                        runCatching { session.cancelTransfer(handle) }
+                        snackbarHostState.showSnackbar(context.getString(R.string.hp_drop_timeout))
+                    }
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -983,7 +999,7 @@ fun SessionScreen(
                 }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
-                    if (session is HpRemoteSession) {
+                    if (session is HpRemoteSession && !session.choosingUpload) {
                         session.interrupt()
                         login.failed(CredentialChallenge.MissingPassword)
                     }
@@ -1654,6 +1670,20 @@ fun SessionScreen(
                             spicePickerTarget = it
                             spiceFilePicker.launch(arrayOf("*/*"))
                         }
+                    } else if (session is HpRemoteSession) {
+                        val token = session.beginUploadPicker()
+                        if (token == null) {
+                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_transfer_open_failed)) }
+                        } else {
+                            hpPicker = token
+                            try {
+                                sendFilePicker.launch(arrayOf("*/*"))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                session.finishUploadPicker(token)
+                                hpPicker = null
+                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_transfer_open_failed)) }
+                            }
+                        }
                     } else sendFilePicker.launch(arrayOf("*/*"))
                 },
                 onDownload = { showDownloadDialog = true },
@@ -1664,6 +1694,7 @@ fun SessionScreen(
                     val currentFrame = frame
                     captureScreenshot(context, scope, snackbarHostState) {
                         currentFrame?.bitmap?.copy(Bitmap.Config.ARGB_8888, false) ?:
+                            (session as? HpRemoteSession)?.screenshotBitmap() ?:
                             (session as? UniFfiRemoteSession)?.screenshotBitmap()
                     }
                 },
@@ -2131,7 +2162,7 @@ private fun Modifier.touchBarrier(): Modifier = pointerInput(Unit) {
 }
 
 /** Saves the current remote frame to the photo library, reporting through the snackbar. */
-private fun captureScreenshot(
+internal fun captureScreenshot(
     context: Context,
     scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,

@@ -99,7 +99,7 @@ internal class UniFfiRemoteSession(
 
     // Transfer requests and completion events must survive bursts of frame updates.
     private val _events = MutableSharedFlow<SessionEvent>(
-        replay = 1,
+        replay = if (connection.isHp) 0 else 1,
         extraBufferCapacity = 8,
         // Preserve clipboard and lifecycle events even when the canvas is busy.
     )
@@ -108,7 +108,7 @@ internal class UniFfiRemoteSession(
     @Volatile
     private var session: NativeSession? = null
 
-    @Volatile private var clipboardSharing = viewer == null && connection.sharedClipboard
+    @Volatile private var clipboardSharing = !connection.isHp && viewer == null && connection.sharedClipboard
     @Volatile private var agent = SessionEvent.SpiceAgent()
     @Volatile private var spiceLayoutAllowsResize = true
     private val nextSpiceUpload = AtomicInteger()
@@ -456,7 +456,7 @@ internal class UniFfiRemoteSession(
 
     private val shutdown = scope.launch(start = CoroutineStart.LAZY) {
         try {
-            openMutex.withLock { detach() }
+            if (!connection.isHp) openMutex.withLock { detach() }
         } finally {
             try {
                 withContext(NonCancellable) { frameMutex.withLock { vulkan?.stop() } }
@@ -829,7 +829,6 @@ internal class UniFfiRemoteSession(
 
     override suspend fun startDownload(handle: Int, path: String, root: String) {
         check(!spice)
-        Log.i(TAG, "startDownload handle=$handle path=$path root=$root")
         checkNotNull(session).startDownload(handle.toUInt(), path, root)
     }
 
@@ -1204,34 +1203,9 @@ internal class UniFfiRemoteSession(
                     is NativeEvent.PointerPosition -> if (spice) {
                         _events.emit(SessionEvent.PointerPosition(event.x.toInt(), event.y.toInt()))
                     }
-                    is NativeEvent.UploadRequest ->
-                        _events.emit(
-                            SessionEvent.UploadRequest(event.handle.toInt(), event.path),
-                        )
-                    NativeEvent.ClipboardRequest -> if (viewer == null && clipboardSupported && clipboardSharing && !inputMode.observing) {
-                        _events.emit(SessionEvent.ClipboardRequest)
-                    }
-                    is NativeEvent.DragOutInfo -> Unit
-                    is NativeEvent.FileTransfer -> handleFileTransfer(event)
-                    is NativeEvent.DownloadProgress ->
-                        _events.emit(
-                            SessionEvent.DownloadProgress(
-                                handle = event.handle.toInt(),
-                                name = event.name,
-                                bytes = event.bytes.toLong(),
-                                total = event.total.toLong(),
-                            ),
-                        )
-                    is NativeEvent.DownloadComplete ->
-                        _events.emit(
-                            SessionEvent.DownloadComplete(
-                                handle = event.handle.toInt(),
-                                files = event.files.toInt(),
-                                directories = event.directories.toInt(),
-                                bytes = event.bytes.toLong(),
-                                error = event.error,
-                            ),
-                        )
+                    is NativeEvent.UploadRequest, NativeEvent.ClipboardRequest, is NativeEvent.DragOutInfo,
+                    is NativeEvent.FileTransfer, is NativeEvent.DownloadProgress, is NativeEvent.DownloadComplete ->
+                        serviceEvent(event)
                     is NativeEvent.Disconnected -> {
                         if (!spice) Log.i(TAG, "remote closed the session: ${event.reason}")
                         terminal = if (event.kind == SessionFailureKind.UNKNOWN || event.kind == SessionFailureKind.CLOSED) {
@@ -1259,6 +1233,59 @@ internal class UniFfiRemoteSession(
         if (!disposed.get()) {
             checkpointPreview()
             _events.emit(terminal)
+        }
+    }
+
+    // HP owns the transport and video pump. Only consume its separate service queue.
+    suspend fun collectHpServices(native: NativeSession) {
+        check(session == null)
+        session = native
+        try {
+            native.setClipboardSharing(clipboardSharing && !inputMode.observing)
+            while (session === native) {
+                val event = native.nextEvent() ?: break
+                if (event is NativeEvent.Clipboard) {
+                    if (!inputMode.observing) _events.emit(SessionEvent.RemoteClipboard(event.text))
+                } else serviceEvent(event)
+            }
+        } finally {
+            session = null
+            latestUploadProgress = null
+            native.destroy()
+        }
+    }
+
+    private suspend fun serviceEvent(event: NativeEvent) {
+        when (event) {
+            is NativeEvent.UploadRequest ->
+                _events.emit(
+                    SessionEvent.UploadRequest(event.handle.toInt(), event.path),
+                )
+            NativeEvent.ClipboardRequest -> if (viewer == null && clipboardSupported && clipboardSharing && !inputMode.observing) {
+                _events.emit(SessionEvent.ClipboardRequest)
+            }
+            is NativeEvent.DragOutInfo -> Unit
+            is NativeEvent.FileTransfer -> handleFileTransfer(event)
+            is NativeEvent.DownloadProgress ->
+                _events.emit(
+                    SessionEvent.DownloadProgress(
+                        handle = event.handle.toInt(),
+                        name = event.name,
+                        bytes = event.bytes.toLong(),
+                        total = event.total.toLong(),
+                    ),
+                )
+            is NativeEvent.DownloadComplete ->
+                _events.emit(
+                    SessionEvent.DownloadComplete(
+                        handle = event.handle.toInt(),
+                        files = event.files.toInt(),
+                        directories = event.directories.toInt(),
+                        bytes = event.bytes.toLong(),
+                        error = event.error,
+                    ),
+                )
+            else -> Unit
         }
     }
 

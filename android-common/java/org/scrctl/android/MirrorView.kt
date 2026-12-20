@@ -24,6 +24,14 @@ class MirrorView(context: Context) : View(context) {
         pending.getAndSet(frame)?.bitmap?.recycle()
         postInvalidateOnAnimation()
     }
+    fun screenshot(): Bitmap? {
+        val frame = displayed?.takeIf { acceptsFrame(it.generation) } ?: return null
+        val g = frame.geometry
+        val rotation = android.graphics.Matrix().apply { setRotate(g.displayRotation.toFloat()) }
+        val image = Bitmap.createBitmap(frame.bitmap, 0, 0, g.cropWidth, g.cropHeight, rotation, true)
+        return if (image === frame.bitmap) image.copy(Bitmap.Config.ARGB_8888, false) else image
+    }
+
     fun clear() {
         releaseTouch()
         pending.getAndSet(null)?.bitmap?.recycle()

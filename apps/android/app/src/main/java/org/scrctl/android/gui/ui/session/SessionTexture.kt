@@ -41,6 +41,8 @@ internal fun SessionTexture(
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                         override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                             receivedBuffer = false
+                            if (session is org.scrctl.android.gui.session.HpRemoteSession &&
+                                session.restoreAfterPicker(this@apply)) return
                             attach(Surface(texture))
                         }
 
@@ -53,6 +55,8 @@ internal fun SessionTexture(
 
                         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                             receivedBuffer = false
+                            if (session is org.scrctl.android.gui.session.HpRemoteSession &&
+                                session.retainForPicker(texture)) return false
                             attach(null)
                             return true
                         }
