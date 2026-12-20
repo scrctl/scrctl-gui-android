@@ -27,10 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,12 +174,10 @@ fun ConnectionEditorScreen(
     var remoteScalePercent by rememberSaveable(editorKey) {
         mutableStateOf(seed?.remoteScalePercent ?: 100)
     }
-    var remoteScaleMenuOpen by remember { mutableStateOf(false) }
     var username by rememberSaveable(editorKey) {
         mutableStateOf(vncSeed?.username.orEmpty())
     }
     var groupId by rememberSaveable(editorKey) { mutableStateOf(seed?.groupId) }
-    var groupMenuExpanded by remember { mutableStateOf(false) }
     val library = ConnectionStore.shared(LocalContext.current)
     val tunnels by library.tunnels.collectAsState()
     var tunnelId by rememberSaveable(editorKey) { mutableStateOf(seed?.tunnelId) }
@@ -343,293 +338,371 @@ fun ConnectionEditorScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.editor_name)) },
-                    placeholder = { Text(stringResource(if (pve) R.string.pve_name else R.string.editor_name_placeholder)) },
-                    singleLine = true,
-                    isError = validate && nameError != null,
-                    supportingText = if (validate && nameError != null) {
-                        { Text(stringResource(nameError)) }
-                    } else {
-                        null
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-
-                Text(stringResource(R.string.editor_protocol), style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = protocol == ConnectionProtocol.Vnc,
-                        onClick = { protocol = ConnectionProtocol.Vnc },
-                        label = { Text("VNC") },
-                    )
-                    FilterChip(selected = hp, onClick = { protocol = ConnectionProtocol.MacHighPerformance },
-                        label = { Text(stringResource(R.string.hp_name)) })
-                    FilterChip(
-                        selected = directSpice,
-                        onClick = { protocol = ConnectionProtocol.SpiceTls },
-                        label = { Text(stringResource(R.string.editor_spice_tls)) },
-                    )
-                    FilterChip(
-                        selected = pve,
-                        onClick = { protocol = ConnectionProtocol.Proxmox },
-                        label = { Text(stringResource(R.string.pve_title)) },
-                    )
-                }
-                TunnelPicker(protocol, tunnels, tunnelId, keepInline, seed, sshKeys) { id, preserve ->
-                    tunnelId = id
-                    keepInline = preserve
-                }
-                if (protocol == ConnectionProtocol.Unsupported || unsupportedTunnel) {
-                    Text(
-                        stringResource(if (unsupportedTunnel) R.string.spice_tunnel_unsupported else R.string.protocol_unsupported),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (directSpice) {
-                    Text(stringResource(R.string.editor_spice_scope), style = MaterialTheme.typography.bodySmall)
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FormSection(R.string.editor_basic) {
                     OutlinedTextField(
-                        value = host,
-                        onValueChange = { if (pve) pveHost = it else directHost = it },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(stringResource(R.string.editor_host)) },
-                        placeholder = { Text(stringResource(R.string.editor_host_placeholder)) },
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.editor_name)) },
+                        placeholder = { Text(stringResource(if (pve) R.string.pve_name else R.string.editor_name_placeholder)) },
                         singleLine = true,
-                        isError = validate && hostError != null,
-                        supportingText = if (validate && hostError != null) {
-                            { Text(stringResource(hostError)) }
+                        isError = validate && nameError != null,
+                        supportingText = if (validate && nameError != null) {
+                            { Text(stringResource(nameError)) }
                         } else {
                             null
                         },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+                    ProtocolPicker(protocol) { protocol = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = host,
+                            onValueChange = { if (pve) pveHost = it else directHost = it },
+                            modifier = Modifier.weight(1f),
+                            label = { Text(stringResource(R.string.editor_host)) },
+                            placeholder = { Text(stringResource(R.string.editor_host_placeholder)) },
+                            singleLine = true,
+                            isError = validate && hostError != null,
+                            supportingText = if (validate && hostError != null) {
+                                { Text(stringResource(hostError)) }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                autoCorrectEnabled = false,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        if (!hp) OutlinedTextField(
+                            value = port,
+                            onValueChange = { value ->
+                                val digits = value.filter(Char::isDigit)
+                                when {
+                                    pve -> pvePort = digits
+                                    directSpice -> tlsPort = digits
+                                    else -> vncPort = digits
+                                }
+                            },
+                            modifier = Modifier.width(112.dp),
+                            label = { Text(stringResource(if (directSpice) R.string.editor_tls_port else R.string.editor_port)) },
+                            singleLine = true,
+                            isError = validate && portError != null,
+                            supportingText = if (validate && portError != null) {
+                                { Text(stringResource(portError)) }
+                            } else {
+                                null
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                    }
+                    TunnelPicker(protocol, tunnels, tunnelId, keepInline, seed, sshKeys) { id, preserve ->
+                        tunnelId = id
+                        keepInline = preserve
+                    }
+                    if (protocol == ConnectionProtocol.Unsupported || unsupportedTunnel) {
+                        Text(
+                            stringResource(if (unsupportedTunnel) R.string.spice_tunnel_unsupported else R.string.protocol_unsupported),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (directSpice) {
+                        Text(stringResource(R.string.editor_spice_scope), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (!hp) RemotePlatformPicker(platform) {
+                        platform = it
+                        if (disconnectAction !in DisconnectAction.options(it)) disconnectAction = DisconnectAction.None
+                    }
+                    if (hp) Text(stringResource(R.string.hp_trust), style = MaterialTheme.typography.bodySmall)
+                }
+                FormSection(R.string.editor_auth) {
+                    if (pve) {
+                        OutlinedTextField(
+                            value = pveUser,
+                            onValueChange = { pveUser = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.editor_username)) },
+                            placeholder = { Text("user@pam") },
+                            singleLine = true,
+                            isError = validate && !account.valid && hostError == null && portError == null,
+                            supportingText = {
+                                if (pveUser.isNotBlank() && '@' !in pveUser) {
+                                    Text(stringResource(R.string.pve_account_preview, account.username))
+                                } else {
+                                    Text(stringResource(R.string.pve_username_hint))
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                        )
+                        PasswordField(
+                            value = pvePassword,
+                            onValueChange = { pvePassword = it },
+                            label = stringResource(R.string.pve_password),
+                            supportingText = stringResource(R.string.pve_encrypted),
+                        )
+                        OutlinedButton(
+                            onClick = { choosingVm = true },
+                            enabled = canChoose,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(savedVm?.proxmoxVmId?.let { stringResource(R.string.pve_change, it) }
+                                ?: stringResource(R.string.pve_choose))
+                        }
+                    } else if (hp) {
+                        OutlinedTextField(value = hpUser, onValueChange = { hpUser = it }, singleLine = true,
+                            label = { Text(stringResource(R.string.editor_username)) },
+                            isError = validate && !validHpField(hpUser.trim()), modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.hp_remember), modifier = Modifier.weight(1f))
+                            Switch(checked = hpRemember, onCheckedChange = { hpRemember = it; if (!it) hpPassword = "" })
+                        }
+                        if (hpRemember) PasswordField(hpPassword, { hpPassword = it },
+                            label = stringResource(R.string.hp_password), supportingText = stringResource(R.string.hp_store))
+                        if (validate && hpInvalid) Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
+                    } else if (directSpice) {
+                        PasswordField(
+                            value = spiceTicket,
+                            onValueChange = { spiceTicket = it },
+                            label = stringResource(R.string.editor_spice_ticket),
+                            supportingText = stringResource(R.string.editor_optional),
+                        )
+                        OutlinedTextField(
+                            value = spiceCa,
+                            onValueChange = { spiceCa = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.editor_spice_ca)) },
+                            supportingText = {
+                                Text(stringResource(if (invalidCa) R.string.spice_invalid_ca else R.string.editor_spice_ca_hint))
+                            },
+                            isError = invalidCa,
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                            minLines = 2,
+                            maxLines = 5,
+                        )
+                    } else OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.editor_username)) },
+                        singleLine = true,
+                        supportingText = { Text(stringResource(R.string.editor_username_optional)) },
                         keyboardOptions = KeyboardOptions(
                             autoCorrectEnabled = false,
                             imeAction = ImeAction.Next,
                         ),
                     )
-                    if (!hp) OutlinedTextField(
-                        value = port,
-                        onValueChange = { value ->
-                            val digits = value.filter(Char::isDigit)
-                            when {
-                                pve -> pvePort = digits
-                                directSpice -> tlsPort = digits
-                                else -> vncPort = digits
-                            }
-                        },
-                        modifier = Modifier.width(112.dp),
-                        label = { Text(stringResource(if (directSpice) R.string.editor_tls_port else R.string.editor_port)) },
-                        singleLine = true,
-                        isError = validate && portError != null,
-                        supportingText = if (validate && portError != null) {
-                            { Text(stringResource(portError)) }
-                        } else {
-                            null
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next,
-                        ),
-                    )
-                }
-
-                if (pve) {
-                    OutlinedTextField(
-                        value = pveUser,
-                        onValueChange = { pveUser = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.editor_username)) },
-                        placeholder = { Text("user@pam") },
-                        singleLine = true,
-                        isError = validate && !account.valid && hostError == null && portError == null,
-                        supportingText = {
-                            if (pveUser.isNotBlank() && '@' !in pveUser) {
-                                Text(stringResource(R.string.pve_account_preview, account.username))
-                            } else {
-                                Text(stringResource(R.string.pve_username_hint))
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    )
-                    PasswordField(
-                        value = pvePassword,
-                        onValueChange = { pvePassword = it },
-                        label = stringResource(R.string.pve_password),
-                        supportingText = stringResource(R.string.pve_encrypted),
-                    )
-                    OutlinedButton(
-                        onClick = { choosingVm = true },
-                        enabled = canChoose,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(savedVm?.proxmoxVmId?.let { stringResource(R.string.pve_change, it) }
-                            ?: stringResource(R.string.pve_choose))
-                    }
-                } else if (hp) {
-                    Text(stringResource(R.string.hp_trust), style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = hpUser, onValueChange = { hpUser = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.editor_username)) },
-                        isError = validate && !validHpField(hpUser.trim()), modifier = Modifier.fillMaxWidth())
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.hp_remember), modifier = Modifier.weight(1f))
-                        Switch(checked = hpRemember, onCheckedChange = { hpRemember = it; if (!it) hpPassword = "" })
-                    }
-                    if (hpRemember) PasswordField(hpPassword, { hpPassword = it },
-                        label = stringResource(R.string.hp_password), supportingText = stringResource(R.string.hp_store))
-                    if (validate && hpInvalid) Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("720p", "1080p", "4k").forEach { size ->
-                            FilterChip(selected = hpSize == size, onClick = { hpSize = size }, label = { Text(if (size == "4k") "4K" else size) })
-                        }
-                    }
-                } else if (directSpice) {
-                    PasswordField(
-                        value = spiceTicket,
-                        onValueChange = { spiceTicket = it },
-                        label = stringResource(R.string.editor_spice_ticket),
+                    if (!hp && !spice) PasswordField(
+                        value = vncPassword,
+                        onValueChange = { vncPassword = it },
+                        label = stringResource(R.string.editor_vnc_password),
                         supportingText = stringResource(R.string.editor_optional),
                     )
-                    OutlinedTextField(
-                        value = spiceCa,
-                        onValueChange = { spiceCa = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.editor_spice_ca)) },
-                        supportingText = {
-                            Text(stringResource(if (invalidCa) R.string.spice_invalid_ca else R.string.editor_spice_ca_hint))
-                        },
-                        isError = invalidCa,
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                        minLines = 2,
-                        maxLines = 5,
-                    )
-                } else OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.editor_username)) },
-                    singleLine = true,
-                    supportingText = { Text(stringResource(R.string.editor_username_optional)) },
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(R.string.editor_group),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Box {
-                        OutlinedButton(
-                            onClick = { groupMenuExpanded = true },
-                            modifier = Modifier.fillMaxWidth(),
+                }
+                FormSection(R.string.editor_display) {
+                    if (hp) {
+                        ResolutionPicker(hpSize) { hpSize = it }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = rememberSelectedDisplay,
+                                    role = Role.Switch,
+                                    onValueChange = { rememberSelectedDisplay = it },
+                                )
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = groups.firstOrNull { it.id == groupId }?.name
-                                    ?: stringResource(R.string.editor_group_none),
+                                text = stringResource(R.string.editor_remember_selected_display),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
                             )
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
                         }
-                        DropdownMenu(
-                            expanded = groupMenuExpanded,
-                            onDismissRequest = { groupMenuExpanded = false },
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = zoomEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = { zoomEnabled = it },
+                                )
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.editor_group_none)) },
-                                onClick = {
-                                    groupId = null
-                                    groupMenuExpanded = false
-                                },
-                            )
-                            groups.forEach { group ->
-                                DropdownMenuItem(
-                                    text = { Text(group.name) },
-                                    onClick = {
-                                        groupId = group.id
-                                        groupMenuExpanded = false
-                                    },
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.editor_zoom_toggle),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.editor_zoom_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = zoomEnabled, onCheckedChange = null)
+                        }
+                        ChoiceRow(stringResource(R.string.editor_remote_system_scale), remoteScalePercent,
+                            listOf(100, 125, 150, 175, 200, 225, 250, 300, 350, 400),
+                            { stringResource(R.string.editor_scale_percent, it) }) { remoteScalePercent = it }
+                    }
+                }
+                FormSection(R.string.editor_library) {
+                    ChoiceRow(stringResource(R.string.editor_group), groupId, listOf(null) + groups.map { it.id },
+                        { id -> groups.firstOrNull { it.id == id }?.name ?: stringResource(R.string.editor_group_none) }) {
+                        groupId = it
+                    }
+                    Text(
+                        text = stringResource(R.string.editor_color),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val effectiveAccent = accent ?: autoAccent(
+                        name.ifBlank { seed?.name.orEmpty() },
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ConnectionAccent.entries.forEach { option ->
+                            val selected = option == effectiveAccent
+                            val gradient = option.gradient
+                            val label = stringResource(option.labelRes)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(
+                                                2.dp,
+                                                MaterialTheme.colorScheme.onSurface,
+                                                CircleShape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = { accent = option },
+                                    )
+                                    .semantics { contentDescription = label },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(gradient.start, gradient.end),
+                                            ),
+                                        ),
                                 )
                             }
                         }
                     }
                 }
-
-                if (!hp) RemotePlatformPicker(platform) {
-                    platform = it
-                    if (disconnectAction !in DisconnectAction.options(it)) disconnectAction = DisconnectAction.None
-                }
-                if (!hp && DisconnectAction.options(platform).size > 1) {
-                    DisconnectActionPicker(platform, disconnectAction) { disconnectAction = it }
-                }
-
-                if (!hp && !spice) PasswordField(
-                    value = vncPassword,
-                    onValueChange = { vncPassword = it },
-                    label = stringResource(R.string.editor_vnc_password),
-                    supportingText = stringResource(R.string.editor_optional),
-                )
-
-                Text(
-                    text = stringResource(R.string.editor_color),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                val effectiveAccent = accent ?: autoAccent(
-                    name.ifBlank { seed?.name.orEmpty() },
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ConnectionAccent.entries.forEach { option ->
-                        val selected = option == effectiveAccent
-                        val gradient = option.gradient
-                        val label = stringResource(option.labelRes)
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(
-                                            2.dp,
-                                            MaterialTheme.colorScheme.onSurface,
-                                            CircleShape,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { accent = option },
-                                )
-                                .semantics { contentDescription = label },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(gradient.start, gradient.end),
-                                        ),
-                                    ),
+                FormSection(R.string.editor_controls) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = keepScreenAwake,
+                                role = Role.Switch,
+                                onValueChange = { keepScreenAwake = it },
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.editor_keep_screen_awake),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                stringResource(R.string.editor_keep_screen_awake_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = keepScreenAwake, onCheckedChange = null)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = startInObserveMode,
+                                role = Role.Switch,
+                                onValueChange = { startInObserveMode = it },
+                            )
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.editor_start_in_observe_mode),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(if (spice) R.string.spice_observe_hint else R.string.editor_observe_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = startInObserveMode, onCheckedChange = null)
+                    }
+
+                    if (!hp) Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = sharing, role = Role.Switch, onValueChange = {
+                                when {
+                                    pve -> pveClipboard = it
+                                    directSpice -> spiceClipboard = it
+                                    else -> sharedClipboard = it
+                                }
+                            })
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.editor_shared_clipboard), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(if (spice) R.string.spice_clipboard_hint else R.string.editor_shared_clipboard_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = sharing, onCheckedChange = null)
+                    }
+                    if (!hp && DisconnectAction.options(platform).size > 1) {
+                        DisconnectActionPicker(platform, disconnectAction) { disconnectAction = it }
                     }
                 }
-
-                if (!hp && !spice) {
+                if (!hp && !spice) FormSection(R.string.editor_advanced, collapsible = true) {
                     Text(
                         text = stringResource(R.string.settings_streaming),
                         style = MaterialTheme.typography.titleMedium,
@@ -661,7 +734,6 @@ fun ConnectionEditorScreen(
                             }
                         }
                     }
-
                     Text(
                         text = stringResource(R.string.frame_update_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -688,163 +760,6 @@ fun ConnectionEditorScreen(
                             Text(policy.label(), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-                }
-
-                if (!hp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = rememberSelectedDisplay,
-                                role = Role.Switch,
-                                onValueChange = { rememberSelectedDisplay = it },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_remember_selected_display),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = rememberSelectedDisplay, onCheckedChange = null)
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = zoomEnabled,
-                                role = Role.Switch,
-                                onValueChange = { zoomEnabled = it },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.editor_zoom_toggle),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.editor_zoom_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = zoomEnabled, onCheckedChange = null)
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.editor_remote_system_scale), Modifier.weight(1f))
-                        Box {
-                            OutlinedButton(onClick = { remoteScaleMenuOpen = true }) {
-                                Text(stringResource(R.string.editor_scale_percent, remoteScalePercent))
-                            }
-                            DropdownMenu(
-                                expanded = remoteScaleMenuOpen,
-                                onDismissRequest = { remoteScaleMenuOpen = false },
-                            ) {
-                                listOf(100, 125, 150, 175, 200, 225, 250, 300, 350, 400).forEach { percent ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.editor_scale_percent, percent)) },
-                                        onClick = {
-                                            remoteScalePercent = percent
-                                            remoteScaleMenuOpen = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = keepScreenAwake,
-                            role = Role.Switch,
-                            onValueChange = { keepScreenAwake = it },
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.editor_keep_screen_awake),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Text(
-                            stringResource(R.string.editor_keep_screen_awake_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = keepScreenAwake, onCheckedChange = null)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = startInObserveMode,
-                            role = Role.Switch,
-                            onValueChange = { startInObserveMode = it },
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_start_in_observe_mode),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Text(
-                            text = stringResource(if (spice) R.string.spice_observe_hint else R.string.editor_observe_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = startInObserveMode, onCheckedChange = null)
-                }
-
-                if (!hp) Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = sharing, role = Role.Switch, onValueChange = {
-                            when {
-                                pve -> pveClipboard = it
-                                directSpice -> spiceClipboard = it
-                                else -> sharedClipboard = it
-                            }
-                        })
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.editor_shared_clipboard), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(if (spice) R.string.spice_clipboard_hint else R.string.editor_shared_clipboard_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = sharing, onCheckedChange = null)
                 }
                 Spacer(Modifier.height(24.dp))
             }

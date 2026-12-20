@@ -74,15 +74,13 @@ internal fun TunnelPicker(
     val kinds = remember(protocol) { NetworkTunnelKind.entries.filter { protocol.accepts(it) } }
     val selected = tunnels.singleOrNull { it.id == selectedId }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            val label = when {
-                selected != null -> selected.name + " · " + selected.kind.label
-                selectedId != null -> stringResource(R.string.tunnel_missing)
-                keepInline -> stringResource(R.string.tunnel_legacy)
-                else -> stringResource(R.string.tunnel_direct)
-            }
-            Text(stringResource(R.string.tunnel_selection, label))
+        val label = when {
+            selected != null -> selected.name + " · " + selected.kind.label
+            selectedId != null -> stringResource(R.string.tunnel_missing)
+            keepInline -> stringResource(R.string.tunnel_legacy)
+            else -> stringResource(R.string.tunnel_direct)
         }
+        ChoiceAnchor(stringResource(R.string.editor_tunnel), label) { expanded = true }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.tunnel_direct)) },
                 onClick = { expanded = false; onSelect(null, false) })

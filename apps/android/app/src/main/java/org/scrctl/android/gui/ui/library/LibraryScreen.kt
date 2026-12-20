@@ -13,6 +13,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import org.scrctl.android.gui.ui.editor.ProtocolPicker
+import org.scrctl.android.gui.ui.editor.ResolutionPicker
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -887,12 +890,13 @@ private fun QuickConnectDialog(
 ) {
     var url by rememberSaveable { mutableStateOf("") }
     var hp by rememberSaveable { mutableStateOf(false) }
+    var hpSize by rememberSaveable { mutableStateOf("1080p") }
     var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
     val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
     val tunnel = tunnels.singleOrNull { it.id == tunnelId && ConnectionProtocol.MacHighPerformance.accepts(it.kind) }
-    val hpTarget = remember(url, hp, tunnelId, tunnel) {
+    val hpTarget = remember(url, hp, tunnelId, tunnel, hpSize) {
         if (!hp || (tunnelId != null && tunnel == null)) null
-        else parseQuickHp(url)?.copy(tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
+        else parseQuickHp(url)?.copy(hpSize = hpSize, tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
     }
     val target = remember(url, hp) { if (hp) null else parseQuickConnectUrl(url) }
     val invalid = url.isNotBlank() && target == null && hpTarget == null
@@ -923,17 +927,13 @@ private fun QuickConnectDialog(
         },
         title = { Text(stringResource(R.string.library_quick_connect)) },
         text = {
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilterChip(selected = !hp, onClick = {
-                        if (hp) { hp = false; url = "" }
-                    }, label = { Text("VNC") })
-                    androidx.compose.material3.FilterChip(selected = hp, onClick = {
-                        if (!hp) { hp = true; url = "" }
-                    }, label = { Text(stringResource(R.string.hp_name)) })
-                }
-                if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
-                    id, _ -> tunnelId = id
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ProtocolPicker(if (hp) ConnectionProtocol.MacHighPerformance else ConnectionProtocol.Vnc, quick = true) {
+                    val next = it == ConnectionProtocol.MacHighPerformance
+                    if (next != hp) {
+                        hp = next
+                        url = ""
+                    }
                 }
                 Text(
                     text = stringResource(if (hp) R.string.hp_trust else R.string.library_quick_connect_subtitle),
@@ -968,6 +968,10 @@ private fun QuickConnectDialog(
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
                 )
+                if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
+                    id, _ -> tunnelId = id
+                }
+                if (hp) ResolutionPicker(hpSize) { hpSize = it }
                 if (!hp) TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
                     Text(stringResource(R.string.spice_file_open))
                 }
