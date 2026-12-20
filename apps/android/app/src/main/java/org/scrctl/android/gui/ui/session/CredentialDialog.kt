@@ -26,8 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.session.CredentialChallenge
@@ -92,11 +90,9 @@ internal fun CredentialDialog(
                 } else {
                     TextButton(onClick = { showUsername = true }) { Text(stringResource(R.string.session_use_account)) }
                 }
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.editor_ssh_auth_password)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                org.scrctl.android.gui.ui.editor.PasswordField(
+                    value = password, onValueChange = { password = it },
+                    label = stringResource(R.string.editor_ssh_auth_password),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
                 if (highPerformance && password.isNotEmpty() && !canConnect) {

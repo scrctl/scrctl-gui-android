@@ -35,30 +35,47 @@ class ConnectionStore(
         context.applicationContext.getSharedPreferences("recent-users", Context.MODE_PRIVATE)
     }
 
-    private fun recentUsers(protocol: ConnectionProtocol): List<String> = runCatching {
-        val encoded = usernames.getString(protocol.name, null) ?: return emptyList()
+    private fun recentUsers(key: String): List<String> = runCatching {
+        val encoded = usernames.getString(key, null) ?: return emptyList()
         val bytes = android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP)
         val names = JSONArray(String(decrypt(bytes), Charsets.UTF_8))
         List(names.length()) { names.getString(it) }
     }.getOrDefault(emptyList())
 
-    internal fun usernameChoices(protocol: ConnectionProtocol): List<String> =
-        (recentUsers(protocol) + connections.value.filter { it.protocol == protocol }.map { it.username.trim() })
-            .filter { it.isNotBlank() }.distinct()
+    private val legacyKeys = listOf(ConnectionProtocol.Vnc, ConnectionProtocol.MacHighPerformance,
+        ConnectionProtocol.Proxmox).map { it.name }
+
+    private fun globalHistory(): List<String> = if (usernames.contains("global")) recentUsers("global")
+        else legacyKeys.flatMap { recentUsers(it) }.distinct()
+
+    internal fun usernameChoices(protocol: ConnectionProtocol, host: String): List<String> =
+        rankedUsernames(globalHistory(), connections.value, recentUsers("hidden").toSet(), protocol, host)
+
+    private fun encodeUsers(names: List<String>): String {
+        val encrypted = encrypt(JSONArray(names).toString().toByteArray(Charsets.UTF_8))
+        return android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP)
+    }
 
     @Synchronized
+    private fun updateHistory(name: String, remove: Boolean) {
+        runCatching {
+            val recent = globalHistory().filterNot { it == name }
+            val hidden = recentUsers("hidden").filterNot { it == name }
+            val editor = usernames.edit()
+                .putString("global", encodeUsers((if (remove) recent else listOf(name) + recent).take(30)))
+                .putString("hidden", encodeUsers(if (remove) hidden + name else hidden))
+            legacyKeys.forEach { editor.remove(it) }
+            editor.apply()
+        }.onFailure { Log.w(TAG, "Could not update recent usernames") }
+    }
+
+    internal fun forgetUsername(name: String) = updateHistory(name, true)
+
     internal fun rememberUsername(protocol: ConnectionProtocol, value: String) {
         val name = value.trim()
         if (name.isEmpty() || name.length > 256 || name.any { it.isISOControl() } ||
             protocol == ConnectionProtocol.SpiceTls || protocol == ConnectionProtocol.Unsupported) return
-        runCatching {
-            val old = recentUsers(protocol)
-            if (old.firstOrNull() == name) return
-            val names = (listOf(name) + old).distinct().take(10)
-            val encrypted = encrypt(JSONArray(names).toString().toByteArray(Charsets.UTF_8))
-            usernames.edit().putString(protocol.name,
-                android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP)).apply()
-        }.onFailure { Log.w(TAG, "Could not save recent usernames") }
+        updateHistory(name, false)
     }
 
     private val loaded = if (initial == null) load() else null
@@ -518,4 +535,16 @@ internal fun JSONObject.putProtocolFields(connection: Connection) {
         put("vncPassword", connection.vncPassword)
         if (connection.isSpice) connection.spiceCaPem?.let { put("spiceCaPem", it) }
     }
+}
+
+internal fun rankedUsernames(recent: List<String>, saved: List<Connection>, hidden: Set<String>,
+    protocol: ConnectionProtocol, host: String): List<String> {
+    val sameHost = saved.filter { host.isNotBlank() && it.host.equals(host.trim(), true) }.map { it.username.trim() }.toSet()
+    val sameKind = saved.filter { it.protocol == protocol }.map { it.username.trim() }.toSet()
+    return (recent + saved.map { it.username.trim() }).filter { it.isNotBlank() && it !in hidden }
+        .distinct().sortedBy { when (it) {
+            in sameHost -> 0
+            in sameKind -> 1
+            else -> 2
+        } }
 }

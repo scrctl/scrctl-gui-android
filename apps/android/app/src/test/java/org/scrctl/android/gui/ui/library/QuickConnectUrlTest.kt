@@ -3,8 +3,30 @@ package org.scrctl.android.gui.ui.library
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.scrctl.android.gui.data.Connection
+import org.scrctl.android.gui.data.ConnectionProtocol
+import org.scrctl.android.gui.data.rankedUsernames
+import org.scrctl.android.gui.ui.editor.canShareMacPassword
 
 class QuickConnectUrlTest {
+    @Test fun globalNamesIncludeOtherProtocolsAndRespectRemoval() {
+        val card = Connection(name = "test", host = "10.0.0.1", username = "mac",
+            protocol = ConnectionProtocol.MacHighPerformance)
+        for (kind in listOf(ConnectionProtocol.Vnc, ConnectionProtocol.Proxmox)) {
+            assertEquals(listOf("mac", "other"), rankedUsernames(listOf("other", "mac", "hidden"),
+                listOf(card), setOf("hidden"), kind, card.host))
+        }
+    }
+
+    @Test fun macPasswordTransferRequiresSameAccountAndNormalEndpoint() {
+        fun allowed(user: String = "a", port: String = "5900", inline: Boolean = false) =
+            canShareMacPassword("10.0.0.1", port, inline, "a", user, "fixture")
+        assertEquals(true, allowed())
+        assertEquals(false, allowed("A"))
+        assertEquals(false, allowed(port = "5901"))
+        assertEquals(false, allowed(inline = true))
+    }
+
     @Test
     fun choosing_user_preserves_endpoint_and_replaces_previous_credentials() {
         val url = quickAddressWithUser("vnc://old:discard@[::1]:5901", false, "a@b")

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,20 +106,26 @@ internal fun ResolutionPicker(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-internal fun UsernameMenu(protocol: ConnectionProtocol, query: String, select: (String) -> Unit) {
+internal fun UsernameMenu(protocol: ConnectionProtocol, query: String, host: String = "", select: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val names = remember(context, protocol) {
-        org.scrctl.android.gui.data.ConnectionStore.shared(context).usernameChoices(protocol)
-    }
+    val store = org.scrctl.android.gui.data.ConnectionStore.shared(context)
+    var names by remember(store, protocol) { mutableStateOf(store.usernameChoices(protocol, host)) }
     if (names.isEmpty()) return
     var expanded by remember(protocol) { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(onClick = { names = store.usernameChoices(protocol, host); expanded = true }) {
             Icon(Icons.Default.ArrowDropDown, stringResource(R.string.username_history))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             names.sortedByDescending { it.startsWith(query.trim(), ignoreCase = true) }.forEach { name ->
-                DropdownMenuItem(text = { Text(name) }, onClick = {
+                DropdownMenuItem(text = { Text(name) }, trailingIcon = {
+                    IconButton(onClick = {
+                        store.forgetUsername(name)
+                        names = store.usernameChoices(protocol, host)
+                    }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.forget_username, name))
+                    }
+                }, onClick = {
                     expanded = false
                     select(name)
                 })
