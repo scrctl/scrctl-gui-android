@@ -1506,9 +1506,15 @@ internal class UniFfiRemoteSession(
                         rect(left, bandTop, right - left, bandBottom - bandTop), scale.toUShort(), count
                     ) { pixels ->
                         if (!wrote && viewportEmitted) {
-                            val band = PixelBounds(destLeft, destTop, destLeft + destWidth, destTop + destHeight)
-                            val region = syncRegion(backDamage, coversViewport, band)
-                            if (region != null) front?.let { copyInto(target, it, region) }
+                            val replacement = PixelBounds(
+                                destLeft, destTop, destLeft + destWidth,
+                                (bottom - 1) / scale - viewportY / scale + 1,
+                            )
+                            front?.let { source ->
+                                syncUncovered(backDamage, coversViewport, replacement) { region ->
+                                    copyInto(target, source, region)
+                                }
+                            }
                         }
                         val painted = NativeFrameBitmap.write(target, destLeft, destTop, destWidth, destHeight, pixels)
                         if (painted && upload) {

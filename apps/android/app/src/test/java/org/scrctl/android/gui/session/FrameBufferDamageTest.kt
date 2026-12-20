@@ -21,7 +21,7 @@ class FrameBufferDamageTest {
             val x = random.nextInt(width)
             val y = random.nextInt(height)
             val r = if (full) whole else PixelBounds(x, y, random.nextInt(x + 1, width + 1), random.nextInt(y + 1, height + 1))
-            syncRegion(backDamage, full, r)?.let { copy(front, back, it) }
+            syncUncovered(backDamage, full, r) { copy(front, back, it) }
             fill(back, r, generation + 1)
             fill(reference, r, generation + 1)
             val old = front; front = back; back = old
@@ -83,6 +83,18 @@ class FrameBufferDamageTest {
         val core = IntArray(width * height) { it % 17 }
         copy(core, back, whole) // retry uses the complete Core framebuffer
         assertArrayEquals(core, back)
+    }
+
+    @Test fun multiBandReplacementCopiesOnlyUncoveredPixels() {
+        val replacement = PixelBounds(1, 2, 17, 16)
+        val copied = IntArray(width * height)
+        syncUncovered(whole, false, replacement) { part ->
+            for (y in part.top until part.bottom) for (x in part.left until part.right) copied[y * width + x]++
+        }
+        val expected = IntArray(width * height) { 1 }
+        fill(expected, replacement, 0)
+        assertArrayEquals(expected, copied)
+        syncUncovered(replacement, false, replacement) { error("All bands replaced") }
     }
 
     private fun fill(dst: IntArray, rect: PixelBounds, value: Int) {

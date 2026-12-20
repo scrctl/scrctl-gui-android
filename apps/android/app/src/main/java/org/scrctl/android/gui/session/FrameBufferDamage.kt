@@ -13,6 +13,26 @@ internal data class PixelBounds(val left: Int, val top: Int, val right: Int, val
         other.left <= left && other.top <= top && other.right >= right && other.bottom >= bottom
 }
 
-/** Returns the only region that needs copying before the first successful write. */
-internal fun syncRegion(stale: PixelBounds?, fullFrame: Boolean, firstBand: PixelBounds): PixelBounds? =
-    if (stale == null || fullFrame || stale.isCoveredBy(firstBand)) null else stale
+/** Return the stale area if it is not fully replaced by this update. */
+internal fun syncRegion(stale: PixelBounds?, fullFrame: Boolean, replacement: PixelBounds): PixelBounds? =
+    if (stale == null || fullFrame || stale.isCoveredBy(replacement)) null else stale
+
+
+/** Copy only stale pixels outside the first rectangle, including all its bands.
+ * A failed band forces a full baseline before this bitmap can be published.
+ */
+internal inline fun syncUncovered(stale: PixelBounds?, fullFrame: Boolean, replacement: PixelBounds, copy: (PixelBounds) -> Unit) {
+    val old = syncRegion(stale, fullFrame, replacement) ?: return
+    val l = maxOf(old.left, replacement.left)
+    val r = minOf(old.right, replacement.right)
+    val t = maxOf(old.top, replacement.top)
+    val b = minOf(old.bottom, replacement.bottom)
+    if (l >= r || t >= b) {
+        copy(old)
+        return
+    }
+    if (old.top < t) copy(PixelBounds(old.left, old.top, old.right, t))
+    if (b < old.bottom) copy(PixelBounds(old.left, b, old.right, old.bottom))
+    if (old.left < l) copy(PixelBounds(old.left, t, l, b))
+    if (r < old.right) copy(PixelBounds(r, t, old.right, b))
+}
