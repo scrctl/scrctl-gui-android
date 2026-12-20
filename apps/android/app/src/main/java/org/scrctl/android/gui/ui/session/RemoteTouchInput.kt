@@ -36,6 +36,7 @@ import org.scrctl.android.gui.session.sendChord
 
 internal fun Modifier.remoteTouchInput(
     session: RemoteSession,
+    held: HeldModifiers,
     viewport: SessionViewport,
     remoteWidth: Int,
     remoteHeight: Int,
@@ -134,6 +135,7 @@ internal fun Modifier.remoteTouchInput(
         session.sendPointer(x, y, 0)
         session.sendPointer(x, y, 1)
         session.sendPointer(x, y, 0)
+        held.consume()
         trackPointer(x, y)
     }
 
@@ -158,8 +160,10 @@ internal fun Modifier.remoteTouchInput(
         }
     }
 
+    var scrolled = false
     fun sendWheel(target: IntOffset, step: WheelStep) {
         onWheelPosition(target)
+        scrolled = true
         session.sendWheel(target.x, target.y, step)
     }
 
@@ -313,6 +317,7 @@ internal fun Modifier.remoteTouchInput(
             if (!pressActive) return
             session.sendPointer(pressTarget.first, pressTarget.second, 0)
             trackPointer(pressTarget.first, pressTarget.second)
+            held.consume()
             pressActive = false
             pressIndicator = null
             onPressIndicator(null)
@@ -325,6 +330,7 @@ internal fun Modifier.remoteTouchInput(
             session.sendPointer(x, y, 0)
             session.sendPointer(x, y, mask)
             session.sendPointer(x, y, 0)
+            held.consume()
             trackPointer(x, y)
         }
 
@@ -360,6 +366,7 @@ internal fun Modifier.remoteTouchInput(
             if (session is HpRemoteSession) {
                 scrollMotion?.move(delta.x, delta.y, time, density, wheelStep) { dx, dy ->
                     onWheelPosition(wheelTarget)
+                    scrolled = true
                     session.sendScroll(x, y, dx, dy)
                 }
                 return
@@ -550,6 +557,7 @@ internal fun Modifier.remoteTouchInput(
                 ) {
                     if (mode == GestureMode.Drag) {
                         session.sendPointer(last.first, last.second, 0)
+                        held.consume()
                         trackPointer(last.first, last.second)
                     }
                     multiTouchTapCandidate = startedOnImage && mode == GestureMode.Pending
@@ -742,6 +750,7 @@ internal fun Modifier.remoteTouchInput(
         } else when (mode) {
             GestureMode.Drag -> {
                 session.sendPointer(last.first, last.second, 0)
+                held.consume()
                 trackPointer(last.first, last.second)
             }
             GestureMode.Pending -> {
@@ -771,6 +780,7 @@ internal fun Modifier.remoteTouchInput(
                         SwipeDirection.Left -> KEY_LEFT
                         SwipeDirection.Right -> KEY_RIGHT
                     }
+                    held.clear()
                     sendChord(keysym, listOf(KEY_CONTROL), session::sendKey)
                 } else if (multiTouchTapCandidate && !multiTouchMoved &&
                     SystemClock.uptimeMillis() - downTime <= TAP_TIMEOUT_MS
@@ -795,6 +805,10 @@ internal fun Modifier.remoteTouchInput(
                     }
                 }
             }
+        }
+        if (scrolled) {
+            scrolled = false
+            held.consume()
         }
     }
 }

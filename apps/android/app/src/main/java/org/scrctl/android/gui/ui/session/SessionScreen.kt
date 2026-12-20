@@ -1,5 +1,11 @@
 package org.scrctl.android.gui.ui.session
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -90,7 +96,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -284,7 +289,8 @@ fun SessionScreen(
     var toolbarWidth by remember { mutableIntStateOf(0) }
     var hpLocalIME by remember(session) { mutableStateOf(false) }
     var keyboardActive by remember { mutableStateOf(false) }
-    var modifiers by remember { mutableIntStateOf(0) }
+    val held = remember(session) { HeldModifiers(session::sendKey) }
+    LaunchedEffect(keyboardActive, session) { if (!keyboardActive) held.clear() }
     var backgroundedAt by remember { mutableLongStateOf(0L) }
     var cursorShape by remember(session) { mutableStateOf<SessionEvent.Cursor?>(null) }
     var cursorPosition by remember { mutableStateOf<IntOffset?>(null) }
@@ -449,13 +455,14 @@ fun SessionScreen(
 
     val toggleObserveMode: (Boolean) -> Unit = { enabled ->
         disconnectRequest = null
+        if (enabled) held.clear()
         session.setObserveMode(enabled)
         observing = enabled
         if (enabled) {
             if (spice) resolution.choose()
             dismissTyping()
             keyboardActive = false
-            modifiers = 0
+            held.clear()
             clipboardDraft = null
             clipboardSendRequested = false
             clipboardFetchRequested = false
@@ -543,6 +550,7 @@ fun SessionScreen(
     suspend fun selectDisplay(id: Int?, userInitiated: Boolean) {
         try {
             if (!userInitiated || id != selectedDisplayId) {
+                held.clear()
                 if (spice) session.releaseHeldInput() else session.selectDisplay(id)
                 resetDisplayPointer()
             }
@@ -617,7 +625,7 @@ fun SessionScreen(
                     resetClipboard()
                     if (spice) {
                         keyboardActive = false
-                        modifiers = 0
+                        held.clear()
                         resetDisplayPointer()
                     }
                     status = SessionStatus.Connecting
@@ -676,6 +684,7 @@ fun SessionScreen(
                         frame = null
                         resetDisplayPointer()
                         if (spice) {
+                            held.clear()
                             session.releaseHeldInput()
                             pendingDisplayRestore = selectedDisplayId ?: pendingDisplayRestore
                             selectedDisplayId = null
@@ -698,6 +707,7 @@ fun SessionScreen(
                         event.screens.spiceDisplays(desktopWidth, desktopHeight)
                     } else event.screens
                     if (spice && previous != null && previous !in desktopScreens) {
+                        held.clear()
                         session.releaseHeldInput()
                         resetDisplayPointer()
                     }
@@ -861,7 +871,7 @@ fun SessionScreen(
                     hpReenter = event.hpReenter
                     if (hp) {
                         keyboardActive = false
-                        modifiers = 0
+                        held.clear()
                         frame = null
                     }
                     login.failed(event.challenge)
@@ -919,6 +929,7 @@ fun SessionScreen(
     // A popup owns its own window. Wait for the session to regain focus before
     // requesting the clipboard so an immediate reply can be copied.
     val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(session, windowFocused) { if (!windowFocused) held.clear() }
     LaunchedEffect(session, typingRequested, windowFocused) {
         if (!typingRequested || !windowFocused || !view.hasWindowFocus()) return@LaunchedEffect
         typingRequested = false
@@ -931,7 +942,7 @@ fun SessionScreen(
             }
             return@LaunchedEffect
         }
-        modifiers = 0
+        held.clear()
         keyboardActive = false
         taps.cancel()
         twoFingerTaps.cancel()
@@ -987,11 +998,9 @@ fun SessionScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
-                    if (session is HpRemoteSession) {
-                        session.releaseHeldInput()
-                        keyboardActive = false
-                        modifiers = 0
-                    }
+                    held.clear()
+                    session.releaseHeldInput()
+                    if (session is HpRemoteSession) keyboardActive = false
                     dismissTyping()
                     clipboardFetchRequested = false
                     clipboardSendRequested = false
@@ -1024,7 +1033,7 @@ fun SessionScreen(
     }
 
     DisposableEffect(session) {
-        onDispose { session.close() }
+        onDispose { held.clear(); session.close() }
     }
 
     fun retry(manual: Boolean) {
@@ -1224,12 +1233,10 @@ fun SessionScreen(
         (status == SessionStatus.Connected && wait != null)
     val showControls = !waitingForScreen && chromeVisible && (!hp || status == SessionStatus.Connected)
 
-    // Sticky modifiers are pressed for the duration of one key chord, then released so
-    // they cannot get stuck on the remote if the connection drops mid-chord.
     val sendKeysym: (Int) -> Unit = { keysym ->
-        val active = MODIFIER_KEYS.filter { modifiers and it.flag != 0 }
-        sendChord(keysym, active.map { it.keysym }, session::sendKey)
-        modifiers = 0
+        session.sendKey(keysym, true)
+        session.sendKey(keysym, false)
+        held.consume()
     }
 
     val selectQuality: (QualityPreset) -> Unit = { preset ->
@@ -1427,14 +1434,14 @@ fun SessionScreen(
                     when {
                         status != SessionStatus.Connected || isExiting || observing || !foreground -> false
                         hp && hpLocalIME && text.isNotEmpty() && text !in listOf("\n", "\r", "\t") &&
-                            (modifiers == 0 || !supportsSpiceKeys(text)) -> {
-                            val sent = modifiers == 0 && (session as? HpRemoteSession)?.pasteCommit(text) == true
-                            modifiers = 0
+                            (held.active == 0 || !supportsSpiceKeys(text)) -> {
+                            val sent = held.active == 0 && (session as? HpRemoteSession)?.pasteCommit(text) == true
+                            held.clear()
                             if (!sent) scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.hp_commit_failed)) }
                             false
                         }
                         hp && !supportsSpiceKeys(text) -> {
-                            modifiers = 0
+                            held.clear()
                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.hp_key_unsupported)) }
                             false
                         }
@@ -1442,7 +1449,7 @@ fun SessionScreen(
                         else -> {
                             // SPICE only sends scan codes. Offer an explicit clipboard transfer,
                             // never automatic paste or a partially typed mixed-script command.
-                            modifiers = 0
+                            held.clear()
                             keyboardActive = false
                             if (clipboardAvailable()) clipboardDraft = text
                             else scope.launch {
@@ -1468,7 +1475,7 @@ fun SessionScreen(
                 // Gesture coordinates use the safe layout. The desktop draw
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
-                    touchSession, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
+                    touchSession, held, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
                     observing || frame == null, isAppleRemote, gestureSettings, desktopScreens, selectedDisplayId,
                     screenSizePx, bandSizePx, minimumZoom, maximumZoom,
                     scope, pointerMemory, taps, twoFingerTaps, trackPointer,
@@ -1556,20 +1563,19 @@ fun SessionScreen(
             SessionKeyboardBar(
                 localIME = hpLocalIME,
                 onToggleIME = if (hp) ({
-                    modifiers = 0
+                    held.clear()
                     hpLocalIME = !hpLocalIME
                     if (hpLocalIME) scope.launch {
                         snackbarHostState.showSnackbar(context.getString(R.string.hp_local_note))
                     }
                 }) else null,
                 onSwitchInput = if (hp && !hpLocalIME) ({
-                    modifiers = 0
+                    held.clear()
                     if (foreground && !observing && !isExiting && status == SessionStatus.Connected) {
                         sendChord(' '.code, listOf(KEY_CONTROL), session::sendKey)
                     }
                 }) else null,
-                modifiers = modifiers,
-                onToggleModifier = { flag -> modifiers = modifiers xor flag },
+                held = held,
                 onKey = { keysym, _ -> sendKeysym(keysym) },
                 onHideKeyboard = { keyboardActive = false },
                 modifier = Modifier
@@ -1588,6 +1594,7 @@ fun SessionScreen(
                 platform = if (isAppleRemote) RemotePlatform.MacOS else connection.platform,
                 onCommand = { command ->
                     if (!observing && status == SessionStatus.Connected) {
+                        held.clear()
                         sendChord(command.keysym, command.modifiers, session::sendKey)
                     }
                 },
@@ -1927,8 +1934,7 @@ private fun SessionKeyboardBar(
     localIME: Boolean,
     onToggleIME: (() -> Unit)?,
     onSwitchInput: (() -> Unit)?,
-    modifiers: Int,
-    onToggleModifier: (Int) -> Unit,
+    held: HeldModifiers,
     onKey: (Int, String) -> Unit,
     onHideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1970,11 +1976,7 @@ private fun SessionKeyboardBar(
                     AssistChip(onClick = switch, label = { Text(stringResource(R.string.hp_switch_input)) })
                 }
                 MODIFIER_KEYS.forEach { key ->
-                    FilterChip(
-                        selected = modifiers and key.flag != 0,
-                        label = { Text(stringResource(key.labelRes)) },
-                        onClick = { onToggleModifier(key.flag) },
-                    )
+                    ModifierButton(key, held)
                 }
                 KeyboardBarDivider()
                 AssistChip(onClick = { onKey(KEY_ESCAPE, esc) }, label = { Text(esc) })
@@ -2145,6 +2147,91 @@ private suspend fun discardDownload(download: PendingDownload?) {
 }
 
 private data class PendingUpload(val handle: Int, val uris: List<Uri>)
+
+// A finger down owns its key until lifted. Only completed taps are one-shot.
+internal class HeldModifiers(private val send: (Int, Boolean) -> Unit) {
+    var active by mutableIntStateOf(0)
+        private set
+    var locked by mutableIntStateOf(0)
+        private set
+    private var fingers = 0
+    private var usedWhilePressed = 0
+    private val lastTap = mutableMapOf<Int, Long>()
+
+    fun start(flag: Int, now: Long, doubleTimeout: Long) {
+        val previous = lastTap.remove(flag)
+        if (active and flag != 0) {
+            if (previous != null && now - previous in 0..doubleTimeout) locked = locked or flag
+            else release(flag)
+            return
+        }
+        fingers = fingers or flag
+        active = active or flag
+        send(MODIFIER_KEYS.first { it.flag == flag }.keysym, true)
+    }
+
+    fun finish(flag: Int, now: Long, tap: Boolean) {
+        if (fingers and flag == 0) return
+        fingers = fingers and flag.inv()
+        if (!tap || usedWhilePressed and flag != 0) release(flag) else lastTap[flag] = now
+    }
+
+    fun consume() {
+        usedWhilePressed = usedWhilePressed or fingers
+        release(active and (locked or fingers).inv())
+    }
+    fun clear() = release(active)
+
+    private fun release(mask: Int) {
+        if (mask == 0) return
+        for (key in MODIFIER_KEYS.asReversed()) if (mask and key.flag != 0) {
+            lastTap.remove(key.flag)
+            send(key.keysym, false)
+        }
+        active = active and mask.inv()
+        usedWhilePressed = usedWhilePressed and mask.inv()
+        fingers = fingers and mask.inv()
+        locked = locked and mask.inv()
+    }
+}
+
+@Composable
+private fun ModifierButton(key: ModifierKey, held: HeldModifiers) {
+    val active = held.active and key.flag != 0
+    val locked = held.locked and key.flag != 0
+    val config = androidx.compose.ui.platform.LocalViewConfiguration.current
+    val label = stringResource(key.labelRes)
+    val lockLabel = stringResource(R.string.modifier_locked)
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(
+        shape = MaterialTheme.shapes.small,
+        color = when { locked -> colors.primary; active -> colors.secondaryContainer; else -> colors.surface },
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) colors.primary else colors.outline),
+        modifier = Modifier.semantics {
+            selected = active
+            if (locked) stateDescription = lockLabel
+            onClick {
+                val now = android.os.SystemClock.uptimeMillis()
+                held.start(key.flag, now, config.doubleTapTimeoutMillis)
+                held.finish(key.flag, now, true)
+                true
+            }
+        }.pointerInput(key, held) {
+            detectTapGestures(onPress = {
+                val start = android.os.SystemClock.uptimeMillis()
+                held.start(key.flag, start, viewConfiguration.doubleTapTimeoutMillis)
+                var released = false
+                try { released = tryAwaitRelease() } finally {
+                    val end = android.os.SystemClock.uptimeMillis()
+                    held.finish(key.flag, end, released && end - start < viewConfiguration.longPressTimeoutMillis)
+                }
+            })
+        },
+    ) {
+        Text(if (locked) "● $label" else label, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge)
+    }
+}
 
 private data class ModifierKey(val flag: Int, val keysym: Int, val labelRes: Int)
 

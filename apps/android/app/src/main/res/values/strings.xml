@@ -519,4 +519,5 @@
     <string name="username_history">Recent usernames</string>
     <string name="remember_ticket">Remember ticket for this connection</string>
     <string name="forget_username">Remove %1$s from history</string>
+    <string name="modifier_locked">Locked</string>
 </resources>

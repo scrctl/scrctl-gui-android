@@ -517,4 +517,5 @@
     <string name="username_history">历史用户名</string>
     <string name="remember_ticket">为此连接记住票据</string>
     <string name="forget_username">从历史记录移除 %1$s</string>
+    <string name="modifier_locked">已锁定</string>
 </resources>
