@@ -1,7 +1,7 @@
 <resources>
     <string name="hp_name">Mac 高性能（实验性）</string>
     <string name="hp_address">请输入局域网 IPv4 地址</string>
-    <string name="hp_quick">请输入 用户名@局域网 IPv4 地址</string>
+    <string name="hp_quick">请输入局域网 IPv4 地址，也可粘贴用户名@地址。</string>
     <string name="hp_trust">请仅在可信网络中使用。当前无法核验 Mac 身份，远端屏幕可能变黑。</string>
     <string name="hp_password">Mac 密码</string>
     <string name="hp_remember">为此连接记住密码</string>

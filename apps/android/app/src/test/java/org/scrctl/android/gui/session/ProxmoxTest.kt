@@ -23,6 +23,19 @@ class ProxmoxTest {
         proxmoxVmId = 110, proxmoxFingerprint = "AA:BB",
     )
 
+    @Test fun acceptedPveSecretStaysSeparateFromSpiceTicketAndCanBeForgotten() {
+        val login = SessionLogin(vm)
+        login.failed(CredentialChallenge.Rejected)
+        login.proxmoxAuthenticated("fixture")
+        assertEquals("fixture", login.attempt.proxmoxPassword)
+        assertEquals("", login.attempt.vncPassword)
+        assertNull(login.accepted())
+        login.failed(CredentialChallenge.Rejected)
+        login.proxmoxAuthenticated("")
+        assertEquals("", login.attempt.proxmoxPassword)
+        assertEquals(2, login.generation)
+    }
+
     @Test fun editorDefaultsToPamAndPreservesExplicitRealms() {
         assertEquals("root@pam", qualifiedProxmoxUser(" root "))
         assertEquals("user@pve", qualifiedProxmoxUser("user@pve"))

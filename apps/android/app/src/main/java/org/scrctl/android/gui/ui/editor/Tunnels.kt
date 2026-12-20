@@ -312,7 +312,11 @@ private fun TunnelEditor(
             wireGuardConfig = wireGuardConfig.takeIf { kind == NetworkTunnelKind.WIRE_GUARD },
             openVpnConfig = openVpnConfig.takeIf { kind == NetworkTunnelKind.OPEN_VPN },
         )
-        if (ConnectionStore.shared(context).saveTunnel(tunnel)) onSaved(tunnel) else failed = true
+        val store = ConnectionStore.shared(context)
+        if (store.saveTunnel(tunnel)) {
+            ssh?.let { store.rememberUsername(ConnectionProtocol.Vnc, it.username) }
+            onSaved(tunnel)
+        } else failed = true
     }
 
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.tunnels)) },
@@ -337,7 +341,7 @@ private fun TunnelEditor(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
                             value = sshHost,
-                            onValueChange = { sshHost = it },
+                            onValueChange = { if (sshHost != it) sshPassword = ""; sshHost = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(stringResource(R.string.editor_ssh_host)) },
                             singleLine = true,
@@ -351,7 +355,8 @@ private fun TunnelEditor(
                         )
                         OutlinedTextField(
                             value = sshUsername,
-                            onValueChange = { sshUsername = it },
+                            trailingIcon = { UsernameMenu(ConnectionProtocol.Vnc, sshUsername, sshHost) { if (sshUsername != it) sshPassword = ""; sshUsername = it } },
+                            onValueChange = { if (sshUsername != it) sshPassword = ""; sshUsername = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(stringResource(R.string.editor_ssh_username)) },
                             singleLine = true,
@@ -436,7 +441,11 @@ private fun TunnelEditor(
                         }
                         OutlinedTextField(
                             value = sshPort,
-                            onValueChange = { sshPort = it.filter(Char::isDigit) },
+                            onValueChange = {
+                                val next = it.filter(Char::isDigit)
+                                if (sshPort != next) sshPassword = ""
+                                sshPort = next
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(stringResource(R.string.editor_ssh_port)) },
                             singleLine = true,

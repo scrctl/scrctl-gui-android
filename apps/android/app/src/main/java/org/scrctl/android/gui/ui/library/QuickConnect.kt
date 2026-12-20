@@ -22,6 +22,34 @@ internal fun parseQuickConnectUrl(raw: String): QuickConnectTarget? {
     return QuickConnectTarget(host, port, username)
 }
 
+internal data class QuickDraft(val address: String = "", val user: String = "") {
+    fun vnc(): QuickConnectTarget? = parseQuickConnectUrl(address)?.let {
+        it.copy(username = it.username ?: user.trim().ifBlank { null })
+    }
+
+    // Do not rewrite text while the IME is composing a URL.
+    fun resolved(hp: Boolean): QuickDraft {
+        val raw = address
+        if (hp) {
+            val pasted = parseQuickHp(raw)
+            return if (pasted == null) this else QuickDraft(pasted.host, pasted.username)
+        }
+        val parsed = parseQuickConnectUrl(raw)
+        if (parsed?.username == null) return this
+        // Keep the original port, including explicit 5900, and IPv6 brackets.
+        val scheme = if (raw.trim().startsWith("vnc://", true)) "vnc://" else ""
+        return QuickDraft(scheme + raw.trim().substringAfter('@'), parsed.username)
+    }
+
+    fun toHp(): QuickDraft {
+        val target = vnc()
+        return QuickDraft(target?.host ?: address.substringAfter("://").substringAfterLast('@'),
+            target?.username ?: user)
+    }
+
+    fun hp(): Connection? = parseQuickHp("${user.trim()}@${address.trim()}")
+}
+
 internal fun parseQuickHp(raw: String): Connection? {
     // Some Chinese IMEs emit full-width punctuation even for a URI field.
     val parts = raw.trim().split('@', '＠')

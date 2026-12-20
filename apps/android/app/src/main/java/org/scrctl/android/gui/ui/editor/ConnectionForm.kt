@@ -109,7 +109,7 @@ internal fun ResolutionPicker(selected: String, onSelect: (String) -> Unit) {
 internal fun UsernameMenu(protocol: ConnectionProtocol, query: String, host: String = "", select: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = org.scrctl.android.gui.data.ConnectionStore.shared(context)
-    var names by remember(store, protocol) { mutableStateOf(store.usernameChoices(protocol, host)) }
+    var names by remember(store, protocol, host) { mutableStateOf(store.usernameChoices(protocol, host)) }
     if (names.isEmpty()) return
     var expanded by remember(protocol) { mutableStateOf(false) }
     Box {
@@ -117,7 +117,9 @@ internal fun UsernameMenu(protocol: ConnectionProtocol, query: String, host: Str
             Icon(Icons.Default.ArrowDropDown, stringResource(R.string.username_history))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            names.sortedByDescending { it.startsWith(query.trim(), ignoreCase = true) }.forEach { name ->
+            val matches = names.filter { it.startsWith(query.trim(), ignoreCase = true) }
+            val choices = if (matches.isEmpty() || query in names) names else matches
+            choices.forEach { name ->
                 DropdownMenuItem(text = { Text(name) }, trailingIcon = {
                     IconButton(onClick = {
                         store.forgetUsername(name)

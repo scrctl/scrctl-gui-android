@@ -39,8 +39,9 @@ internal class SessionLogin(connection: Connection, asGuest: Boolean = false) {
         generation++
     }
 
-    fun proxmoxAuthenticated() {
+    fun proxmoxAuthenticated(secret: String = "") {
         check(attempt.isProxmox && challenge != null)
+        attempt = attempt.copy(proxmoxPassword = secret)
         challenge = null
         generation++
     }

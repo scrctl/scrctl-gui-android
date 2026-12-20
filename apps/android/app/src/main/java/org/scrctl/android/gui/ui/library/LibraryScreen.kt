@@ -96,6 +96,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -888,18 +890,42 @@ private fun QuickConnectDialog(
     onDismiss: () -> Unit,
     onConnect: (QuickConnectTarget) -> Unit,
 ) {
-    var url by rememberSaveable { mutableStateOf("") }
+    val draftSaver = androidx.compose.runtime.saveable.listSaver<QuickDraft, String>(
+        save = {
+            val safe = it.resolved(false)
+            val authority = safe.address.substringAfter("://").substringBefore('@')
+            val sensitive = '@' in safe.address && ':' in authority
+            listOf(if (sensitive) "" else safe.address, safe.user)
+        },
+        restore = { QuickDraft(it[0], it[1]) },
+    )
+    var vnc by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(QuickDraft()) }
+    var mac by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(QuickDraft()) }
+    var visitedMac by rememberSaveable { mutableStateOf(false) }
+    var editedVnc by rememberSaveable { mutableStateOf(false) }
     var hp by rememberSaveable { mutableStateOf(false) }
     var hpSize by rememberSaveable { mutableStateOf("1080p") }
     var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
     val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
     val tunnel = tunnels.singleOrNull { it.id == tunnelId && ConnectionProtocol.MacHighPerformance.accepts(it.kind) }
-    val hpTarget = remember(url, hp, tunnelId, tunnel, hpSize) {
-        if (!hp || (tunnelId != null && tunnel == null)) null
-        else parseQuickHp(url)?.copy(hpSize = hpSize, tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
+    val rawDraft = if (hp) mac else vnc
+    val url = rawDraft.address
+    val draft = remember(rawDraft, hp) { rawDraft.resolved(hp) }
+    fun finishAddress() {
+        if (hp) mac = mac.resolved(true) else vnc = vnc.resolved(false)
     }
-    val target = remember(url, hp) { if (hp) null else parseQuickConnectUrl(url) }
-    val invalid = url.isNotBlank() && target == null && hpTarget == null
+    fun update(next: QuickDraft) {
+        if (hp) mac = next else {
+            editedVnc = true
+            vnc = next
+        }
+    }
+    val hpTarget = remember(mac, hp, tunnelId, tunnel, hpSize) {
+        if (!hp || (tunnelId != null && tunnel == null)) null
+        else draft.hp()?.copy(hpSize = hpSize, tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
+    }
+    val target = remember(vnc, hp) { if (hp) null else vnc.vnc() }
+    val invalid = url.isNotBlank() && if (hp) !org.scrctl.android.gui.data.privateMacAddress(draft.address.trim()) else target == null
     val context = LocalContext.current
     val pickViewer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -915,44 +941,52 @@ private fun QuickConnectDialog(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val userFocus = remember { FocusRequester() }
+    fun connect() {
+        val store = ConnectionStore.shared(context)
+        if (hp) hpTarget?.let {
+            store.rememberUsername(it.protocol, it.username)
+            onHp(it)
+        } else target?.let {
+            store.rememberUsername(ConnectionProtocol.Vnc, it.username.orEmpty())
+            onConnect(it)
+        }
+    }
+
     AlertDialog(
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.Bolt,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
-            )
-        },
         title = { Text(stringResource(R.string.library_quick_connect)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ProtocolPicker(if (hp) ConnectionProtocol.MacHighPerformance else ConnectionProtocol.Vnc, quick = true) {
                     val next = it == ConnectionProtocol.MacHighPerformance
                     if (next != hp) {
+                        finishAddress()
+                        if (next && !visitedMac) {
+                            mac = vnc.toHp()
+                            visitedMac = true
+                        } else if (!next && !editedVnc) {
+                            vnc = mac
+                            editedVnc = true
+                        }
+                        keyboard?.hide()
                         hp = next
-                        url = ""
                     }
                 }
-                Text(
-                    text = stringResource(if (hp) R.string.hp_trust else R.string.library_quick_connect_subtitle),
+                if (hp) Text(
+                    text = stringResource(R.string.hp_trust),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = url,
-                    trailingIcon = {
-                        val kind = if (hp) ConnectionProtocol.MacHighPerformance else ConnectionProtocol.Vnc
-                        org.scrctl.android.gui.ui.editor.UsernameMenu(kind, url.substringAfter("://").substringBefore('@')) {
-                            url = quickAddressWithUser(url, hp, it)
-                        }
-                    },
-                    onValueChange = { url = it },
+                    onValueChange = { update(rawDraft.copy(address = it)) },
                     singleLine = true,
-                    label = { Text(stringResource(R.string.library_quick_connect_url)) },
-                    placeholder = { Text(if (hp) "user@192.168.1.10" else "vnc://user@host:5900") },
+                    label = { Text(stringResource(if (hp) R.string.editor_host else R.string.library_quick_connect_url)) },
+                    placeholder = { Text(if (hp) "192.168.1.10" else "vnc://user@host:5900") },
                     isError = invalid,
                     supportingText = {
                         Text(
@@ -968,11 +1002,30 @@ private fun QuickConnectDialog(
                     keyboardOptions = KeyboardOptions(
                         autoCorrectEnabled = false,
                         keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Go,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onNext = { userFocus.requestFocus() },
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { if (!it.isFocused) finishAddress() },
+                )
+                fun setAccount(value: String) = update(draft.copy(user = value))
+                OutlinedTextField(
+                    value = draft.user, onValueChange = ::setAccount, singleLine = true,
+                    label = { Text(stringResource(R.string.editor_username)) },
+                    trailingIcon = {
+                        org.scrctl.android.gui.ui.editor.UsernameMenu(
+                            if (hp) ConnectionProtocol.MacHighPerformance else ConnectionProtocol.Vnc,
+                            draft.user, target?.host ?: draft.address.trim(), ::setAccount,
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Go),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { connect() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(userFocus),
                 )
                 if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
                     id, _ -> tunnelId = id
@@ -985,16 +1038,7 @@ private fun QuickConnectDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    val store = ConnectionStore.shared(context)
-                    if (hp) hpTarget?.let {
-                        store.rememberUsername(it.protocol, it.username)
-                        onHp(it)
-                    } else target?.let {
-                        store.rememberUsername(ConnectionProtocol.Vnc, it.username.orEmpty())
-                        onConnect(it)
-                    }
-                },
+                onClick = ::connect,
                 enabled = target != null || hpTarget != null,
             ) {
                 Text(stringResource(R.string.library_quick_connect_action))

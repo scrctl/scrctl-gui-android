@@ -1,7 +1,7 @@
 <resources>
     <string name="hp_name">Mac High Performance (Experimental)</string>
     <string name="hp_address">Enter a private IPv4 address</string>
-    <string name="hp_quick">Enter username@private IPv4 address</string>
+    <string name="hp_quick">Use a private IPv4 address. You can also paste user@host.</string>
     <string name="hp_trust">Use a trusted network only. This mode cannot verify the Mac’s identity. Its display may go dark.</string>
     <string name="hp_password">Mac password</string>
     <string name="hp_remember">Remember password for this connection</string>

@@ -160,6 +160,22 @@ class ConnectionStore(
     }
 
     @Synchronized
+    internal fun saveProxmoxLogin(source: Connection, secret: String, revision: String?): Boolean {
+        val current = find(source.id) ?: return false
+        if (!source.isProxmox || !current.sameEndpoint(source) ||
+            current.proxmoxPassword != source.proxmoxPassword ||
+            (source.tunnelId != null && _tunnels.value.none {
+                it.id == source.tunnelId && it.revision == revision
+            })) return false
+        val next = _connections.value.map {
+            if (it.id == source.id) it.copy(proxmoxPassword = secret) else it
+        }
+        if (!persist(next)) return false
+        _connections.value = next
+        return true
+    }
+
+    @Synchronized
     fun rememberLogin(source: Connection): Boolean {
         if (source.isProxmox) return false
         val current = find(source.id) ?: _connections.value.matchingEndpoint(source) ?: source

@@ -44,7 +44,7 @@ import uniffi.rfb_ffi.proxmoxLogin
 
 private enum class Step { Probe, Confirm, Password, Loading, Select, Failed }
 
-/** Secrets never enter the instance-state Bundle. Only the editor persists a selected login. */
+/** Secrets never enter the instance-state Bundle. Only return credentials after authentication. */
 @Composable
 internal fun ProxmoxLoginDialog(
     account: ProxmoxAccount,
@@ -52,7 +52,7 @@ internal fun ProxmoxLoginDialog(
     expired: Boolean = false,
     initialPassword: String = "",
     rememberPassword: Boolean = false,
-    onAuthenticated: (() -> Unit)? = null,
+    onAuthenticated: ((String, String?) -> Unit)? = null,
     onSelect: ((ProxmoxMachine, String?, String) -> Unit)? = null,
 ) = key(account) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -62,6 +62,7 @@ internal fun ProxmoxLoginDialog(
     var fingerprint by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(if (expired) R.string.pve_expired else null) }
+    var saveLogin by remember { mutableStateOf(initialPassword.isNotEmpty()) }
     var autoLoginPending by remember { mutableStateOf(initialPassword.isNotEmpty()) }
     var acceptedPassword by remember { mutableStateOf("") }
     var machines by remember { mutableStateOf(emptyList<ProxmoxMachine>()) }
@@ -126,7 +127,7 @@ internal fun ProxmoxLoginDialog(
                 } else {
                     ProxmoxSessions.remember(account, authenticated)
                     client = null
-                    onAuthenticated?.invoke()
+                    onAuthenticated?.invoke(if (saveLogin) secret else "", account.tunnelRevision)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -190,12 +191,18 @@ internal fun ProxmoxLoginDialog(
                             Text(observed, fontFamily = FontFamily.Monospace)
                         }
                     }
-                    Step.Password -> PasswordField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = stringResource(R.string.pve_password),
-                        supportingText = stringResource(if (rememberPassword) R.string.pve_encrypted else R.string.pve_memory_only),
-                    )
+                    Step.Password -> {
+                        if (onAuthenticated != null) {
+                            org.scrctl.android.gui.ui.editor.RememberSecret(saveLogin) { saveLogin = it }
+                        }
+                        PasswordField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = stringResource(R.string.pve_password),
+                            supportingText = stringResource(if (rememberPassword || saveLogin && onAuthenticated != null)
+                                R.string.pve_encrypted else R.string.pve_memory_only),
+                        )
+                    }
                     Step.Select -> machines.forEach { machine ->
                         TextButton(onClick = { select(machine) }, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth()) {

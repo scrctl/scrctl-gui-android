@@ -34,6 +34,7 @@ import org.scrctl.android.gui.session.CredentialChallenge
 internal fun CredentialDialog(
     challenge: CredentialChallenge,
     endpoint: String,
+    host: String,
     initialUsername: String,
     initiallyRemember: Boolean,
     highPerformance: Boolean = false,
@@ -79,7 +80,7 @@ internal fun CredentialDialog(
                         value = username, readOnly = highPerformance, singleLine = true,
                         onValueChange = { if (it != username) password = ""; username = it },
                         trailingIcon = {
-                            if (!highPerformance) org.scrctl.android.gui.ui.editor.UsernameMenu(kind, username) {
+                            if (!highPerformance) org.scrctl.android.gui.ui.editor.UsernameMenu(kind, username, host) {
                                 if (it != username) password = ""
                                 username = it
                             }
@@ -98,14 +99,8 @@ internal fun CredentialDialog(
                 if (highPerformance && password.isNotEmpty() && !canConnect) {
                     Text(stringResource(R.string.hp_invalid), color = MaterialTheme.colorScheme.error)
                 }
-                Row(
-                    Modifier.toggleable(rememberLogin, role = Role.Checkbox) { rememberLogin = it },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Checkbox(checked = rememberLogin, onCheckedChange = null)
-                    Text(stringResource(R.string.session_remember_credentials))
-                }
+                org.scrctl.android.gui.ui.editor.RememberSecret(rememberLogin,
+                    R.string.session_remember_credentials) { rememberLogin = it }
                 if (challenge.offersMacGuestAccess) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

@@ -1171,13 +1171,19 @@ fun SessionScreen(
             initialPassword = login.attempt.proxmoxPassword,
             expired = required == CredentialChallenge.Rejected,
             onCancel = exitSession,
-            onAuthenticated = {
-                login.proxmoxAuthenticated()
+            onAuthenticated = { secret, revision ->
+                if (secret != login.attempt.proxmoxPassword &&
+                    !org.scrctl.android.gui.data.ConnectionStore.shared(context)
+                        .saveProxmoxLogin(login.attempt, secret, revision)) {
+                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_remember_failed)) }
+                }
+                login.proxmoxAuthenticated(secret)
                 status = SessionStatus.Connecting
             },
         ) else CredentialDialog(
             challenge = required,
             endpoint = connection.address,
+            host = connection.host,
             initialUsername = login.attempt.username,
             highPerformance = hp,
             initiallyRemember = login.rememberLogin || (hp && connection.hpPassword.isNotEmpty()),

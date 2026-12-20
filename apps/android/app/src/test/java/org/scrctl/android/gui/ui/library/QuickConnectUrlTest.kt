@@ -9,6 +9,33 @@ import org.scrctl.android.gui.data.rankedUsernames
 import org.scrctl.android.gui.ui.editor.canShareMacPassword
 
 class QuickConnectUrlTest {
+    @Test fun pasteSeparatesCredentialsWithoutDroppingPort() {
+        val raw = "vnc://alex:ignored@10.24.24.3:5901"
+        var entry = QuickDraft()
+        raw.forEach { char ->
+            entry = entry.copy(address = entry.address + char)
+            entry.resolved(false)
+        }
+        assertEquals(raw, entry.address)
+        val draft = entry.resolved(false)
+        assertEquals(QuickDraft("vnc://10.24.24.3:5901", "alex"), draft)
+        assertEquals(QuickDraft("10.24.24.3", "alex"), draft.toHp())
+        assertEquals(draft.toHp(), QuickDraft("alex＠10.24.24.3").resolved(true))
+        assertEquals(QuickDraft("[::1]:5900", "user@host"),
+            QuickDraft("user%40host@[::1]:5900").resolved(false))
+    }
+
+    @Test fun quickDraftCarriesOnlyEndpointAndAccount() {
+        val original = QuickDraft("vnc://alex:ignored@10.0.0.3:5901")
+        val hp = original.toHp()
+        assertEquals(QuickDraft("10.0.0.3", "alex"), hp)
+        assertEquals("alex", hp.hp()?.username)
+        assertEquals(5901, original.vnc()?.port)
+        assertEquals(5900, hp.vnc()?.port)
+        assertNull(QuickDraft("example.org", "alex").hp())
+        assertNull(QuickDraft("10.0.0.3").hp())
+    }
+
     @Test fun globalNamesIncludeOtherProtocolsAndRespectRemoval() {
         val card = Connection(name = "test", host = "10.0.0.1", username = "mac",
             protocol = ConnectionProtocol.MacHighPerformance)

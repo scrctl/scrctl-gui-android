@@ -846,7 +846,7 @@ internal fun PasswordField(
 }
 
 @Composable
-private fun RememberSecret(checked: Boolean, label: Int = R.string.hp_remember, change: (Boolean) -> Unit) {
+internal fun RememberSecret(checked: Boolean, label: Int = R.string.hp_remember, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f))
