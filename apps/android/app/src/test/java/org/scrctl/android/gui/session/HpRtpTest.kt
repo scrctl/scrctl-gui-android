@@ -4,6 +4,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HpRtpTest {
+    @Test fun hpSpecialKeysKeepBothEdges() {
+        val keys = HpKeys()
+        val cases = mapOf(
+            0xff08 to 51, 0xff0d to 36, 0xff09 to 48, 0xff1b to 53,
+            0xff50 to 115, 0xff57 to 119, 0xff55 to 116, 0xff56 to 121,
+            0xff63 to 114, 0xffff to 117, 0xffbe to 122, 0xffc9 to 111,
+            0xff8d to 76, 0xffb0 to 82, 0xffb9 to 92, 0xffe4 to 62, 0xffec to 54,
+        )
+        for ((symbol, code) in cases) {
+            val records = mutableListOf<ByteArray>()
+            keys.send(symbol, true) { records.add(it) }
+            keys.send(symbol, false) { records.add(it) }
+            assertEquals(listOf(1, 0), records.map { it[1].toInt() })
+            assertEquals(listOf(code, code), records.map { it[3].toInt() })
+        }
+    }
+
     @Test fun burstLossCountsMissingPacketsOnceAcrossWrap() {
         lane.accept(parameters(65534))
         lane.accept(parameters(2))
