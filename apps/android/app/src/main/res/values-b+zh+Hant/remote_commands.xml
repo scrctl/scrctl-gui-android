@@ -1,0 +1,25 @@
+<resources>
+    <string name="remote_commands">遠端命令</string>
+    <string name="remote_platform">遠端操作系統：%1$s</string>
+    <string name="remote_platform_other">其他</string>
+    <string name="command_mission_control">調度中心</string>
+    <string name="command_app_windows">App 視窗</string>
+    <string name="command_left_space">移至左側空間</string>
+    <string name="command_right_space">移至右側空間</string>
+    <string name="command_desktop">顯示桌面</string>
+    <string name="command_switch_apps">切換 App</string>
+    <string name="command_spotlight">聚焦搜尋</string>
+    <string name="command_force_quit">強制結束…</string>
+    <string name="command_lock">鎖定螢幕</string>
+    <string name="command_ctrl_alt_delete">Ctrl-Alt-Delete</string>
+    <string name="command_task_manager">任務管理器</string>
+    <string name="command_insert">插入鍵</string>
+    <string name="disconnect_action_none">無</string>
+    <string name="disconnect_action_log_out">註銷遠端使用者</string>
+    <string name="disconnect_action_top_left">觸發左上角</string>
+    <string name="disconnect_action_top_right">觸發右上角</string>
+    <string name="disconnect_action_bottom_left">觸發左下角</string>
+    <string name="disconnect_action_bottom_right">觸發右下角</string>
+    <string name="disconnect_action_setting">中斷連線前：%1$s</string>
+    <string name="disconnect_action_confirmation">中斷連線前將在遠端執行：%1$s</string>
+</resources>

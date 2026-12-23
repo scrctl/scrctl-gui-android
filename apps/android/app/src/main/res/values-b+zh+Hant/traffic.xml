@@ -1,0 +1,4 @@
+<resources>
+    <string name="session_info">連線資訊</string>
+    <string name="xdb_local_data">XDB 本機服務</string>
+</resources>
