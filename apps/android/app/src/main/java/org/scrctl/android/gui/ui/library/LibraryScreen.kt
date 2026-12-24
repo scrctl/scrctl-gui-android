@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import org.scrctl.android.gui.ui.editor.ProtocolPicker
+import org.scrctl.android.gui.ui.editor.HpBandwidthPicker
 import org.scrctl.android.gui.ui.editor.ResolutionPicker
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -904,6 +905,7 @@ private fun QuickConnectDialog(
     var visitedMac by rememberSaveable { mutableStateOf(false) }
     var editedVnc by rememberSaveable { mutableStateOf(false) }
     var hp by rememberSaveable { mutableStateOf(false) }
+    var hpBandwidth by rememberSaveable { mutableStateOf(0) }
     var hpSize by rememberSaveable { mutableStateOf("fit") }
     var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
     val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
@@ -920,9 +922,9 @@ private fun QuickConnectDialog(
             vnc = next
         }
     }
-    val hpTarget = remember(mac, hp, tunnelId, tunnel, hpSize) {
+    val hpTarget = remember(mac, hp, tunnelId, tunnel, hpSize, hpBandwidth) {
         if (!hp || (tunnelId != null && tunnel == null)) null
-        else draft.hp()?.copy(hpSize = hpSize, tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
+        else draft.hp()?.copy(hpBandwidth = hpBandwidth, hpSize = hpSize, tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
     }
     val target = remember(vnc, hp) { if (hp) null else vnc.vnc() }
     val invalid = url.isNotBlank() && if (hp) !org.scrctl.android.gui.data.privateMacAddress(draft.address.trim()) else target == null
@@ -1030,7 +1032,10 @@ private fun QuickConnectDialog(
                 if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
                     id, _ -> tunnelId = id
                 }
-                if (hp) ResolutionPicker(hpSize) { hpSize = it }
+                if (hp) {
+                    ResolutionPicker(hpSize) { hpSize = it }
+                    HpBandwidthPicker(hpBandwidth) { hpBandwidth = it }
+                }
                 if (!hp) TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
                     Text(stringResource(R.string.spice_file_open))
                 }

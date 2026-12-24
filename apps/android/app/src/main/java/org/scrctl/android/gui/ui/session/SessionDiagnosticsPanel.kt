@@ -181,7 +181,9 @@ internal fun TrafficPanel(owner: Any, local: Boolean, modifier: Modifier, read: 
         return format.format(n) + " " + units[i]
     }
     var lines by remember(owner) { mutableStateOf("") }
-    LaunchedEffect(owner) {
+    val reported = stringResource(R.string.hp_reported)
+    val incoming = stringResource(R.string.hp_rx)
+    LaunchedEffect(owner, reported, incoming) {
         var last: Pair<Long, Long>? = null
         var then = 0L
         while (isActive) {
@@ -191,6 +193,11 @@ internal fun TrafficPanel(owner: Any, local: Boolean, modifier: Modifier, read: 
                 "$arrow ${size(trafficRate(value, old, now - then))}/s   Σ ${size(value)}"
             lines = if (totals == null) "" else line("↓", totals.first, last?.first) +
                 "\n" + line("↑", totals.second, last?.second)
+            if (totals != null && owner is org.scrctl.android.gui.session.HpRemoteSession) {
+                val rate = owner.reportedKbps()?.takeIf { it > 0 }?.let { format.format(it / 1000.0) } ?: "—"
+                val rx = trafficRate(totals.first, last?.first, now - then)?.let { format.format(it / 125000.0) } ?: "—"
+                lines += "\n$reported $rate Mb/s  $incoming $rx Mb/s"
+            }
             last = totals
             then = now
             delay(1000)

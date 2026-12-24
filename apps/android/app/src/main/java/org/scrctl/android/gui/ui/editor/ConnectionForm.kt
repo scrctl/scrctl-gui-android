@@ -101,6 +101,48 @@ internal fun ProtocolPicker(selected: ConnectionProtocol, quick: Boolean = false
 }
 
 @Composable
+internal fun HpBandwidthPicker(value: Int, onSelect: (Int) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }
+        .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.hp_more_display), Modifier.weight(1f))
+        Icon(Icons.Default.ArrowDropDown, null, Modifier.rotate(if (expanded) 180f else 0f))
+    }
+    if (!expanded) return
+    Text(stringResource(R.string.hp_rate_hint), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var custom by rememberSaveable { mutableStateOf(false) }
+    ChoiceRow(stringResource(R.string.hp_bandwidth), value.coerceAtMost(3), listOf(0,1,2,3),
+        { stringResource(when (it) {
+            0 -> R.string.hp_auto_rate
+            1 -> R.string.hp_save_rate
+            2 -> R.string.hp_quality_rate
+            else -> R.string.hp_custom_rate
+        }) }, currentTitle = if (value >= 1000) "${value / 1000} Mb/s" else null) {
+        if (it == 3) custom = true else onSelect(it)
+    }
+    if (custom) {
+        var input by rememberSaveable { mutableStateOf(if (value >= 1000) (value / 1000).toString() else "15") }
+        val rate = input.toIntOrNull()?.takeIf { it in 1..60 }
+        AlertDialog(onDismissRequest = { custom = false },
+            title = { Text(stringResource(R.string.hp_bandwidth)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(input, { input = it.filter(Char::isDigit).take(2) },
+                        label = { Text("1–60 Mb/s") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                    Text(stringResource(R.string.hp_rate_hint))
+                }
+            },
+            confirmButton = { TextButton(enabled = rate != null, onClick = {
+                rate?.let { onSelect(it * 1000) }
+                custom = false
+            }) { Text(stringResource(android.R.string.ok)) } },
+            dismissButton = { TextButton(onClick = { custom = false }) { Text(stringResource(android.R.string.cancel)) } })
+    }
+}
+
+@Composable
 internal fun ResolutionPicker(selected: String, onSelect: (String) -> Unit) {
     val display = HpDisplay.parse(selected) ?: checkNotNull(HpDisplay.parse("1080p"))
     val mode = display.mode

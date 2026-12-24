@@ -397,6 +397,7 @@ class ConnectionStore(
                             else -> Connection.DEFAULT_VNC_PORT
                         }),
                         username = item.optString("username"),
+                        hpBandwidth = item.optInt("hpBandwidth", 0).takeIf { it in 0..2 || it in 1000..60000 } ?: 0,
                         hpSize = item.optString("hpSize").takeIf { HpDisplay.parse(it) != null } ?: "1080p",
                         hpPassword = if (protocol == ConnectionProtocol.MacHighPerformance) item.optString("hpPassword") else "",
                         hpTunnelRevision = item.optString("hpTunnelRevision").takeIf { it.isNotBlank() && protocol == ConnectionProtocol.MacHighPerformance },
@@ -544,6 +545,7 @@ private fun sampleConnections(now: Long = System.currentTimeMillis()): List<Conn
 /** PVE accounts and console tickets never use the saved VNC/SPICE secret field. */
 internal fun JSONObject.putProtocolFields(connection: Connection) {
     if (connection.isHp) {
+        put("hpBandwidth", connection.hpBandwidth)
         put("hpSize", connection.hpSize)
         connection.hpTunnelRevision?.let { put("hpTunnelRevision", it) }
         connection.hpPassword.takeIf(String::isNotEmpty)?.let { put("hpPassword", it) }

@@ -120,6 +120,7 @@ fun ConnectionEditorScreen(
     val hp = protocol == ConnectionProtocol.MacHighPerformance
     val hpSeed = seed?.takeIf { it.isHp }
     var hpUser by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.username.orEmpty()) }
+    var hpBandwidth by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.hpBandwidth ?: 0) }
     var hpSize by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.hpSize ?: "fit") }
     val pve = protocol == ConnectionProtocol.Proxmox
     val directSpice = protocol == ConnectionProtocol.SpiceTls
@@ -292,6 +293,7 @@ fun ConnectionEditorScreen(
                 },
                 hpPassword = if (hp && hpRemember) hpPassword else "",
                 hpTunnelRevision = selected?.revision.takeIf { hp },
+                hpBandwidth = hpBandwidth,
                 hpSize = hpSize,
                 vncPassword = when {
                     hp || pve -> ""
@@ -527,6 +529,7 @@ fun ConnectionEditorScreen(
                 FormSection(R.string.editor_display) {
                     if (hp) {
                         ResolutionPicker(hpSize) { hpSize = it }
+                        HpBandwidthPicker(hpBandwidth) { hpBandwidth = it }
                     } else {
                         Row(
                             modifier = Modifier

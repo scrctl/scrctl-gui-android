@@ -525,4 +525,13 @@
     <string name="dock_bottom">下</string>
     <string name="dock_left">左</string>
     <string name="dock_right">右</string>
+    <string name="hp_bandwidth">頻寬偏好</string>
+    <string name="hp_auto_rate">自動</string>
+    <string name="hp_save_rate">節省流量</string>
+    <string name="hp_quality_rate">優先畫質</string>
+    <string name="hp_custom_rate">自訂</string>
+    <string name="hp_rate_hint">向 Mac 建議的頻寬上限，遺失封包時自動降低。實際流量隨畫面變化。</string>
+    <string name="hp_reported">回報</string>
+    <string name="hp_rx">接收速率</string>
+    <string name="hp_more_display">進階</string>
 </resources>

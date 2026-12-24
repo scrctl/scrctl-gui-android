@@ -77,6 +77,7 @@ data class Connection(
     val proxmoxFingerprint: String? = null,
     val proxmoxPassword: String = "",
     val tunnelId: String? = null,
+    val hpBandwidth: Int = 0,
     val hpSize: String = "fit",
     val hpPassword: String = "",
     val hpTunnelRevision: String? = null,

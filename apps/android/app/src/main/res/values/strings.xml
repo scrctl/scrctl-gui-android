@@ -527,4 +527,13 @@
     <string name="dock_bottom">Bottom</string>
     <string name="dock_left">Left</string>
     <string name="dock_right">Right</string>
+    <string name="hp_bandwidth">Bandwidth preference</string>
+    <string name="hp_auto_rate">Automatic</string>
+    <string name="hp_save_rate">Save data</string>
+    <string name="hp_quality_rate">Prefer quality</string>
+    <string name="hp_custom_rate">Custom</string>
+    <string name="hp_rate_hint">Suggested bandwidth for the Mac. Packet loss can lower this value. Actual traffic varies.</string>
+    <string name="hp_reported">Reported</string>
+    <string name="hp_rx">Receive rate</string>
+    <string name="hp_more_display">Advanced</string>
 </resources>

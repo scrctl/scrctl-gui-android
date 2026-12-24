@@ -828,6 +828,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_hpsession_next_event(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_reported_kbps(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_hpsession_set_bandwidth_preference(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_hpsession_submit(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_hpsession_take_services(
@@ -1040,6 +1044,10 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_rfb_ffi_fn_method_hpsession_next_event(`ptr`: Long,`waitMs`: Int,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_hpsession_reported_kbps(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Int
+    external fun uniffi_rfb_ffi_fn_method_hpsession_set_bandwidth_preference(`ptr`: Long,`value`: Short,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
     external fun uniffi_rfb_ffi_fn_method_hpsession_submit(`ptr`: Long,`record`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
     external fun uniffi_rfb_ffi_fn_method_hpsession_take_services(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
@@ -1422,6 +1430,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_next_event() and 0xFFFF) != 15731) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_reported_kbps() and 0xFFFF) != 24998) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_set_bandwidth_preference() and 0xFFFF) != 52691) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_submit() and 0xFFFF) != 29710) {
@@ -2441,6 +2455,16 @@ public interface HpSessionInterface {
      */
     fun `nextEvent`(`waitMs`: kotlin.UInt): HpEvent?
 
+    /**
+     * Last RCTL estimate sent, zero until the first report.
+     */
+    fun `reportedKbps`(): kotlin.UShort
+
+    /**
+     * 0 automatic, 1 economy, 2 quality, or 1000..60000 kb/s.
+     */
+    fun `setBandwidthPreference`(`value`: kotlin.UShort)
+
     fun `submit`(`record`: kotlin.ByteArray): kotlin.Boolean
 
     /**
@@ -2582,6 +2606,38 @@ open class HpSession: Disposable, AutoCloseable, HpSessionInterface
     }
     )
     }
+
+
+
+    /**
+     * Last RCTL estimate sent, zero until the first report.
+     */override fun `reportedKbps`(): kotlin.UShort {
+            return FfiConverterUShort.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_reported_kbps(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+
+    /**
+     * 0 automatic, 1 economy, 2 quality, or 1000..60000 kb/s.
+     */override fun `setBandwidthPreference`(`value`: kotlin.UShort)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_hpsession_set_bandwidth_preference(
+        it,
+
+        FfiConverterUShort.lower(`value`),_status)
+}
+    }
+
 
 
     override fun `submit`(`record`: kotlin.ByteArray): kotlin.Boolean {

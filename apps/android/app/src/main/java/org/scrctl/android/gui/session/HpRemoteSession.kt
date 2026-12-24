@@ -214,6 +214,7 @@ internal class HpRemoteSession(
                     val request = "${display.width}x${display.height}@${display.scale}" + if (dynamic) "d" else ""
                     android.util.Log.i("ScrctlHP", "Display request $request")
                     val session = HpSession.openVia(target.host, request, target.username, target.hpPassword, route)
+                    session.setBandwidthPreference(target.hpBandwidth.toUShort())
                     refresh.set(false)
                     current = session
                     var reader: Job? = null
@@ -319,6 +320,8 @@ internal class HpRemoteSession(
         services.setObserveMode(enabled)
         observing = enabled
     }
+
+    fun reportedKbps() = current?.reportedKbps()?.toInt()
 
     override fun trafficBytes() = current?.trafficTotals()?.let { it.received.toLong() to it.sent.toLong() }
 
