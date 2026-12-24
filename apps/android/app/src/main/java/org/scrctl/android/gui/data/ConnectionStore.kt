@@ -393,7 +393,7 @@ class ConnectionStore(
                             else -> Connection.DEFAULT_VNC_PORT
                         }),
                         username = item.optString("username"),
-                        hpSize = item.optString("hpSize").takeIf { it == "720p" || it == "4k" } ?: "1080p",
+                        hpSize = item.optString("hpSize").takeIf { HpDisplay.parse(it) != null } ?: "1080p",
                         hpPassword = if (protocol == ConnectionProtocol.MacHighPerformance) item.optString("hpPassword") else "",
                         hpTunnelRevision = item.optString("hpTunnelRevision").takeIf { it.isNotBlank() && protocol == ConnectionProtocol.MacHighPerformance },
                         vncPassword = if (protocol == ConnectionProtocol.Proxmox || protocol == ConnectionProtocol.MacHighPerformance) "" else item.optString("vncPassword"),

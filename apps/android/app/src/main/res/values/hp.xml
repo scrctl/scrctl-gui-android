@@ -36,4 +36,10 @@
     <string name="gesture_controls">Controls</string>
     <string name="gesture_pointer">Pointer speed</string>
     <string name="gesture_scope">Applies to all sessions on this device. Pointer speed affects trackpad movement only.</string>
+    <string name="hp_fit">Fit this screen</string>
+    <string name="hp_custom">Custom resolution</string>
+    <string name="hp_density">Display scale</string>
+    <string name="hp_width">Width (pt)</string>
+    <string name="hp_height">Height (pt)</string>
+    <string name="hp_limits">Min. 320 pt per side. Max. %1$d × %2$d pt in either orientation. Use even pixel dimensions.</string>
 </resources>

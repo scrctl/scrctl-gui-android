@@ -36,7 +36,7 @@ internal class HpDecoderProbe(
 }
 
 /** Feed Annex B access units to a surface decoder. Pixel buffers stay out of the JVM. */
-internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: Int, refresh: AtomicBoolean, probe: HpDecoderProbe?, visible: suspend (Boolean) -> Unit) {
+internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: Int, refresh: AtomicBoolean, probe: HpDecoderProbe?, dimensions: suspend (Int,Int) -> Unit, visible: suspend (Boolean) -> Unit) {
     val until = SystemClock.elapsedRealtime() + 35000
     var ready: HpEvent.Ready? = null
     while (ready == null) {
@@ -50,10 +50,14 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
         }
     }
     val start = ready
-    if (start.tiled != (width == HpDesktop.WIDTH)) throw HpFailure(HpStage.Stream)
-    if (width != HpDesktop.WIDTH) {
-        decodeHp(surface, width, height, null, start, null, refresh, probe, visible)
-        return
+    if (start.tiled && (width != HpDesktop.WIDTH || height != HpDesktop.HEIGHT)) throw HpFailure(HpStage.Stream)
+    if (!start.tiled) {
+        var stream: HpEvent.Ready = start
+        while (true) {
+            stream = decodeHp(surface, width, height, null, stream, null, refresh, probe, dimensions, visible)
+            if (stream.tiled) throw HpFailure(HpStage.Stream)
+            visible(false)
+        }
     }
     check(height == HpDesktop.HEIGHT)
     Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { thread ->
@@ -61,7 +65,8 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
             suspend fun tiled(name: String?) {
                 HpCompositor().use { gpu ->
                     val input = composeFrame { gpu.setup(surface) }
-                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, refresh, null, visible)
+                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, refresh, null, dimensions, visible)
+                    throw HpFailure(HpStage.Stream)
                 }
             }
             try {
@@ -106,8 +111,8 @@ private inline fun <T> composeFrame(block: () -> T): T = try {
 private data class StripOutput(val strip: Int, val stamp: Int, val reference: Boolean, val sync: Boolean, val anchorOrder: Int?)
 
 private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int, gpu: HpCompositor?,
-    start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean, probe: HpDecoderProbe?,
-    visible: suspend (Boolean) -> Unit) {
+    start: HpEvent.Ready, preferred: String?, refresh: AtomicBoolean, probe: HpDecoderProbe?, dimensions: suspend (Int,Int) -> Unit,
+    visible: suspend (Boolean) -> Unit): HpEvent.Ready {
     val pending = mutableMapOf<Long, StripOutput>()
     var pts = 0L
     var generation = 0L
@@ -186,8 +191,15 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
         while (true) {
             val index = active.dequeueOutputBuffer(info, 0)
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                if (gpu != null) {
-                    val output = active.outputFormat
+                val output = active.outputFormat
+                if (gpu == null) {
+                    fun edge(key: String, fallback: Int) = if (output.containsKey(key)) output.getInteger(key) else fallback
+                    val w = edge("crop-right", output.getInteger(MediaFormat.KEY_WIDTH)-1) - edge("crop-left",0) + 1
+                    val h = edge("crop-bottom", output.getInteger(MediaFormat.KEY_HEIGHT)-1) - edge("crop-top",0) + 1
+                    check(w in 1..3840 && h in 1..3840 && minOf(w,h) <= 2160)
+                    android.util.Log.i("ScrctlHP", "Output ${w}x$h")
+                    dimensions(w,h)
+                } else {
                     check(output.getInteger(MediaFormat.KEY_WIDTH) == width &&
                         output.getInteger(MediaFormat.KEY_HEIGHT) == height)
                 }
@@ -232,7 +244,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
             val event = nextEvent(if (poll) 5u else 75u) ?: throw HpFailure(HpStage.Closed)
             val now = SystemClock.elapsedRealtime()
             when (event) {
-                is HpEvent.Ready -> throw HpFailure(HpStage.Stream)
+                is HpEvent.Ready -> return event
                 is HpEvent.Video -> {
                     lastPacket = now
                     val stream = lane
@@ -254,7 +266,7 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
                                 software?.close()
                                 software = HpSoftware.Decoder(surface)
                             } else {
-                                val format = MediaFormat.createVideoFormat("video/hevc", width, height)
+                                val format = MediaFormat.createVideoFormat("video/hevc", lane.format?.width ?: width, lane.format?.height ?: height)
                                 format.setByteBuffer("csd-0", ByteBuffer.wrap(frame.config))
                                 format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
                                 val selected = preferred ?: probe?.codec()

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.scrctl.android.gui.data.HpDisplay
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.ConnectionProtocol
 
@@ -101,8 +102,40 @@ internal fun ProtocolPicker(selected: ConnectionProtocol, quick: Boolean = false
 
 @Composable
 internal fun ResolutionPicker(selected: String, onSelect: (String) -> Unit) {
-    ChoiceRow(stringResource(R.string.editor_resolution), selected, listOf("720p", "1080p", "4k"),
-        { if (it == "4k") "4K" else it }, onSelect = onSelect)
+    val display = HpDisplay.parse(selected) ?: checkNotNull(HpDisplay.parse("1080p"))
+    val mode = display.mode
+    var custom by rememberSaveable { mutableStateOf(false) }
+    val choices = listOf("fit", "720p", "1080p", "4k", "custom")
+    ChoiceRow(stringResource(R.string.editor_resolution), if (mode in choices) mode else "custom", choices,
+        { when (it) {
+            "fit" -> stringResource(R.string.hp_fit)
+            "custom" -> stringResource(R.string.hp_custom)
+            "4k" -> "4K"
+            else -> it
+        } }, currentTitle = if (mode !in choices) mode.replace("x"," × ") else null) {
+        if (it == "custom") custom = true
+        else onSelect(HpDisplay.parse("$it@${display.scale}")?.encode() ?: it)
+    }
+    val scales = if (HpDisplay.parse("$mode@2") != null) listOf(1,2) else listOf(1)
+    ChoiceRow(stringResource(R.string.hp_density), display.scale, scales,
+        { if (it == 1) "1×" else "2× HiDPI" }) { onSelect(display.copy(scale = it).encode()) }
+    if (custom) {
+        var w by rememberSaveable { mutableStateOf(display.width.takeIf { it > 0 }?.toString().orEmpty()) }
+        var h by rememberSaveable { mutableStateOf(display.height.takeIf { it > 0 }?.toString().orEmpty()) }
+        val result = HpDisplay.parse("${w}x$h@${display.scale}")
+        AlertDialog(onDismissRequest = { custom = false }, title = { Text(stringResource(R.string.hp_custom)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    OutlinedTextField(w, { w = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.hp_width)) }, keyboardOptions = keyboard, singleLine = true)
+                    OutlinedTextField(h, { h = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.hp_height)) }, keyboardOptions = keyboard, singleLine = true)
+                    Text(if (result == null) stringResource(R.string.hp_limits,3840/display.scale,2160/display.scale)
+                        else "${result.width * result.scale} × ${result.height * result.scale} px")
+                }
+            }, confirmButton = {
+                TextButton(enabled = result != null, onClick = { result?.let { onSelect(it.encode()) }; custom = false }) { Text(stringResource(android.R.string.ok)) }
+            }, dismissButton = { TextButton(onClick = { custom = false }) { Text(stringResource(android.R.string.cancel)) } })
+    }
 }
 
 @Composable

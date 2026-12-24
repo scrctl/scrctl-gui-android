@@ -12,7 +12,7 @@ internal class HpFailure(
     val format: HpHevcFormat? = null,
     val firstDecoder: String? = null,
 ) : Exception() {
-    fun offer1080(size: String) = size == "4k" && stage in setOf(HpStage.Decoder, HpStage.Surface, HpStage.Timeout)
+    fun offer1080(size: String) = size !in listOf("720p","1080p") && stage in setOf(HpStage.Stream, HpStage.Decoder, HpStage.Surface, HpStage.Timeout)
     fun description(context: Context, size: String): String {
         val res = when (stage) {
             HpStage.Tunnel -> R.string.hp_error_tunnel
@@ -29,6 +29,6 @@ internal class HpFailure(
             decoders.takeIf { it.isNotEmpty() },
             code?.let { "0x" + it.toUInt().toString(16) },
         ).joinToString(" · ")
-        return context.getString(res, if (size == "4k") "4K" else size) + if (detail.isEmpty()) "" else "\n$detail"
+        return context.getString(res, if (size.startsWith("fit")) context.getString(R.string.hp_fit) else size.replace("4k","4K")) + if (detail.isEmpty()) "" else "\n$detail"
     }
 }

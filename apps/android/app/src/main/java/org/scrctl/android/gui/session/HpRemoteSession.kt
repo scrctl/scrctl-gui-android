@@ -53,8 +53,35 @@ internal class HpRemoteSession(
         if (current != null) refresh.set(true)
     }
     private var size = target.hpSize
-    private val width get() = when (size) { "4k" -> 3840; "720p" -> 1280; else -> 1920 }
-    private val height get() = width * 9 / 16
+    private var width = 0
+    private var height = 0
+    private var screenSize = 0 to 0
+    private var orientationJob: Job? = null
+    private var portrait = false
+    private var sequence = 0L
+
+    fun screen(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        // adjustResize can make a portrait canvas wider than it is tall.
+        // Ignore that temporary keyboard layout and intermediate rotation sizes.
+        val orientation = context.resources.configuration.orientation
+        if ((orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT && w > h) ||
+            (orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && w < h)) return
+        screenSize = w to h
+        orientationJob?.cancel()
+        val session = current ?: return
+        if (!size.startsWith("fit") || portrait == (w < h)) return
+        orientationJob = scope.launch {
+            delay(350)
+            if (current !== session || !ready) return@launch
+            releaseHeldInput()
+            if (session.submit(byteArrayOf(8, if (w < h) 1 else 0, 0,0,0,0,0,0))) {
+                portrait = w < h
+                ready = false
+                android.util.Log.i("ScrctlHP", "Requested portrait=$portrait")
+            }
+        }
+    }
     private val store = ConnectionStore.shared(context)
     private val keys = HpKeys()
     private var buttons = 0
@@ -125,6 +152,7 @@ internal class HpRemoteSession(
     }
 
     private fun stop() {
+        orientationJob?.cancel()
         retained?.release()
         retained = null
         picker?.cancel()
@@ -143,7 +171,7 @@ internal class HpRemoteSession(
             it.id == target.tunnelId && it.revision == target.hpTunnelRevision && target.protocol.accepts(it.kind)
         }
         if (target.hasInlineTunnel || !privateMacAddress(target.host) || target.port != 5900 ||
-            size !in listOf("720p", "1080p", "4k") || (target.tunnelId != null && tunnel == null)) {
+            HpDisplay.parse(size) == null || (target.tunnelId != null && tunnel == null)) {
             post(SessionEvent.Failed(context.getString(R.string.hp_stale)))
             return
         }
@@ -164,7 +192,18 @@ internal class HpRemoteSession(
                     check((route == null) == (target.tunnelId == null))
                     check(tunnel == null || store.tunnels.value.contains(tunnel))
                     stage = HpStage.Login
-                    val session = HpSession.openVia(target.host, size, target.username, target.hpPassword, route)
+                    val metrics = context.resources.displayMetrics
+                    val display = checkNotNull(HpDisplay.parse(size)).resolve(
+                        screenSize.first.takeIf { it > 0 } ?: metrics.widthPixels,
+                        screenSize.second.takeIf { it > 0 } ?: metrics.heightPixels,
+                    )
+                    width = display.width * display.scale
+                    height = display.height * display.scale
+                    portrait = width < height
+                    val dynamic = display.mode == "fit"
+                    val request = "${display.width}x${display.height}@${display.scale}" + if (dynamic) "d" else ""
+                    android.util.Log.i("ScrctlHP", "Display request $request")
+                    val session = HpSession.openVia(target.host, request, target.username, target.hpPassword, route)
                     refresh.set(false)
                     current = session
                     var reader: Job? = null
@@ -176,11 +215,27 @@ internal class HpRemoteSession(
                             val probe = if (org.scrctl.android.gui.BuildConfig.DEBUG && width == 1920)
                                 HpDecoderProbe(java.io.File(context.cacheDir, "hp-test-software"), textureUpdates)
                             else null
-                            session.renderHp(surface, width, height, refresh, probe) { shown ->
+                            session.renderHp(surface, width, height, refresh, probe, { w, h ->
+                                withContext(Dispatchers.Main.immediate) dimensions@ {
+                                    if (current === session && (w != width || h != height)) {
+                                        if (!dynamic && w in width..width+15 && h in height..height+15) return@dimensions
+                                        if (dynamic && (w < h) != portrait) throw HpFailure(HpStage.Stream)
+                                        if (!dynamic || w != height || h != width) throw HpFailure(HpStage.Stream)
+                                        releaseHeldInput()
+                                        width = w
+                                        height = h
+                                        if (!first) {
+                                            post(SessionEvent.Resized(w,h))
+                                            post(SessionEvent.Frame(++sequence, null, SessionEvent.Viewport(0,0,w,h,1)))
+                                        }
+                                    }
+                                }
+                            }) { shown ->
                                 withContext(Dispatchers.Main.immediate) {
                                     ensureActive()
                                     if (!shown) releaseHeldInput()
                                     ready = shown
+                                    if (shown) screen(screenSize.first, screenSize.second)
                                     if (shown && first) {
                                         first = false
                                         val native = checkNotNull(session.takeServices())
@@ -190,7 +245,7 @@ internal class HpRemoteSession(
                                             services.collectHpServices(native)
                                         }
                                         post(SessionEvent.Connected(width, height, false, true, upload, download))
-                                        post(SessionEvent.Frame(1L, null, SessionEvent.Viewport(0, 0, width, height, 1)))
+                                        post(SessionEvent.Frame(++sequence, null, SessionEvent.Viewport(0, 0, width, height, 1)))
                                     }
                                 }
                             }
@@ -198,7 +253,8 @@ internal class HpRemoteSession(
                         throw HpFailure(HpStage.Closed)
                     } finally {
                         ready = false
-                        retained?.release()
+                        orientationJob?.cancel()
+        retained?.release()
                         retained = null
                         picker?.cancel()
                         picker = null

@@ -36,4 +36,10 @@
     <string name="gesture_controls">控制</string>
     <string name="gesture_pointer">指標速度</string>
     <string name="gesture_scope">適用於本機所有支援的工作階段。指標速度隻影響觸控板移動。</string>
+    <string name="hp_fit">符合本機螢幕</string>
+    <string name="hp_custom">自訂解析度</string>
+    <string name="hp_density">顯示縮放</string>
+    <string name="hp_width">寬度（點）</string>
+    <string name="hp_height">高度（點）</string>
+    <string name="hp_limits">每邊至少 320 點，最大 %1$d × %2$d 點，支援直向。像素數須為偶數。</string>
 </resources>
