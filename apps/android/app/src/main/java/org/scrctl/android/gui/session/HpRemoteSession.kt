@@ -57,6 +57,7 @@ internal class HpRemoteSession(
     private var height = 0
     private var screenSize = 0 to 0
     private var orientationJob: Job? = null
+    private var lastRequested: Pair<Int, Int>? = null
     private var resizingTo: Pair<Int, Int>? = null
     private var sequence = 0L
 
@@ -74,12 +75,17 @@ internal class HpRemoteSession(
         val display = HpDisplay.parse(size)?.resolve(w, h) ?: return
         val x = display.width * display.scale
         val y = display.height * display.scale
-        if (width == x && height == y) return
+        if (lastRequested == (x to y)) return
+        if (width == x && height == y) {
+            lastRequested = x to y
+            return
+        }
         orientationJob = scope.launch {
             delay(350)
             if (current !== session || !ready || resizingTo != null) return@launch
             releaseHeldInput()
             if (session.submit(byteArrayOf(9, 0, (x shr 8).toByte(), x.toByte(), (y shr 8).toByte(), y.toByte(), 0, 0))) {
+                lastRequested = x to y
                 resizingTo = x to y
                 ready = false
             }
@@ -203,6 +209,7 @@ internal class HpRemoteSession(
                     width = display.width * display.scale
                     height = display.height * display.scale
                     resizingTo = null
+                    lastRequested = width to height
                     val dynamic = display.mode == "fit"
                     val request = "${display.width}x${display.height}@${display.scale}" + if (dynamic) "d" else ""
                     android.util.Log.i("ScrctlHP", "Display request $request")
@@ -220,10 +227,14 @@ internal class HpRemoteSession(
                             else null
                             session.renderHp(surface, width, height, refresh, probe, { w, h ->
                                 withContext(Dispatchers.Main.immediate) dimensions@ {
-                                    if (current === session && (w != width || h != height)) {
-                                        if (!dynamic && w in width..width+15 && h in height..height+15) return@dimensions
-                                        if (!dynamic || resizingTo != (w to h)) throw HpFailure(HpStage.Stream)
-                                        resizingTo = null
+                                    if (current !== session) return@dimensions
+                                    // MediaCodec reports the cropped output of this stream.
+                                    // A Mac may keep the old size or substitute another one.
+                                    resizingTo = null
+                                    if (!dynamic && w in width..width+15 && h in height..height+15) return@dimensions
+                                    check(session.submit(byteArrayOf(11, 0, (w shr 8).toByte(), w.toByte(),
+                                        (h shr 8).toByte(), h.toByte(), 0, 0)))
+                                    if (w != width || h != height) {
                                         releaseHeldInput()
                                         width = w
                                         height = h
