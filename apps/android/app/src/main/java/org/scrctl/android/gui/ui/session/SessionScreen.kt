@@ -192,7 +192,6 @@ fun SessionScreen(
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
     val hp = connection.isHp
-    val matchScreen = hp && connection.hpSize.startsWith("fit")
     var pinchStartedAtFit by remember(connection.id) { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     var gestureSettings by rememberGestureSettings()
@@ -1298,7 +1297,7 @@ fun SessionScreen(
             .fillMaxSize()
             .background(SessionBackdrop)
             // Changing the gesture bounds restarts remoteTouchInput. Defer it until release.
-            .then(if (!matchScreen) Modifier else Modifier.pointerInput(viewport) {
+            .pointerInput(viewport) {
                 try {
                     awaitPointerEventScope {
                         while (true) {
@@ -1312,7 +1311,7 @@ fun SessionScreen(
                 } finally {
                     pinchStartedAtFit = null
                 }
-            })
+            }
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val aspect = if (remoteWidth > 0 && remoteHeight > 0) {
@@ -1323,7 +1322,7 @@ fun SessionScreen(
         }
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
-        val reserveToolbar = showControls && !(matchScreen && (pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)))
+        val reserveToolbar = showControls && !(pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON))
         val sideInset = if (reserveToolbar && !keyboardActive && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp))
         } else {
