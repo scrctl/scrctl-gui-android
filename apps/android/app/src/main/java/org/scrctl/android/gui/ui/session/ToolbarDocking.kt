@@ -1,5 +1,8 @@
 package org.scrctl.android.gui.ui.session
 
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.runtime.*
@@ -37,31 +40,59 @@ internal fun restoreAnchor(point: Offset, travel: Offset, threshold: Float): Off
     }
 }
 
+internal fun ToolbarDock.preview(point: Offset, bounds: Offset, radius: Float, margin: Float): ToolbarDock {
+    val horizontal = minOf(point.y, bounds.y - point.y)
+    val vertical = minOf(point.x, bounds.x - point.x)
+    if (minOf(horizontal, vertical) > radius) return this
+    val candidate = nearestDock(point, bounds)
+    if (candidate.vertical != this.vertical && kotlin.math.abs(horizontal - vertical) < margin) return this
+    return candidate
+}
+
+internal val ToolbarDock.vertical get() = this == ToolbarDock.Left || this == ToolbarDock.Right
+
 @Composable
 internal fun Modifier.draggableControl(
-    bounds: IntSize, anchor: Offset, onDrop: (Offset, Offset, Float) -> Unit,
+    bounds: IntSize, anchor: Offset,
+    onPreview: ((Offset?) -> Unit)? = null,
+    onDrop: (Offset, Offset, Float) -> Unit,
 ): Modifier {
     var measured by remember { mutableStateOf(IntSize.Zero) }
-    var drag by remember { mutableStateOf(Offset.Zero) }
+    var finger by remember { mutableStateOf<Offset?>(null) }
     val travel = Offset((bounds.width - measured.width).coerceAtLeast(0).toFloat(),
         (bounds.height - measured.height).coerceAtLeast(0).toFloat())
+    val half = Offset(measured.width / 2f, measured.height / 2f)
     val origin = Offset(travel.x * anchor.x, travel.y * anchor.y)
+    val target = finger?.let { it - half } ?: origin
+    val animated by animateOffsetAsState(target,
+        animationSpec = if (finger == null) tween(220) else snap(), label = "Dock control")
+    val currentOrigin by rememberUpdatedState(origin)
+    val currentTravel by rememberUpdatedState(travel)
+    val currentHalf by rememberUpdatedState(half)
+    val preview by rememberUpdatedState(onPreview)
     val drop by rememberUpdatedState(onDrop)
     return absoluteOffset {
-        IntOffset((origin.x + drag.x).coerceIn(0f, travel.x).roundToInt(),
-            (origin.y + drag.y).coerceIn(0f, travel.y).roundToInt())
-    }.onSizeChanged { measured = it }.pointerInput(bounds, anchor, measured) {
+        val offset = if (finger == null) animated else target
+        IntOffset(offset.x.coerceIn(0f, travel.x).roundToInt(), offset.y.coerceIn(0f, travel.y).roundToInt())
+    }.onSizeChanged { measured = it }.pointerInput(bounds) {
+        fun reset() {
+            finger = null
+            preview?.invoke(null)
+        }
         try {
             detectDragGestures(
-                onDragCancel = { drag = Offset.Zero },
+                onDragStart = { finger = currentOrigin + it },
+                onDragCancel = { reset() },
                 onDragEnd = {
-                    drop(origin + drag, travel, 36.dp.toPx())
-                    drag = Offset.Zero
+                    finger?.let { drop(it - currentHalf, currentTravel, 36.dp.toPx()) }
+                    reset()
                 },
             ) { change, delta ->
                 change.consume()
-                drag += delta
+                val point = (finger ?: currentOrigin + currentHalf) + delta
+                finger = point
+                preview?.invoke(point)
             }
-        } finally { drag = Offset.Zero }
+        } finally { reset() }
     }
 }

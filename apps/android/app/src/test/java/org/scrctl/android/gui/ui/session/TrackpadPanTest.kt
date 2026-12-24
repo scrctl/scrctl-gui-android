@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.ui.session
 
+import org.scrctl.android.gui.data.ToolbarDock
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -16,6 +17,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackpadPanTest {
+    @Test fun dockPreviewKeepsOrientationNearCornerAndInCenter() {
+        val bounds = Offset(300f, 600f)
+        assertEquals(ToolbarDock.Left, ToolbarDock.Bottom.preview(Offset(20f, 200f), bounds, 88f, 16f))
+        assertEquals(ToolbarDock.Left, ToolbarDock.Left.preview(Offset(15f, 12f), bounds, 88f, 16f))
+        assertEquals(ToolbarDock.Top, ToolbarDock.Left.preview(Offset(120f, 12f), bounds, 88f, 16f))
+        assertEquals(ToolbarDock.Top, ToolbarDock.Top.preview(Offset(125f, 300f), bounds, 88f, 16f))
+    }
+
     @Test fun restoreButtonSnapsToAnyEdgeAndNearbyCorners() {
         val bounds = Offset(300f, 600f)
         assertEquals(Offset(0f, .25f), restoreAnchor(Offset(12f, 150f), bounds, 36f))

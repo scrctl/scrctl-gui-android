@@ -70,6 +70,7 @@ import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.ui.common.label
 
 private val ActionSize = 48.dp
+internal val ToolbarThickness = ActionSize + 8.dp + 16.dp
 
 // A partially visible icon is not an action slot. Reserve a full slot for
 // overflow whenever any of the available actions would otherwise be clipped.
@@ -480,10 +481,12 @@ private fun SessionToolbarBar(
                     }
                 }
             }
-            if (vertical) {
-                Column(Modifier.padding(edgePadding)) { buttons() }
-            } else {
-                Row(Modifier.padding(edgePadding)) { buttons() }
+            androidx.compose.animation.AnimatedContent(
+                targetState = vertical, label = "Toolbar orientation",
+                contentAlignment = Alignment.Center,
+            ) { rail ->
+                if (rail) Column(Modifier.padding(edgePadding)) { buttons() }
+                else Row(Modifier.padding(edgePadding)) { buttons() }
             }
         }
     }

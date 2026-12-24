@@ -299,8 +299,7 @@ fun SessionScreen(
     var isExiting by remember { mutableStateOf(false) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
     var keyboardBarHeight by remember { mutableIntStateOf(0) }
-    var bottomBarHeight by remember { mutableIntStateOf(0) }
-    var toolbarWidth by remember { mutableIntStateOf(0) }
+    var previewDock by remember { mutableStateOf<ToolbarDock?>(null) }
     var hpLocalIME by remember(session) { mutableStateOf(false) }
     var keyboardActive by remember { mutableStateOf(false) }
     val held = remember(session) { HeldModifiers(session::sendKey) }
@@ -1344,14 +1343,14 @@ fun SessionScreen(
             16f / 9f
         }
         val density = LocalDensity.current
-        val verticalToolbar = dock == ToolbarDock.Left || dock == ToolbarDock.Right
+        val verticalToolbar = dock.vertical
         val controlBounds = IntSize(constraints.maxWidth, constraints.maxHeight)
         val reserveToolbar = showControls
         val referenceSide = if (reserveToolbar && verticalToolbar) {
-            with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
+            ToolbarThickness.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
         } else 0.dp
         val referenceBottom = if (reserveToolbar && !verticalToolbar) {
-            with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
+            ToolbarThickness.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
         } else 0.dp
         val imeOverlap = (WindowInsets.ime.getBottom(density) - canvasInsets.getBottom(density)).coerceAtLeast(0)
         val typing = keyboardActive || imeOverlap > 0
@@ -1687,7 +1686,7 @@ fun SessionScreen(
                 scrollSettings = gestureSettings,
                 onScrollSettings = { gestureSettings = it },
                 onPointerModeSelected = selectPointerMode,
-                vertical = verticalToolbar,
+                vertical = (previewDock ?: dock).vertical,
                 // A pending request disables the menu only. Keep its response handler active.
                 resolutionBlock = resizeBlock ?: if (resolution.busy) R.string.resolution_busy else null,
                 onResolution = { resolution.visible = true },
@@ -1800,12 +1799,17 @@ fun SessionScreen(
                         ToolbarDock.Bottom -> Offset(.5f, 1f)
                         ToolbarDock.Left -> Offset(0f, .5f)
                         ToolbarDock.Right -> Offset(1f, .5f)
+                    }, onPreview = { point ->
+                        val bounds = Offset(controlBounds.width.toFloat(), controlBounds.height.toFloat())
+                        previewDock = point?.let {
+                            with(density) { (previewDock ?: dock).preview(it, bounds, 88.dp.toPx(), 16.dp.toPx()) }
+                        }
                     }) { point, travel, _ ->
                         val bounds = Offset(controlBounds.width.toFloat(), controlBounds.height.toFloat())
-                        settings.setToolbarDock(nearestDock(point + (bounds - travel) / 2f, bounds))
-                    }
-                    .onSizeChanged {
-                        if (verticalToolbar) toolbarWidth = it.width else bottomBarHeight = it.height
+                        val end = point + (bounds - travel) / 2f
+                        val nearest = nearestDock(end, bounds)
+                        val edge = minOf(end.x, end.y, bounds.x - end.x, bounds.y - end.y)
+                        settings.setToolbarDock(if (edge <= with(density) { 88.dp.toPx() }) previewDock ?: nearest else nearest)
                     }
                     .padding(8.dp)
                     .touchBarrier(),
