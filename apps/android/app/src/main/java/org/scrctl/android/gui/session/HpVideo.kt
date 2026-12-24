@@ -62,11 +62,15 @@ internal suspend fun HpSession.renderHp(surface: Surface, width: Int, height: In
     check(height == HpDesktop.HEIGHT)
     Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { thread ->
         withContext(thread) {
+            var stream: HpEvent.Ready = start
             suspend fun tiled(name: String?) {
-                HpCompositor().use { gpu ->
-                    val input = composeFrame { gpu.setup(surface) }
-                    decodeHp(input, width, HpDesktop.ROWS, gpu, start, name, refresh, null, dimensions, visible)
-                    throw HpFailure(HpStage.Stream)
+                while (true) {
+                    stream = HpCompositor().use { gpu ->
+                        val input = composeFrame { gpu.setup(surface) }
+                        decodeHp(input, width, HpDesktop.ROWS, gpu, stream, name, refresh, null, dimensions, visible)
+                    }
+                    if (!stream.tiled) throw HpFailure(HpStage.Stream)
+                    visible(false)
                 }
             }
             try {
@@ -237,7 +241,8 @@ private suspend fun HpSession.decodeHp(surface: Surface, width: Int, height: Int
             if (refresh.getAndSet(false)) {
                 lane.lost()
                 resetIfLost()
-                recovery.force()
+                if (!submit(byteArrayOf(10, 0, 0, 0, 0, 0, 0, 0))) throw HpFailure(HpStage.Closed)
+                recovery.refreshSent(SystemClock.elapsedRealtime())
                 android.util.Log.i("ScrctlHP", "Manual picture refresh")
             }
             val poll = SystemClock.elapsedRealtime() < pollingUntil

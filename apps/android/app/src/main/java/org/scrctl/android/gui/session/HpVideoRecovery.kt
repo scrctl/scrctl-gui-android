@@ -43,31 +43,31 @@ internal class HpVideoRecovery {
     private var due = 0L
     private var attempts = 0
     private var traffic = false
-    private var manual = false
 
-    fun force() { manual = true }
+    // Core already requested a key frame for the explicit refresh.
+    fun refreshSent(now: Long) {
+        waitingSince = now
+        traffic = false
+        attempts = 1
+        due = now + 500
+    }
 
     fun feedback(now: Long, incomplete: Boolean, lost: Boolean, video: Boolean, send: () -> Boolean) {
         if (!incomplete) {
             waitingSince = null
             attempts = 0
-            manual = false
             traffic = false
             return
         }
         val since = waitingSince ?: now.also { waitingSince = it }
         traffic = traffic || video
-        if (!manual) {
-            if (now < due) return
-            if (attempts == 0 && !lost && now - since < 1000) return
-            if (attempts > 0 && (!traffic || attempts >= 5)) return
-        }
+        if (now < due) return
+        if (attempts == 0 && !lost && now - since < 1000) return
+        if (attempts > 0 && (!traffic || attempts >= 5)) return
         if (!send()) {
             due = now + 75
-            manual = false
             return
         }
-        manual = false
         traffic = false
         due = now + (500L shl attempts.coerceAtMost(3))
         attempts++

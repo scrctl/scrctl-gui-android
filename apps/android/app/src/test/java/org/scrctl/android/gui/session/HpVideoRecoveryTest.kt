@@ -60,9 +60,11 @@ class HpVideoRecoveryTest {
         tick(15000, incomplete = false)
         tick(30000, incomplete = false)
         assertEquals(5, requests)
-        r.force()
+        r.refreshSent(30001)
         tick(30001, lost = true)
         tick(38000, lost = true)
+        assertEquals(5, requests)
+        tick(38001, lost = true, video = true)
         assertEquals(6, requests)
     }
 
