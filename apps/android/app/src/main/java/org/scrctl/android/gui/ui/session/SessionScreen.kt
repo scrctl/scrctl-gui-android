@@ -41,6 +41,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
@@ -543,10 +546,14 @@ fun SessionScreen(
     }
 
     SessionSystemBars(isFullscreen)
+    // Extend under the gesture handle, but never behind navigation buttons.
+    val fittedInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.tappableElement)
     if (session is HpRemoteSession && connection.hpSize.startsWith("fit")) {
         // Measure outside the canvas. Neither Scrctl chrome nor the IME changes the desktop.
         val window = LocalWindowInfo.current.containerSize
-        val system = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        val system = fittedInsets
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val w = window.width - system.getLeft(density, direction) - system.getRight(density, direction)
@@ -1296,7 +1303,7 @@ fun SessionScreen(
 
     // At fit, controls and the IME overlay the desktop. Keep device cutouts clear.
     val atFit = pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)
-    val canvasInsets = if (atFit) WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val canvasInsets = if (atFit) fittedInsets
         else WindowInsets.safeDrawing
     val reservedFraction by animateFloatAsState(
         targetValue = if (atFit) 0f else 1f,
@@ -1760,6 +1767,7 @@ fun SessionScreen(
                 onDisconnect = requestExit,
                 modifier = Modifier
                     .align(if (verticalToolbar) AbsoluteAlignment.CenterRight else Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.systemBars)
                     .onSizeChanged {
                         if (verticalToolbar) toolbarWidth = it.width else bottomBarHeight = it.height
                     }
