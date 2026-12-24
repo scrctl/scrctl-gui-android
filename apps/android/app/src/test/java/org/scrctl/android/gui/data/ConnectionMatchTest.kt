@@ -5,6 +5,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConnectionMatchTest {
+    @Test fun newMacMatchesDevice() {
+        val hp = Connection(name = "Mac", host = "mac.local", protocol = ConnectionProtocol.MacHighPerformance)
+        assertEquals("fit", hp.hpSize)
+    }
+
     @Test fun duplicateKeepsRouteAndClearsCredentials() {
         val source = Connection(name = "Mac", host = "mac.local", username = "alice",
             protocol = ConnectionProtocol.MacHighPerformance, hpSize = "4k",

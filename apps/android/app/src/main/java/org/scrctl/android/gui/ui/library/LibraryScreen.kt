@@ -904,7 +904,7 @@ private fun QuickConnectDialog(
     var visitedMac by rememberSaveable { mutableStateOf(false) }
     var editedVnc by rememberSaveable { mutableStateOf(false) }
     var hp by rememberSaveable { mutableStateOf(false) }
-    var hpSize by rememberSaveable { mutableStateOf("1080p") }
+    var hpSize by rememberSaveable { mutableStateOf("fit") }
     var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
     val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
     val tunnel = tunnels.singleOrNull { it.id == tunnelId && ConnectionProtocol.MacHighPerformance.accepts(it.kind) }
