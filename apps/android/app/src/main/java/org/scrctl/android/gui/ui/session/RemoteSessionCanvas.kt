@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,30 +68,51 @@ internal fun BoxScope.RemoteSessionCanvas(
     var hardwareActive = false
     val renderer = hp ?: vulkan
     if (renderer != null) {
-        val desktop = Size(bandSizePx.width * viewport.zoom, bandSizePx.height * viewport.zoom)
-        val origin = Offset(canvasSize.width / 2f, canvasSize.height / 2f) +
-            viewport.pan * viewport.zoom - Offset(desktop.width / 2, desktop.height / 2)
         val crop = live?.viewport ?: SessionEvent.Viewport(0, 0, 0, 0, 1)
-        val scaleX = desktop.width / remoteWidth.coerceAtLeast(1)
-        val scaleY = desktop.height / remoteHeight.coerceAtLeast(1)
-        val destination = Rect(
-            left = origin.x + crop.x * scaleX,
-            top = origin.y + crop.y * scaleY,
-            right = origin.x + (crop.x + crop.width) * scaleX,
-            bottom = origin.y + (crop.y + crop.height) * scaleY,
-        )
+        fun destination(size: Size): Rect {
+            val zoom = viewport.zoom
+            val desktop = Size(bandSizePx.width * zoom, bandSizePx.height * zoom)
+            val origin = Offset((size.width - desktop.width) / 2f, (size.height - desktop.height) / 2f) +
+                viewport.pan * zoom
+            val sx = desktop.width / remoteWidth.coerceAtLeast(1)
+            val sy = desktop.height / remoteHeight.coerceAtLeast(1)
+            return Rect(
+                origin.x + crop.x * sx, origin.y + crop.y * sy,
+                origin.x + (crop.x + crop.width) * sx, origin.y + (crop.y + crop.height) * sy,
+            )
+        }
         val cornerRadius = CornerRadius(with(LocalDensity.current) { 16.dp.toPx() })
-        val desktopShape = GenericShape { _, _ ->
+        val desktopShape = GenericShape { size, _ ->
+            val desktop = Size(bandSizePx.width * viewport.zoom, bandSizePx.height * viewport.zoom)
+            val origin = Offset((size.width - desktop.width) / 2f, (size.height - desktop.height) / 2f) +
+                viewport.pan * viewport.zoom
             addRoundRect(RoundRect(
                 left = origin.x, top = origin.y,
                 right = origin.x + desktop.width, bottom = origin.y + desktop.height,
                 cornerRadius = cornerRadius,
             ))
         }
-        val textureModifier = Modifier.fillMaxSize()
+        val full = Modifier.fillMaxSize()
+        val clipped = if (zoomed) full else full.clip(desktopShape)
+        // Move the entire Vulkan layer at display cadence, including when the
+        // server sends no new pixels. Keep the outer desktop clip stationary.
+        val textureModifier = if (vulkan == null) clipped else clipped.graphicsLayer {
+            val target = destination(size)
+            transformOrigin = TransformOrigin(0f, 0f)
+            translationX = target.left
+            translationY = target.top
+            scaleX = target.width / size.width.coerceAtLeast(1f)
+            scaleY = target.height / size.height.coerceAtLeast(1f)
+        }
+        val bounds = Size(canvasSize.width.toFloat(), canvasSize.height.toFloat())
         val ready = SessionTexture(
-            renderer, if (live == null) Rect.Zero else destination,
-            if (zoomed) textureModifier else textureModifier.clip(desktopShape),
+            renderer,
+            when {
+                live == null -> Rect.Zero
+                vulkan != null -> Rect(Offset.Zero, bounds)
+                else -> destination(bounds)
+            },
+            textureModifier,
         )
         hardwareActive = ready && (hp != null || hardwareViewport == live?.viewport)
     }
