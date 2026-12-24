@@ -16,6 +16,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackpadPanTest {
+    @Test fun keyboardCropsTheOriginalBandAtFitAndAtDoubleZoom() {
+        val band = IntSize(1000, 2000)
+        val visible = IntSize(1000, 800)
+        val pointer = Offset(.75f, .75f)
+        assertEquals(Offset(0f, -500f), trackpadPan(pointer, 1f, band, visible))
+        assertEquals(Offset(-250f, -500f), trackpadPan(pointer, 2f, band, visible))
+        assertEquals(Offset(0f, -600f), trackpadPan(Offset(.5f, 1f), 1f, band, visible))
+        assertEquals(Offset.Zero, trackpadPan(pointer, 1f, band, band))
+    }
+
     @Test
     fun parallelTrackpadMovementToleratesFingerSpacingDrift() {
         assertFalse(trackpadPinchDominates(Offset(0f, -40f), Offset(50f, 0f), Offset(70f, 8f), 8f))

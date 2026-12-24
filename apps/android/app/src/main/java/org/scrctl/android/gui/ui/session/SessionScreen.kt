@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -294,6 +295,7 @@ fun SessionScreen(
     }
     var isExiting by remember { mutableStateOf(false) }
     var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    var keyboardBarHeight by remember { mutableIntStateOf(0) }
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     var toolbarWidth by remember { mutableIntStateOf(0) }
     var hpLocalIME by remember(session) { mutableStateOf(false) }
@@ -1301,10 +1303,10 @@ fun SessionScreen(
         }
     }
 
-    // At fit, controls and the IME overlay the desktop. Keep device cutouts clear.
+    // Fit against stable system bounds. The IME only changes the visible crop.
     val atFit = pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)
     val canvasInsets = if (atFit) fittedInsets
-        else WindowInsets.safeDrawing
+        else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val reservedFraction by animateFloatAsState(
         targetValue = if (atFit) 0f else 1f,
         animationSpec = tween(200),
@@ -1341,22 +1343,26 @@ fun SessionScreen(
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
         val reserveToolbar = showControls
-        val sideInset = if (reserveToolbar && !keyboardActive && verticalToolbar) {
+        val referenceSide = if (reserveToolbar && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
-        } else {
-            0.dp
-        }
-        val bottomInset = if (keyboardActive || (reserveToolbar && !verticalToolbar)) {
+        } else 0.dp
+        val referenceBottom = if (reserveToolbar && !verticalToolbar) {
             with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
-        } else {
-            0.dp
-        }
+        } else 0.dp
+        val imeOverlap = (WindowInsets.ime.getBottom(density) - canvasInsets.getBottom(density)).coerceAtLeast(0)
+        val typing = keyboardActive || imeOverlap > 0
+        val sideInset = if (typing) 0.dp else referenceSide
+        val bottomInset = if (typing) {
+            val bar = if (keyboardActive) keyboardBarHeight else 0
+            with(density) { (imeOverlap + bar).toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
+        } else referenceBottom
         val canvasHeight = maxHeight - bottomInset
         val availableWidth = maxWidth - sideInset
-        val fitWidth = min(availableWidth.value, canvasHeight.value * aspect)
-        // One fitted canvas is the basis for gestures and all three zoom actions.
+        val referenceWidth = (maxWidth - referenceSide).value
+        val referenceHeight = (maxHeight - referenceBottom).value
+        val fitWidth = min(referenceWidth, referenceHeight * aspect)
         val canvasWidth = fitWidth.dp
-        val fillWidth = max(availableWidth.value, canvasHeight.value * aspect)
+        val fillWidth = max(referenceWidth, referenceHeight * aspect)
         val fillZoom = if (fitWidth > 0f) fillWidth / fitWidth else 1f
         val (minimumZoom, actualSizeZoom, zoomLimit) = sessionZoomBounds(
             fitWidth, fitWidth, remoteWidth, connection.remoteScalePercent,
@@ -1414,10 +1420,18 @@ fun SessionScreen(
             if (centeredTrackpad) viewport.startRecentering(bandSizePx, screenSizePx) else pan = Offset.Zero
         }
 
-        LaunchedEffect(bandSizePx, screenSizePx, centeredTrackpad, minimumZoom, maximumZoom, remoteWidth, remoteHeight) {
+        // Direct touch only moves once when the visible area changes. Hybrid
+        // also follows subsequent pointer moves without changing tap semantics.
+        val followPosition = if (typing && pointerMode == SessionPointerMode.Hybrid) cursorPosition else null
+        LaunchedEffect(typing, followPosition, bandSizePx, screenSizePx, centeredTrackpad, minimumZoom, maximumZoom, remoteWidth, remoteHeight) {
             viewport.stopRecentering()
             zoom = zoom.coerceIn(minimumZoom, maximumZoom)
-            if (centeredTrackpad) {
+            if (typing && !observing && remoteWidth > 0 && remoteHeight > 0) {
+                val (x, y) = pointerMemory.resolve(remoteWidth, remoteHeight)
+                val pointer = if (centeredTrackpad) trackpadPosition
+                    else Offset(x.toFloat() / remoteWidth, y.toFloat() / remoteHeight)
+                pan = trackpadPan(pointer, zoom, bandSizePx, screenSizePx)
+            } else if (centeredTrackpad) {
                 viewport.startRecentering(bandSizePx, screenSizePx)
             } else {
                 pan = if (zoom <= minimumZoom * ZOOM_ACTIVE_EPSILON) Offset.Zero
@@ -1632,7 +1646,7 @@ fun SessionScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .onSizeChanged { bottomBarHeight = it.height }
+                    .onSizeChanged { keyboardBarHeight = it.height }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
         } else if (showControls) {
