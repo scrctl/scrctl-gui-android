@@ -10,9 +10,9 @@ internal data class HpDisplay(val mode: String, val scale: Int, val width: Int, 
         // Allow oversampling on lower-density phones while bounding video size.
         val short = minOf(w, h).coerceAtLeast(1)
         val long = maxOf(w, h).coerceAtLeast(1)
-        val limit = if (scale == 2) 3840.0 else 2160.0
-        val ratio = minOf(maxOf(1.0, 720.0 * scale / short), limit / long, 1920.0 / short)
-        fun points(px: Int) = ((px * ratio).toInt() / 16 * 16 / scale).coerceAtLeast(320)
+        val limit = if (scale == 2) 2560.0 else 2160.0
+        val ratio = minOf(maxOf(1.0, 720.0 * scale / short), limit / long, kotlin.math.sqrt(3145728.0 / short / long))
+        fun points(px: Int) = ((px * ratio).toInt() / 16 * 16 / scale).coerceAtLeast(600)
         return HpDisplay(mode, scale, points(w), points(h))
     }
 

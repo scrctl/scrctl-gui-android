@@ -189,6 +189,7 @@ fun SessionScreen(
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
     val hp = connection.isHp
+    val matchScreen = hp && connection.hpSize.startsWith("fit")
     val context = LocalContext.current
     var gestureSettings by rememberGestureSettings()
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
@@ -1280,7 +1281,7 @@ fun SessionScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(SessionBackdrop)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .then(if (matchScreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
     ) {
         val aspect = if (remoteWidth > 0 && remoteHeight > 0) {
             remoteWidth.toFloat() / remoteHeight.toFloat()
@@ -1290,12 +1291,12 @@ fun SessionScreen(
         }
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
-        val sideInset = if (showControls && !keyboardActive && verticalToolbar) {
+        val sideInset = if (!matchScreen && showControls && !keyboardActive && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp
         }
-        val bottomInset = if (keyboardActive || (showControls && !verticalToolbar)) {
+        val bottomInset = if (keyboardActive || (!matchScreen && showControls && !verticalToolbar)) {
             with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp

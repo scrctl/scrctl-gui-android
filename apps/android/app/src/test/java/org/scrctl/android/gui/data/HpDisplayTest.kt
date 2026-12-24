@@ -14,8 +14,8 @@ class HpDisplayTest {
 
     @Test fun narrowPhoneKeepsUsableLogicalWidth() {
         val display = checkNotNull(HpDisplay.parse("fit@2")).resolve(1080, 2304)
-        assertEquals(720, display.width)
-        assertEquals(1536, display.height)
+        assertEquals(600, display.width)
+        assertEquals(1280, display.height)
     }
 
     @Test fun rotationKeepsScaleAndAlignedVideo() {
@@ -26,7 +26,7 @@ class HpDisplayTest {
             assertEquals(portrait.width, landscape.height)
             assertEquals(portrait.height, landscape.width)
             assertEquals(0, portrait.width * scale % 16)
-            assertEquals(if (scale == 2) 3072 else 2160, portrait.height * scale)
+            assertEquals(if (scale == 2) 2560 else 2160, portrait.height * scale)
         }
     }
 }
