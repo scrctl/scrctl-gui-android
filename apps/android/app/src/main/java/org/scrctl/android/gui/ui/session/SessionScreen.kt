@@ -1292,6 +1292,10 @@ fun SessionScreen(
         }
     }
 
+    // At fit, controls and the IME overlay the desktop. Keep device cutouts clear.
+    val atFit = pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)
+    val canvasInsets = if (atFit) WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        else WindowInsets.safeDrawing
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -1312,7 +1316,7 @@ fun SessionScreen(
                     pinchStartedAtFit = null
                 }
             }
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(canvasInsets),
     ) {
         val aspect = if (remoteWidth > 0 && remoteHeight > 0) {
             remoteWidth.toFloat() / remoteHeight.toFloat()
@@ -1322,13 +1326,13 @@ fun SessionScreen(
         }
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
-        val reserveToolbar = showControls && !(pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON))
+        val reserveToolbar = showControls && !atFit
         val sideInset = if (reserveToolbar && !keyboardActive && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp
         }
-        val bottomInset = if (keyboardActive || (reserveToolbar && !verticalToolbar)) {
+        val bottomInset = if ((keyboardActive && !atFit) || (reserveToolbar && !verticalToolbar)) {
             with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp
@@ -1344,7 +1348,7 @@ fun SessionScreen(
             fitWidth, fitWidth, remoteWidth, connection.remoteScalePercent,
         )
         val maximumZoom = max(zoomLimit, fillZoom)
-        val safeDrawing = WindowInsets.safeDrawing
+        val safeDrawing = canvasInsets
         val layoutDirection = LocalLayoutDirection.current
 
         // Keep a local crop around the visible region, and ask for a
@@ -1613,8 +1617,8 @@ fun SessionScreen(
                 onHideKeyboard = { keyboardActive = false },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .onSizeChanged { bottomBarHeight = it.height }
                     .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .onSizeChanged { bottomBarHeight = it.height }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
         } else if (showControls) {
