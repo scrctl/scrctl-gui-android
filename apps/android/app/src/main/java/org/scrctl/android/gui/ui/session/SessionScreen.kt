@@ -1,5 +1,7 @@
 package org.scrctl.android.gui.ui.session
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.semantics
@@ -1296,6 +1298,11 @@ fun SessionScreen(
     val atFit = pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)
     val canvasInsets = if (atFit) WindowInsets.systemBars.union(WindowInsets.displayCutout)
         else WindowInsets.safeDrawing
+    val reservedFraction by animateFloatAsState(
+        targetValue = if (atFit) 0f else 1f,
+        animationSpec = tween(200),
+        label = "Canvas toolbar clearance",
+    )
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -1326,14 +1333,14 @@ fun SessionScreen(
         }
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
-        val reserveToolbar = showControls && !atFit
+        val reserveToolbar = showControls
         val sideInset = if (reserveToolbar && !keyboardActive && verticalToolbar) {
-            with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp))
+            with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
         } else {
             0.dp
         }
-        val bottomInset = if ((keyboardActive && !atFit) || (reserveToolbar && !verticalToolbar)) {
-            with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
+        val bottomInset = if (keyboardActive || (reserveToolbar && !verticalToolbar)) {
+            with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
         } else {
             0.dp
         }
