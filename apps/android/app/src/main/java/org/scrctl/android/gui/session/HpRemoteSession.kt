@@ -57,7 +57,7 @@ internal class HpRemoteSession(
     private var height = 0
     private var screenSize = 0 to 0
     private var orientationJob: Job? = null
-    private var portrait = false
+    private var resizingTo: Pair<Int, Int>? = null
     private var sequence = 0L
 
     fun screen(w: Int, h: Int) {
@@ -70,15 +70,18 @@ internal class HpRemoteSession(
         screenSize = w to h
         orientationJob?.cancel()
         val session = current ?: return
-        if (!size.startsWith("fit") || portrait == (w < h)) return
+        if (!ready || resizingTo != null || !size.startsWith("fit")) return
+        val display = HpDisplay.parse(size)?.resolve(w, h) ?: return
+        val x = display.width * display.scale
+        val y = display.height * display.scale
+        if (width == x && height == y) return
         orientationJob = scope.launch {
             delay(350)
-            if (current !== session || !ready) return@launch
+            if (current !== session || !ready || resizingTo != null) return@launch
             releaseHeldInput()
-            if (session.submit(byteArrayOf(8, if (w < h) 1 else 0, 0,0,0,0,0,0))) {
-                portrait = w < h
+            if (session.submit(byteArrayOf(9, 0, (x shr 8).toByte(), x.toByte(), (y shr 8).toByte(), y.toByte(), 0, 0))) {
+                resizingTo = x to y
                 ready = false
-                android.util.Log.i("ScrctlHP", "Requested portrait=$portrait")
             }
         }
     }
@@ -199,7 +202,7 @@ internal class HpRemoteSession(
                     )
                     width = display.width * display.scale
                     height = display.height * display.scale
-                    portrait = width < height
+                    resizingTo = null
                     val dynamic = display.mode == "fit"
                     val request = "${display.width}x${display.height}@${display.scale}" + if (dynamic) "d" else ""
                     android.util.Log.i("ScrctlHP", "Display request $request")
@@ -219,8 +222,8 @@ internal class HpRemoteSession(
                                 withContext(Dispatchers.Main.immediate) dimensions@ {
                                     if (current === session && (w != width || h != height)) {
                                         if (!dynamic && w in width..width+15 && h in height..height+15) return@dimensions
-                                        if (dynamic && (w < h) != portrait) throw HpFailure(HpStage.Stream)
-                                        if (!dynamic || w != height || h != width) throw HpFailure(HpStage.Stream)
+                                        if (!dynamic || resizingTo != (w to h)) throw HpFailure(HpStage.Stream)
+                                        resizingTo = null
                                         releaseHeldInput()
                                         width = w
                                         height = h
@@ -234,8 +237,9 @@ internal class HpRemoteSession(
                                 withContext(Dispatchers.Main.immediate) {
                                     ensureActive()
                                     if (!shown) releaseHeldInput()
-                                    ready = shown
-                                    if (shown) screen(screenSize.first, screenSize.second)
+                                    val becameReady = shown && !ready && resizingTo == null
+                                    ready = shown && resizingTo == null
+                                    if (becameReady) screen(screenSize.first, screenSize.second)
                                     if (shown && first) {
                                         first = false
                                         val native = checkNotNull(session.takeServices())

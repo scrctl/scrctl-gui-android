@@ -38,6 +38,9 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -189,7 +192,6 @@ fun SessionScreen(
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
     val hp = connection.isHp
-    val matchScreen = hp && connection.hpSize.startsWith("fit")
     val context = LocalContext.current
     var gestureSettings by rememberGestureSettings()
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
@@ -538,6 +540,18 @@ fun SessionScreen(
     }
 
     SessionSystemBars(isFullscreen)
+    if (session is HpRemoteSession && connection.hpSize.startsWith("fit")) {
+        // Measure outside the canvas. Neither Scrctl chrome nor the IME changes the desktop.
+        val window = LocalWindowInfo.current.containerSize
+        val system = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val w = window.width - system.getLeft(density, direction) - system.getRight(density, direction)
+        val h = window.height - system.getTop(density) - system.getBottom(density)
+        LaunchedEffect(session, w, h, imeVisible) {
+            if (!imeVisible) session.screen(w, h)
+        }
+    }
 
     fun resetDisplayPointer() {
         viewport.stopRecentering()
@@ -1281,7 +1295,7 @@ fun SessionScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(SessionBackdrop)
-            .then(if (matchScreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val aspect = if (remoteWidth > 0 && remoteHeight > 0) {
             remoteWidth.toFloat() / remoteHeight.toFloat()
@@ -1291,12 +1305,12 @@ fun SessionScreen(
         }
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
-        val sideInset = if (!matchScreen && showControls && !keyboardActive && verticalToolbar) {
+        val sideInset = if (showControls && !keyboardActive && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp
         }
-        val bottomInset = if (keyboardActive || (!matchScreen && showControls && !verticalToolbar)) {
+        val bottomInset = if (keyboardActive || (showControls && !verticalToolbar)) {
             with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp

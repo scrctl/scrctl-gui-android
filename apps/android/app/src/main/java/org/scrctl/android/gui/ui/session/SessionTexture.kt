@@ -40,7 +40,6 @@ internal fun SessionTexture(
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                         override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-                            (session as? org.scrctl.android.gui.session.HpRemoteSession)?.screen(width, height)
                             receivedBuffer = false
                             if (session is org.scrctl.android.gui.session.HpRemoteSession &&
                                 session.restoreAfterPicker(this@apply)) return
@@ -48,7 +47,6 @@ internal fun SessionTexture(
                         }
 
                         override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
-                            (session as? org.scrctl.android.gui.session.HpRemoteSession)?.screen(width, height)
                             // The decoder owns its buffer dimensions through view resizes.
                             if (session !is UniFfiRemoteSession) return
                             receivedBuffer = false
