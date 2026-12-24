@@ -192,6 +192,8 @@ fun SessionScreen(
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
     val hp = connection.isHp
+    val matchScreen = hp && connection.hpSize.startsWith("fit")
+    var pinchStartedAtFit by remember(connection.id) { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     var gestureSettings by rememberGestureSettings()
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
@@ -1295,6 +1297,22 @@ fun SessionScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(SessionBackdrop)
+            // Changing the gesture bounds restarts remoteTouchInput. Defer it until release.
+            .then(if (!matchScreen) Modifier else Modifier.pointerInput(viewport) {
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            if (event.changes.none { it.pressed }) pinchStartedAtFit = null
+                            else if (pinchStartedAtFit == null && event.changes.count { it.pressed } >= 2) {
+                                pinchStartedAtFit = viewport.zoom <= ZOOM_ACTIVE_EPSILON
+                            }
+                        }
+                    }
+                } finally {
+                    pinchStartedAtFit = null
+                }
+            })
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val aspect = if (remoteWidth > 0 && remoteHeight > 0) {
@@ -1305,12 +1323,13 @@ fun SessionScreen(
         }
         val density = LocalDensity.current
         val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
-        val sideInset = if (showControls && !keyboardActive && verticalToolbar) {
+        val reserveToolbar = showControls && !(matchScreen && (pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)))
+        val sideInset = if (reserveToolbar && !keyboardActive && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp
         }
-        val bottomInset = if (keyboardActive || (showControls && !verticalToolbar)) {
+        val bottomInset = if (keyboardActive || (reserveToolbar && !verticalToolbar)) {
             with(density) { bottomBarHeight.toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
         } else {
             0.dp
