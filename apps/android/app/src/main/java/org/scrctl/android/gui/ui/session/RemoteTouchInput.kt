@@ -170,7 +170,6 @@ internal fun Modifier.remoteTouchInput(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val startedOnImage = trackpadMode || isInsideContent(down.position)
-        var movedInLetterbox = false
         val previousTap = taps.pending
         val dragTap = previousTap?.takeIf {
             (startedOnImage || hybridMode) &&
@@ -692,11 +691,7 @@ internal fun Modifier.remoteTouchInput(
             }
 
             val change = pressed.first()
-            if (!startedOnImage && !hybridMode) {
-                movedInLetterbox = movedInLetterbox ||
-                    (change.position - down.position).getDistance() > touchSlop
-                continue
-            }
+            if (!startedOnImage && !hybridMode) continue
             currentTouches = 1
             currentCentroid = change.position
             if (pressActive) {
@@ -755,9 +750,9 @@ internal fun Modifier.remoteTouchInput(
             }
             GestureMode.Pending -> {
                 if (hybridMode) viewport.stopRecentering()
-                if (!startedOnImage) {
-                    if (!movedInLetterbox) onToggleChrome()
-                } else {
+                // Only trackpad taps may start outside the image. Hybrid
+                // motion still uses the full surface, independently of taps.
+                if (startedOnImage) {
                     val tapTarget = if (trackpadMode) {
                         trackpadTarget()
                     } else {
