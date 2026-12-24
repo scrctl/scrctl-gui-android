@@ -56,6 +56,7 @@ class SessionWindowActivity : ComponentActivity() {
                         quality = current.quality,
                         frameRenderer = settings.frameRenderer,
                         initialPointerMode = connectionStore.cursorMode(current),
+                        onObserveModeSelected = { connectionStore.rememberObserveMode(current.id, it) },
                         onPointerModeChanged = { connectionStore.setCursorMode(current, it) },
                         onQualityChange = { connectionStore.setQuality(current.id, it) },
                         onPreferredDisplayChange = { connectionStore.setPreferredDisplay(current.id, it) },

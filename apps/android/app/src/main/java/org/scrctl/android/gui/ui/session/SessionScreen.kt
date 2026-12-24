@@ -196,6 +196,7 @@ fun SessionScreen(
     observeOnly: Boolean = false,
     asGuest: Boolean = false,
     initialPointerMode: SessionPointerMode,
+    onObserveModeSelected: (Boolean) -> Unit,
     onPointerModeChanged: (SessionPointerMode) -> Unit,
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
@@ -471,6 +472,7 @@ fun SessionScreen(
         if (enabled) held.clear()
         session.setObserveMode(enabled)
         observing = enabled
+        onObserveModeSelected(enabled)
         if (enabled) {
             if (spice) resolution.choose()
             dismissTyping()

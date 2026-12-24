@@ -139,7 +139,7 @@ class SpiceViewerActivity : ComponentActivity() {
                                 connection = connection, sshKey = null, quality = connection.quality,
                                 frameRenderer = settings.frameRenderer, viewer = file,
                                 initialPointerMode = SessionPointerMode.Trackpad,
-                                onPointerModeChanged = {}, onQualityChange = {}, onFrameUpdatePolicyChange = {},
+                                onObserveModeSelected = {}, onPointerModeChanged = {}, onQualityChange = {}, onFrameUpdatePolicyChange = {},
                                 onRemember = { false }, onPreferredDisplayChange = {}, onConnected = {},
                                 onExit = { finish() },
                             )

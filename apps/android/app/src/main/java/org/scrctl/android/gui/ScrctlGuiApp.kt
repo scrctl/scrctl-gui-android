@@ -167,6 +167,7 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
                             observeOnly = current.observeOnly,
                             asGuest = current.asGuest,
                             initialPointerMode = viewModel.cursorMode(connection),
+                            onObserveModeSelected = { viewModel.rememberObserveMode(connection.id, it) },
                             onPointerModeChanged = { viewModel.setCursorMode(connection, it) },
                             onQualityChange = {
                                 quality = it

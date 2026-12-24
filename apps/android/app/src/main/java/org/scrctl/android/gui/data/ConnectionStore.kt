@@ -199,6 +199,10 @@ class ConnectionStore(
         updateConnection(id) { it.copy(lastConnectedAt = at) }
     }
 
+    fun rememberObserveMode(id: String, observing: Boolean) {
+        updateConnection(id) { it.copy(startInObserveMode = observing) }
+    }
+
     fun setQuality(id: String, quality: QualityPreset) {
         updateConnection(id) { it.copy(quality = quality) }
     }

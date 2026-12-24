@@ -173,6 +173,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cursorMode(connection: Connection): SessionPointerMode = connectionStore.cursorMode(connection)
 
+    fun rememberObserveMode(id: String, observing: Boolean) {
+        connectionStore.rememberObserveMode(id, observing)
+    }
+
     fun setCursorMode(connection: Connection, mode: SessionPointerMode) {
         connectionStore.setCursorMode(connection, mode)
     }
