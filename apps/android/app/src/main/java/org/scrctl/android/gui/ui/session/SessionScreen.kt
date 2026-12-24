@@ -2,6 +2,7 @@ package org.scrctl.android.gui.ui.session
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import org.scrctl.android.gui.data.ToolbarDock
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.semantics
@@ -203,6 +204,8 @@ fun SessionScreen(
     val context = LocalContext.current
     var gestureSettings by rememberGestureSettings()
     val settings = remember(context.applicationContext) { SettingsStore(context.applicationContext) }
+    val dock by remember(settings) { settings.observeToolbarDock() }.collectAsStateWithLifecycle(settings.toolbarDock())
+    var restore by remember(settings) { mutableStateOf(settings.restorePosition().let { Offset(it.first, it.second) }) }
     val toolbarUpdates = remember(settings) { settings.observeToolbarItems() }
     val toolbarItems by toolbarUpdates.collectAsStateWithLifecycle(initialValue = settings.load().toolbarItems)
     val cursorUpdates = remember(settings) { settings.observeShowRemoteCursor() }
@@ -1341,7 +1344,8 @@ fun SessionScreen(
             16f / 9f
         }
         val density = LocalDensity.current
-        val verticalToolbar = maxWidth > maxHeight && maxHeight < 480.dp
+        val verticalToolbar = dock == ToolbarDock.Left || dock == ToolbarDock.Right
+        val controlBounds = IntSize(constraints.maxWidth, constraints.maxHeight)
         val reserveToolbar = showControls
         val referenceSide = if (reserveToolbar && verticalToolbar) {
             with(density) { toolbarWidth.toDp() }.coerceAtMost((maxWidth - 1.dp).coerceAtLeast(0.dp)) * reservedFraction
@@ -1356,6 +1360,8 @@ fun SessionScreen(
             val bar = if (keyboardActive) keyboardBarHeight else 0
             with(density) { (imeOverlap + bar).toDp() }.coerceAtMost((maxHeight - 1.dp).coerceAtLeast(0.dp))
         } else referenceBottom
+        val leftGap = if (dock == ToolbarDock.Left) sideInset else 0.dp
+        val topGap = if (!typing && dock == ToolbarDock.Top) bottomInset else 0.dp
         val canvasHeight = maxHeight - bottomInset
         val availableWidth = maxWidth - sideInset
         val referenceWidth = (maxWidth - referenceSide).value
@@ -1406,11 +1412,11 @@ fun SessionScreen(
         )
         // Express the full rendering area in the safe gesture space.
         val renderBounds = Rect(
-            left = -safeDrawing.getLeft(density, layoutDirection).toFloat(),
-            top = -safeDrawing.getTop(density).toFloat(),
-            right = screenSizePx.width + with(density) { sideInset.toPx() } +
+            left = -safeDrawing.getLeft(density, layoutDirection) - with(density) { leftGap.toPx() },
+            top = -safeDrawing.getTop(density) - with(density) { topGap.toPx() },
+            right = screenSizePx.width + with(density) { (sideInset - leftGap).toPx() } +
                 safeDrawing.getRight(density, layoutDirection),
-            bottom = screenSizePx.height + with(density) { bottomInset.toPx() } +
+            bottom = screenSizePx.height + with(density) { (bottomInset - topGap).toPx() } +
                 safeDrawing.getBottom(density),
         )
         val centeredTrackpad = trackpadMode && !observing
@@ -1536,7 +1542,7 @@ fun SessionScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .absolutePadding(right = sideInset, bottom = bottomInset)
+                .absolutePadding(leftGap, topGap, sideInset - leftGap, bottomInset - topGap)
                 // Gesture coordinates use the safe layout. The desktop draw
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
@@ -1788,20 +1794,31 @@ fun SessionScreen(
                 onHideChrome = { chromeVisible = false },
                 onDisconnect = requestExit,
                 modifier = Modifier
-                    .align(if (verticalToolbar) AbsoluteAlignment.CenterRight else Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .align(AbsoluteAlignment.TopLeft)
+                    .draggableControl(controlBounds, when (dock) {
+                        ToolbarDock.Top -> Offset(.5f, 0f)
+                        ToolbarDock.Bottom -> Offset(.5f, 1f)
+                        ToolbarDock.Left -> Offset(0f, .5f)
+                        ToolbarDock.Right -> Offset(1f, .5f)
+                    }) { point, travel, _ ->
+                        val bounds = Offset(controlBounds.width.toFloat(), controlBounds.height.toFloat())
+                        settings.setToolbarDock(nearestDock(point + (bounds - travel) / 2f, bounds))
+                    }
                     .onSizeChanged {
                         if (verticalToolbar) toolbarWidth = it.width else bottomBarHeight = it.height
                     }
-                    .absolutePadding(right = if (verticalToolbar) 8.dp else 0.dp, bottom = if (verticalToolbar) 0.dp else 8.dp)
+                    .padding(8.dp)
                     .touchBarrier(),
             )
         } else if (!waitingForScreen && (!hp || status == SessionStatus.Connected)) {
             ChromeRestoreButton(
                 onClick = { chromeVisible = true },
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .align(AbsoluteAlignment.TopLeft)
+                    .draggableControl(controlBounds, restore) { point, travel, threshold ->
+                        restore = restoreAnchor(point, travel, threshold)
+                        settings.setRestorePosition(restore.x, restore.y)
+                    }
                     .padding(12.dp),
             )
         }

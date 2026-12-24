@@ -49,6 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
+import org.scrctl.android.gui.data.ToolbarDock
+import org.scrctl.android.gui.data.SettingsStore
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -204,6 +207,19 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(4.dp))
+            val preferences = remember(context) { SettingsStore(context) }
+            val dock by remember(preferences) { preferences.observeToolbarDock() }.collectAsState(preferences.toolbarDock())
+            SectionHeader(stringResource(R.string.toolbar_position))
+            SettingsCard {
+                ToolbarDock.entries.forEach { edge ->
+                    SelectionRow(stringResource(when (edge) {
+                        ToolbarDock.Top -> R.string.dock_top
+                        ToolbarDock.Bottom -> R.string.dock_bottom
+                        ToolbarDock.Left -> R.string.dock_left
+                        ToolbarDock.Right -> R.string.dock_right
+                    }), dock == edge, { preferences.setToolbarDock(edge) })
+                }
+            }
             SectionHeader(stringResource(R.string.settings_remote_session))
             SettingsCard {
                 TextButton(onClick = { editingToolbar = true }) {

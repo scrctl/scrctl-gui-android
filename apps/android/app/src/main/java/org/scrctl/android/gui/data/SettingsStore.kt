@@ -6,10 +6,20 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+enum class ToolbarDock { Top, Bottom, Left, Right }
+
 /** Application preferences stored outside the encrypted connection library. */
 class SettingsStore(context: Context) {
     private val preferences =
         context.applicationContext.getSharedPreferences("openscreens.settings", Context.MODE_PRIVATE)
+
+    fun toolbarDock() = enumValueOrDefault(preferences.getString("toolbarDock", null), ToolbarDock.Bottom)
+    fun observeToolbarDock() = observePreference("toolbarDock", ::toolbarDock)
+    fun setToolbarDock(edge: ToolbarDock) = preferences.edit().putString("toolbarDock", edge.name).apply()
+
+    fun restorePosition() = preferences.getFloat("restoreX", 1f) to preferences.getFloat("restoreY", 1f)
+    fun setRestorePosition(x: Float, y: Float) =
+        preferences.edit().putFloat("restoreX", x).putFloat("restoreY", y).apply()
 
     private fun toolbarItems() = SessionToolbarItem.decode(preferences.getString("toolbarItems", null))
 

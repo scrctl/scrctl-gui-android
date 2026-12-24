@@ -522,4 +522,9 @@
     <string name="modifier_locked">Locked</string>
     <string name="session_full_mode">Full Screen Mode</string>
     <string name="session_zoom_mode">Zoom Mode (2×)</string>
+    <string name="toolbar_position">Toolbar Position</string>
+    <string name="dock_top">Top</string>
+    <string name="dock_bottom">Bottom</string>
+    <string name="dock_left">Left</string>
+    <string name="dock_right">Right</string>
 </resources>

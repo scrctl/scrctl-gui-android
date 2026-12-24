@@ -16,6 +16,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackpadPanTest {
+    @Test fun restoreButtonSnapsToAnyEdgeAndNearbyCorners() {
+        val bounds = Offset(300f, 600f)
+        assertEquals(Offset(0f, .25f), restoreAnchor(Offset(12f, 150f), bounds, 36f))
+        assertEquals(Offset(1f, 1f), restoreAnchor(Offset(280f, 599f), bounds, 36f))
+        assertEquals(Offset(.5f, 0f), restoreAnchor(Offset(150f, 8f), bounds, 36f))
+        assertEquals(Offset(1f, .75f), restoreAnchor(Offset(310f, 450f), bounds, 36f))
+    }
+
     @Test fun keyboardCropsTheOriginalBandAtFitAndAtDoubleZoom() {
         val band = IntSize(1000, 2000)
         val visible = IntSize(1000, 800)

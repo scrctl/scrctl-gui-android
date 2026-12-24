@@ -520,4 +520,9 @@
     <string name="modifier_locked">已鎖定</string>
     <string name="session_full_mode">全螢幕模式</string>
     <string name="session_zoom_mode">縮放模式（2×）</string>
+    <string name="toolbar_position">選單列位置</string>
+    <string name="dock_top">上</string>
+    <string name="dock_bottom">下</string>
+    <string name="dock_left">左</string>
+    <string name="dock_right">右</string>
 </resources>
