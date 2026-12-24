@@ -41,7 +41,7 @@ internal fun SessionToolbarSettings(
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    val unpinned = SessionToolbarItem.entries.filterNot { it in pinned }
+    val unpinned = SessionToolbarItem.entries.filterNot { it in pinned || it == SessionToolbarItem.Hide }
     fun move(from: Int, to: Int) {
         val next = pinned.toMutableList()
         next.add(to, next.removeAt(from))

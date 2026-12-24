@@ -518,4 +518,6 @@
     <string name="remember_ticket">為此連線記住票據</string>
     <string name="forget_username">從歷史記錄移除 %1$s</string>
     <string name="modifier_locked">已鎖定</string>
+    <string name="session_full_mode">全螢幕模式</string>
+    <string name="session_zoom_mode">縮放模式（2×）</string>
 </resources>

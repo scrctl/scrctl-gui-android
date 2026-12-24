@@ -279,11 +279,6 @@ internal fun SessionToolbar(
                     add(SessionAction(stringResource(R.string.session_enable_curtain), onClick = { onCurtainRequest(true) }))
                     add(SessionAction(stringResource(R.string.session_disable_curtain), onClick = { onCurtainRequest(false) }))
                 }
-                add(SessionAction(
-                    stringResource(if (isFullscreen) R.string.session_exit_fullscreen else R.string.session_enter_fullscreen),
-                    if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                    onClick = onToggleFullscreen,
-                ))
                 if (highPerformance) add(SessionAction(
                     stringResource(R.string.hp_refresh_picture),
                     enabled = connected,
@@ -368,7 +363,12 @@ internal fun SessionToolbar(
         put(SessionToolbarItem.Disconnect, disconnect)
     }
 
-    SessionToolbarBar(toolbarItems, actions, vertical, modifier)
+    val zoomMode = SessionAction(
+        stringResource(if (isFullscreen) R.string.session_zoom_mode else R.string.session_full_mode),
+        if (isFullscreen) Icons.Outlined.Fullscreen else Icons.Outlined.FullscreenExit,
+        onClick = onToggleFullscreen,
+    )
+    SessionToolbarBar(toolbarItems, actions, vertical, modifier, primary = zoomMode)
 }
 
 @Composable
@@ -442,14 +442,16 @@ private fun SessionToolbarBar(
     vertical: Boolean,
     modifier: Modifier,
     preview: Boolean = false,
+    primary: SessionAction? = null,
 ) {
-    val layout = sessionToolbarLayout(order, actions.keys)
+    val fixedEnds = primary != null || preview
+    val layout = sessionToolbarLayout(order, if (fixedEnds) actions.keys - SessionToolbarItem.Hide else actions.keys)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
         val actionWidth = with(density) { ActionSize.roundToPx() }
         val edgePadding = 4.dp
         val padding = with(density) { 2 * edgePadding.roundToPx() }
-        val available = (if (vertical) constraints.maxHeight else constraints.maxWidth) - padding
+        val available = (if (vertical) constraints.maxHeight else constraints.maxWidth) - padding - if (fixedEnds) 2 * actionWidth else 0
         val inlineCount = sessionToolbarInlineCount(layout.pinned.size, available, actionWidth, layout.unpinned.isNotEmpty())
         val shown = layout.pinned.take(inlineCount).map(actions::getValue).toMutableList()
         val overflow = layout.overflow(inlineCount)
@@ -459,6 +461,10 @@ private fun SessionToolbarBar(
                 Icons.Outlined.MoreHoriz,
                 submenu = overflow.map(actions::getValue),
             )
+        }
+        if (fixedEnds) {
+            shown.add(0, primary ?: SessionAction(stringResource(R.string.session_zoom_mode), Icons.Outlined.Fullscreen))
+            shown.add(actions.getValue(SessionToolbarItem.Hide))
         }
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
             val buttons: @Composable () -> Unit = {
@@ -552,7 +558,7 @@ private fun SessionActionButton(action: SessionAction) {
         }
     } else if (action.submenu.isEmpty()) {
         IconButton(enabled = action.enabled, modifier = size, onClick = action.onClick) {
-            Icon(icon, contentDescription = action.label)
+            Icon(icon, contentDescription = action.label, modifier = if (icon == Icons.Filled.KeyboardArrowDown) Modifier.size(19.dp) else Modifier)
         }
     } else {
         var expanded by remember(action.enabled) { mutableStateOf(false) }

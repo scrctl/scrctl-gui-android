@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.tappableElement
@@ -285,7 +286,6 @@ fun SessionScreen(
     var pressIndicator by remember { mutableStateOf<PressIndicator?>(null) }
     var clipboardDraft by remember(session) { mutableStateOf<String?>(null) }
     val showClipboardDialog = clipboardDraft != null
-    var isFullscreen by rememberSaveable { mutableStateOf(true) }
     var showTraffic by remember(session) { mutableStateOf(false) }
     var showDiagnostics by remember(session) { mutableStateOf(false) }
     val presentationMeter = if (showDiagnostics && status == SessionStatus.Connected) {
@@ -547,7 +547,8 @@ fun SessionScreen(
         }
     }
 
-    SessionSystemBars(isFullscreen)
+    val atFit = pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)
+    SessionSystemBars(!atFit)
     // Extend under the gesture handle, but never behind navigation buttons.
     val fittedInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         .union(WindowInsets.displayCutout)
@@ -555,7 +556,7 @@ fun SessionScreen(
     if (session is HpRemoteSession && connection.hpSize.startsWith("fit")) {
         // Measure outside the canvas. Neither Scrctl chrome nor the IME changes the desktop.
         val window = LocalWindowInfo.current.containerSize
-        val system = fittedInsets
+        val system = fittedInsets.union(WindowInsets.statusBarsIgnoringVisibility)
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val w = window.width - system.getLeft(density, direction) - system.getRight(density, direction)
@@ -1304,7 +1305,6 @@ fun SessionScreen(
     }
 
     // Fit against stable system bounds. The IME only changes the visible crop.
-    val atFit = pinchStartedAtFit ?: (zoom <= ZOOM_ACTIVE_EPSILON)
     val canvasInsets = if (atFit) fittedInsets
         else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val reservedFraction by animateFloatAsState(
@@ -1367,7 +1367,7 @@ fun SessionScreen(
         val (minimumZoom, actualSizeZoom, zoomLimit) = sessionZoomBounds(
             fitWidth, fitWidth, remoteWidth, connection.remoteScalePercent,
         )
-        val maximumZoom = max(zoomLimit, fillZoom)
+        val maximumZoom = maxOf(zoomLimit, fillZoom, minimumZoom * 2f)
         val safeDrawing = canvasInsets
         val layoutDirection = LocalLayoutDirection.current
 
@@ -1673,7 +1673,7 @@ fun SessionScreen(
                 liveUpdatesAvailable = liveUpdatesAvailable,
                 changingFrameMode = changingFrameMode,
                 onFrameUpdatePolicySelected = selectFrameUpdatePolicy,
-                isFullscreen = isFullscreen,
+                isFullscreen = atFit,
                 showTraffic = showTraffic, onTraffic = { showTraffic = !showTraffic },
                 showDiagnostics = showDiagnostics,
                 onToggleDiagnostics = { showDiagnostics = !showDiagnostics },
@@ -1776,7 +1776,15 @@ fun SessionScreen(
                             (session as? UniFfiRemoteSession)?.screenshotBitmap()
                     }
                 },
-                onToggleFullscreen = { isFullscreen = !isFullscreen },
+                onToggleFullscreen = {
+                    applyZoom(if (atFit) minimumZoom * 2f else minimumZoom)
+                    if (atFit && !observing && remoteWidth > 0 && remoteHeight > 0) {
+                        val (x, y) = pointerMemory.resolve(remoteWidth, remoteHeight)
+                        val pointer = if (centeredTrackpad) trackpadPosition
+                            else Offset(x.toFloat() / remoteWidth, y.toFloat() / remoteHeight)
+                        pan = trackpadPan(pointer, zoom, bandSizePx, screenSizePx)
+                    }
+                },
                 onHideChrome = { chromeVisible = false },
                 onDisconnect = requestExit,
                 modifier = Modifier

@@ -101,7 +101,7 @@ fun SettingsScreen(
     }
     var editingToolbar by rememberSaveable { mutableStateOf(false) }
     if (editingToolbar) {
-        SessionToolbarSettings(settings.toolbarItems, onToolbarItemsChange) { editingToolbar = false }
+        SessionToolbarSettings(settings.toolbarItems - SessionToolbarItem.Hide, onToolbarItemsChange) { editingToolbar = false }
         return
     }
 
