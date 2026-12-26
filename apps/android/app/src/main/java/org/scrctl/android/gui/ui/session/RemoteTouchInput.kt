@@ -43,6 +43,7 @@ internal fun Modifier.remoteTouchInput(
     pointerMode: SessionPointerMode,
     zoomEnabled: Boolean,
     observing: Boolean,
+    inputGeneration: Long,
     appleRemote: Boolean,
     gestureSettings: GestureSettings,
     displays: List<DisplayScreen>,
@@ -60,7 +61,7 @@ internal fun Modifier.remoteTouchInput(
     onPressIndicator: (PressIndicator?) -> Unit,
     onToggleChrome: () -> Unit,
 ): Modifier = pointerInput(
-    session, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled, observing,
+    session, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled, observing, inputGeneration,
     screenSizePx, bandSizePx, minimumZoom, maximumZoom, appleRemote, gestureSettings, displays, selectedDisplayId,
 ) {
     val trackpadMode = pointerMode == SessionPointerMode.Trackpad

@@ -23,6 +23,11 @@ internal class HpRemoteSession(
     private var worker: Job? = null
     private var current: HpSession? = null
     private var ready = false
+        set(value) {
+            if (field == value) return
+            field = value
+            post(SessionEvent.InputSuspended(!value))
+        }
     private val refresh = java.util.concurrent.atomic.AtomicBoolean()
 
     private val textureUpdates = java.util.concurrent.atomic.AtomicLong()
@@ -346,6 +351,7 @@ internal class HpRemoteSession(
     }
 
     override fun sendPointer(x: Int, y: Int, buttonMask: Int) {
+        if (!ready || observing) return
         buttons = buttonMask and 7
         pointer(x, y, 0, 0)
     }

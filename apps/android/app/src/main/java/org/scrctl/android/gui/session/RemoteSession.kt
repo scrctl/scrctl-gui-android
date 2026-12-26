@@ -175,6 +175,8 @@ data class FrameDiagnostics(
 )
 
 sealed interface SessionEvent {
+    /** Temporary picture loss is independent of the selected observe mode. */
+    data class InputSuspended(val suspended: Boolean) : SessionEvent
     data object MacSessionChoiceRequired : SessionEvent
     data object Connecting : SessionEvent
     data class Connected(

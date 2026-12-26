@@ -303,6 +303,7 @@ fun SessionScreen(
     var previewDock by remember { mutableStateOf<ToolbarDock?>(null) }
     var hpLocalIME by remember(session) { mutableStateOf(false) }
     var keyboardActive by remember { mutableStateOf(false) }
+    var inputState by remember(session) { mutableStateOf(SessionInputState()) }
     val held = remember(session) { HeldModifiers(session::sendKey) }
     LaunchedEffect(keyboardActive, session) { if (!keyboardActive) held.clear() }
     var backgroundedAt by remember { mutableLongStateOf(0L) }
@@ -639,7 +640,23 @@ fun SessionScreen(
                     needsMacSessionChoice = true
                     status = SessionStatus.Failed
                 }
+                is SessionEvent.InputSuspended -> {
+                    inputState = inputState.suspendInput(event.suspended)
+                    if (event.suspended) {
+                        held.clear()
+                        taps.cancel()
+                        twoFingerTaps.cancel()
+                        pressIndicator = null
+                        dismissTyping()
+                        session.releaseHeldInput()
+                    }
+                }
                 SessionEvent.Connecting -> {
+                    inputState = inputState.suspendInput(true)
+                    held.clear()
+                    taps.cancel()
+                    twoFingerTaps.cancel()
+                    pressIndicator = null
                     dismissTyping()
                     connectionProgress.start(login.usingGuestAccess, SystemClock.elapsedRealtime())
                     disconnectRequest = null
@@ -657,7 +674,6 @@ fun SessionScreen(
                     resetClipboard()
                     if (spice) {
                         keyboardActive = false
-                        held.clear()
                         resetDisplayPointer()
                     }
                     status = SessionStatus.Connecting
@@ -714,10 +730,11 @@ fun SessionScreen(
                     canResizeDesktop = event.canResize
                     if (desktopWidth != event.width || desktopHeight != event.height) {
                         frame = null
+                        inputState = inputState.invalidate()
+                        held.clear()
+                        session.releaseHeldInput()
                         resetDisplayPointer()
                         if (spice) {
-                            held.clear()
-                            session.releaseHeldInput()
                             pendingDisplayRestore = selectedDisplayId ?: pendingDisplayRestore
                             selectedDisplayId = null
                             desktopScreens = emptyList()
@@ -730,6 +747,9 @@ fun SessionScreen(
                     canResizeDesktop = event.canResize
                     if (desktopWidth != event.width || desktopHeight != event.height) {
                         frame = null
+                        inputState = inputState.invalidate()
+                        held.clear()
+                        session.releaseHeldInput()
                         resetDisplayPointer()
                     }
                     desktopWidth = event.width
@@ -764,6 +784,7 @@ fun SessionScreen(
                 is SessionEvent.Frame -> {
                     status = SessionStatus.Connected
                     frame = event
+                    if (!hp) inputState = inputState.suspendInput(false)
                     if (event.fromRemote) {
                         if (lastRemoteSequence == 0L) connectionProgress.receivedRemoteFrame()
                         lastRemoteSequence = event.sequence
@@ -1030,6 +1051,9 @@ fun SessionScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
+                    inputState = inputState.invalidate()
+                    taps.cancel()
+                    twoFingerTaps.cancel()
                     held.clear()
                     session.releaseHeldInput()
                     if (session is HpRemoteSession) keyboardActive = false
@@ -1266,9 +1290,11 @@ fun SessionScreen(
     val showControls = !waitingForScreen && chromeVisible && (!hp || status == SessionStatus.Connected)
 
     val sendKeysym: (Int) -> Unit = { keysym ->
-        session.sendKey(keysym, true)
-        session.sendKey(keysym, false)
-        held.consume()
+        if (!inputState.suspended && !observing && status == SessionStatus.Connected) {
+            session.sendKey(keysym, true)
+            session.sendKey(keysym, false)
+            held.consume()
+        }
     }
 
     val selectQuality: (QualityPreset) -> Unit = { preset ->
@@ -1504,7 +1530,7 @@ fun SessionScreen(
                 focusRequester = focusRequester,
                 allowCommit = { text ->
                     when {
-                        status != SessionStatus.Connected || isExiting || observing || !foreground -> false
+                        status != SessionStatus.Connected || isExiting || observing || inputState.suspended || !foreground -> false
                         hp && hpLocalIME && text.isNotEmpty() && text !in listOf("\n", "\r", "\t") &&
                             (held.active == 0 || !supportsSpiceKeys(text)) -> {
                             val sent = held.active == 0 && (session as? HpRemoteSession)?.pasteCommit(text) == true
@@ -1548,7 +1574,7 @@ fun SessionScreen(
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
                     touchSession, held, viewport, remoteWidth, remoteHeight, pointerMode, zoomEnabled,
-                    observing || frame == null, isAppleRemote, gestureSettings, desktopScreens, selectedDisplayId,
+                    observing || frame == null || inputState.suspended, inputState.generation, isAppleRemote, gestureSettings, desktopScreens, selectedDisplayId,
                     screenSizePx, bandSizePx, minimumZoom, maximumZoom,
                     scope, pointerMemory, taps, twoFingerTaps, trackPointer,
                     onWheelPosition = { cursorPosition = it },
@@ -1643,7 +1669,7 @@ fun SessionScreen(
                 }) else null,
                 onSwitchInput = if (hp && !hpLocalIME) ({
                     held.clear()
-                    if (foreground && !observing && !isExiting && status == SessionStatus.Connected) {
+                    if (foreground && !observing && !inputState.suspended && !isExiting && status == SessionStatus.Connected) {
                         sendChord(' '.code, listOf(KEY_CONTROL), session::sendKey)
                     }
                 }) else null,
@@ -1732,7 +1758,7 @@ fun SessionScreen(
                 onComposeClipboardText = { clipboardDraft = "" },
                 macTarget = !spice && (isAppleRemote || connection.platform == RemotePlatform.MacOS),
                 onHotCorner = { x, y ->
-                    if (!observing && status == SessionStatus.Connected && remoteWidth > 0 && remoteHeight > 0) {
+                    if (!observing && !inputState.suspended && status == SessionStatus.Connected && remoteWidth > 0 && remoteHeight > 0) {
                         viewport.stopRecentering()
                         val px = (x * remoteWidth).roundToInt().coerceIn(0, remoteWidth - 1)
                         val py = (y * remoteHeight).roundToInt().coerceIn(0, remoteHeight - 1)
