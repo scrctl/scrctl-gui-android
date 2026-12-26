@@ -5,6 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ConnectionMatchTest {
+    @Test fun defaultQualityIsHighAndStoredPresetsArePreserved() {
+        assertEquals(QualityPreset.High, Connection(name = "VNC", host = "office.local").quality)
+        assertEquals(QualityPreset.High, QualityPreset.fromStored(""))
+        assertEquals(QualityPreset.High, QualityPreset.fromStored("unknown"))
+        QualityPreset.entries.forEach { assertEquals(it, QualityPreset.fromStored(it.name)) }
+    }
+
     @Test fun newMacMatchesDevice() {
         val hp = Connection(name = "Mac", host = "mac.local", protocol = ConnectionProtocol.MacHighPerformance)
         assertEquals("fit", hp.hpSize)

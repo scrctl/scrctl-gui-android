@@ -404,11 +404,7 @@ class ConnectionStore(
                         vncPassword = if (protocol == ConnectionProtocol.Proxmox || protocol == ConnectionProtocol.MacHighPerformance) "" else item.optString("vncPassword"),
                         wireGuardConfig = item.optString("wireGuardConfig").takeIf { it.isNotBlank() },
                         openVpnConfig = item.optString("openVpnConfig").takeIf { it.isNotBlank() },
-                        quality = runCatching {
-                            QualityPreset.valueOf(
-                                item.optString("quality", QualityPreset.Balanced.name),
-                            )
-                        }.getOrDefault(QualityPreset.Balanced),
+                        quality = QualityPreset.fromStored(item.optString("quality")),
                         frameUpdatePolicy = FrameUpdatePolicy.fromStored(item.optString("frameUpdatePolicy")),
                         disconnectAction = DisconnectAction.fromStored(item.optString("disconnectAction")),
                         platform = RemotePlatform.entries.firstOrNull { it.name == item.optString("platform") }

@@ -4,7 +4,15 @@ enum class ThemeMode { System, Light, Dark }
 
 enum class FrameRenderer { Software, Hardware }
 
-enum class QualityPreset { Low, Balanced, High }
+enum class QualityPreset {
+    Low, Balanced, High;
+
+    companion object {
+        val Default = High
+
+        fun fromStored(value: String): QualityPreset = entries.firstOrNull { it.name == value } ?: Default
+    }
+}
 
 enum class UpdateChannel { Release, PreRelease, Snapshot }
 

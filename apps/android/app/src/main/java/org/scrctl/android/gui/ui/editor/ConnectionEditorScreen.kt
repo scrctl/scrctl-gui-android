@@ -144,7 +144,7 @@ fun ConnectionEditorScreen(
     var spiceCa by rememberSaveable(editorKey) { mutableStateOf(spiceSeed?.spiceCaPem.orEmpty()) }
     val invalidCa = directSpice && !looksLikeSpiceCa(spiceCa)
     var quality by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.quality ?: QualityPreset.Balanced)
+        mutableStateOf(seed?.quality ?: QualityPreset.Default)
     }
     var frameUpdatePolicy by rememberSaveable(editorKey) {
         mutableStateOf(seed?.frameUpdatePolicy ?: FrameUpdatePolicy.Auto)
