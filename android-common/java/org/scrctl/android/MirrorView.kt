@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.graphics.withTranslation
 import java.util.concurrent.atomic.AtomicReference
 
 data class VideoFrame(val bitmap: Bitmap, val geometry: Geometry, val generation: Long)
@@ -16,6 +17,8 @@ class MirrorView(context: Context) : View(context) {
     var acceptsFrame: (Long) -> Boolean = { false }
     private val pending = AtomicReference<VideoFrame?>()
     private var displayed: VideoFrame? = null
+    private val source = Rect()
+    private val destination = RectF()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val contacts = TouchContacts { id, point, down, move -> onTouch(id, point, down, move) }
     var onTouch: (Int, Point, Boolean, Boolean) -> Unit = { _, _, _, _ -> }
@@ -51,12 +54,12 @@ class MirrorView(context: Context) : View(context) {
         val fit = g.fit(width, height)
         val targetWidth = if (g.swapped) fit.height else fit.width
         val targetHeight = if (g.swapped) fit.width else fit.height
-        canvas.save()
-        canvas.translate(width / 2f, height / 2f)
-        canvas.rotate(g.displayRotation.toFloat())
-        canvas.drawBitmap(frame.bitmap, Rect(0, 0, g.cropWidth, g.cropHeight),
-            RectF(-targetWidth / 2, -targetHeight / 2, targetWidth / 2, targetHeight / 2), paint)
-        canvas.restore()
+        source.set(0, 0, g.cropWidth, g.cropHeight)
+        destination.set(-targetWidth / 2, -targetHeight / 2, targetWidth / 2, targetHeight / 2)
+        canvas.withTranslation(width / 2f, height / 2f) {
+            rotate(g.displayRotation.toFloat())
+            drawBitmap(frame.bitmap, source, destination, paint)
+        }
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
