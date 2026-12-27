@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -38,7 +37,6 @@ internal fun rememberFrameSubmissionMeter(view: View, session: RemoteSession): F
 }
 
 /** Observes submission of the app window buffer on the main thread. */
-@RequiresApi(29)
 internal class FrameSubmissionMeter(
     private val view: View,
     private val session: UniFfiRemoteSession,
@@ -69,6 +67,7 @@ internal class FrameSubmissionMeter(
     private val intervals = SubmissionIntervals()
 
     override fun onPreDraw(): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return true
         // Register before ViewRoot starts drawing; the canvas fills in the sample
         // only if the remote image is actually drawn in this traversal.
         val current = DrawPass()
