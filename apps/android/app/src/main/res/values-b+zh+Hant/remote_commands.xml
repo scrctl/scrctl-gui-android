@@ -1,6 +1,5 @@
 <resources>
     <string name="remote_commands">遠端命令</string>
-    <string name="remote_platform">遠端操作系統：%1$s</string>
     <string name="remote_platform_other">其他</string>
     <string name="command_mission_control">調度中心</string>
     <string name="command_app_windows">App 視窗</string>
@@ -20,6 +19,5 @@
     <string name="disconnect_action_top_right">觸發右上角</string>
     <string name="disconnect_action_bottom_left">觸發左下角</string>
     <string name="disconnect_action_bottom_right">觸發右下角</string>
-    <string name="disconnect_action_setting">中斷連線前：%1$s</string>
     <string name="disconnect_action_confirmation">中斷連線前將在遠端執行：%1$s</string>
 </resources>

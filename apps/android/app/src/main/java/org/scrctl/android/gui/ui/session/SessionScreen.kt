@@ -397,7 +397,7 @@ fun SessionScreen(
                 val name = uploadSpiceDocument(target, uri, context.contentResolver, context.cacheDir)
                 if (pendingUpload !== pending || observing || isExiting) return@launch
                 sentFiles = listOf(SessionTransferItem(name, context.getString(R.string.spice_guest))) + sentFiles
-                context.getString(R.string.session_upload_done, 1)
+                context.resources.getQuantityString(R.plurals.session_upload_done, 1, 1)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -806,7 +806,7 @@ fun SessionScreen(
                                     cacheDir = context.cacheDir,
                                 ) { name -> uploadLabel = name }
                                 sentFiles = names.map { SessionTransferItem(it, event.path) } + sentFiles
-                                context.getString(R.string.session_upload_done, names.size)
+                                context.resources.getQuantityString(R.plurals.session_upload_done, names.size, names.size)
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (error: Exception) {
@@ -991,7 +991,7 @@ fun SessionScreen(
         val content = runCatching { clipboard.localText() }.getOrNull().orEmpty()
         if (typingIssue(content) == TypingIssue.TooLong) {
             scope.launch {
-                snackbarHostState.showSnackbar(context.getString(R.string.session_type_too_long, TYPING_LIMIT))
+                snackbarHostState.showSnackbar(context.resources.getQuantityString(R.plurals.session_type_too_long, TYPING_LIMIT, TYPING_LIMIT))
             }
             return@LaunchedEffect
         }
@@ -2406,8 +2406,8 @@ internal fun captureScreenshot(
 }
 
 private fun writeScreenshot(context: Context, bitmap: Bitmap): Uri {
-    require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        "Saving screenshots requires Android 10"
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        error("Saving screenshots requires Android 10")
     }
     val resolver = context.contentResolver
     val values = ContentValues().apply {

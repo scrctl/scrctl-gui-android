@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.ui.settings
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -232,7 +233,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = stringResource(R.string.settings_ssh_keys_count, sshKeys.size),
+                            text = pluralStringResource(R.plurals.settings_ssh_keys_count, sshKeys.size, sshKeys.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

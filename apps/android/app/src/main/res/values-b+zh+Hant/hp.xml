@@ -3,11 +3,9 @@
     <string name="hp_address">請輸入區域網路 IPv4 位址</string>
     <string name="hp_quick">請輸入區域網路 IPv4 位址，也可貼上使用者名稱@位址。</string>
     <string name="hp_trust">請僅在可信網路中使用。目前無法驗證 Mac 身分，遠端螢幕可能變黑。</string>
-    <string name="hp_password">Mac 密碼</string>
     <string name="hp_remember">為此連線記住密碼</string>
     <string name="hp_store">儲存在加密的連線庫中</string>
     <string name="hp_invalid">請輸入有效的帳號和密碼，各限 63 個 UTF-8 位元組。</string>
-    <string name="hp_connect">連線</string>
     <string name="hp_error_tunnel">無法建立所選通道，請檢查通道設定後重試。</string>
     <string name="hp_error_login">未能建立 Mac 螢幕共享工作階段，請檢查位址、帳號和螢幕共享設定。</string>
     <string name="hp_error_stream">Mac 返回的影片格式與請求不符。</string>
@@ -22,11 +20,7 @@
     <string name="hp_commit_failed">文字未傳送。請鬆開組合鍵或縮短文字後重試。</string>
     <string name="hp_key_unsupported">請開啟「本機輸入法」傳送中文，或用英文鍵盤在遠端輸入拼音。</string>
     <string name="hp_switch_input">切換遠端輸入法</string>
-    <string name="hp_control">控制</string>
-    <string name="hp_waiting">正在等待 Mac 畫面…</string>
     <string name="hp_stale">連線或通道已更改，請重新開啟連線。</string>
-    <string name="hp_input">傳送按鍵（美式鍵盤）</string>
-    <string name="hp_send">傳送</string>
     <string name="hp_refresh_picture">重新整理畫面</string>
     <string name="hp_scroll">雙指捲動</string>
     <string name="hp_scroll_slow">慢速</string>

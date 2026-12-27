@@ -1,5 +1,7 @@
 package org.scrctl.android.gui.ui.library
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.res.pluralStringResource
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -469,7 +471,7 @@ internal fun LibraryScreen(
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    text = stringResource(R.string.library_count, visible.size),
+                    text = pluralStringResource(R.plurals.library_count, visible.size, visible.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(
@@ -905,7 +907,7 @@ private fun QuickConnectDialog(
     var visitedMac by rememberSaveable { mutableStateOf(false) }
     var editedVnc by rememberSaveable { mutableStateOf(false) }
     var hp by rememberSaveable { mutableStateOf(false) }
-    var hpBandwidth by rememberSaveable { mutableStateOf(0) }
+    var hpBandwidth by rememberSaveable { mutableIntStateOf(0) }
     var hpSize by rememberSaveable { mutableStateOf("fit") }
     var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
     val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
@@ -1436,7 +1438,7 @@ private fun NearbyContent(
     ) {
         item {
             Text(
-                text = stringResource(R.string.library_nearby_count, devices.size),
+                text = pluralStringResource(R.plurals.library_nearby_count, devices.size, devices.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 2.dp),

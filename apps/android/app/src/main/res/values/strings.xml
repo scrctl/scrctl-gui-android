@@ -27,16 +27,17 @@
     <string name="library_delete_group_action">Delete</string>
     <string name="library_move_up">Move Up</string>
     <string name="library_move_down">Move Down</string>
-    <string name="library_count">%1$d devices</string>
+    <plurals name="library_count">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
     <string name="library_no_results">No matching connections</string>
     <string name="library_empty_title">Your library is empty</string>
     <string name="library_empty_body">Save a VNC server here to reopen it in one tap.</string>
     <string name="library_empty_action">Add your first connection</string>
     <string name="library_connect_in_observe_mode">Connect in Observe Mode</string>
     <string name="library_edit_connection">Edit connection</string>
-    <string name="library_connection_thumbnail">Server thumbnail</string>
     <string name="library_quick_connect">Quick Connect</string>
-    <string name="library_quick_connect_subtitle">Enter a URL to start connecting.</string>
     <string name="library_quick_connect_url">URL</string>
     <string name="library_quick_connect_hint">Example: vnc://user@host:5900</string>
     <string name="library_quick_connect_invalid">Enter a valid vnc:// address.</string>
@@ -49,7 +50,10 @@
     <string name="library_tab_nearby">Nearby</string>
     <string name="library_tab_library">Library</string>
     <string name="library_nearby_title">Nearby</string>
-    <string name="library_nearby_count">%1$d nearby</string>
+    <plurals name="library_nearby_count">
+        <item quantity="one">%1$d nearby device</item>
+        <item quantity="other">%1$d nearby devices</item>
+    </plurals>
     <string name="library_nearby_empty_title">No nearby devices</string>
     <string name="library_nearby_empty_body">Devices sharing their screen on this network appear here.</string>
     <string name="library_nearby_off_title">Nearby discovery is off</string>
@@ -120,8 +124,6 @@
     <string name="editor_username_optional">Optional. Required by Apple Screen Sharing.</string>
     <string name="editor_group">Group</string>
     <string name="editor_group_none">None</string>
-    <string name="editor_vnc_password">VNC password</string>
-    <string name="editor_optional">Optional</string>
     <string name="editor_color">Color</string>
     <string name="accent_teal">Teal</string>
     <string name="accent_rose">Rose</string>
@@ -140,10 +142,7 @@
     <string name="editor_zoom_toggle">Allow pinching to zoom</string>
     <string name="editor_observe_description">View the desktop with remote input disabled.</string>
     <string name="editor_zoom_description">Pinching magnifies the remote screen. Turn it off to reserve two-finger gestures for scrolling.</string>
-    <string name="editor_ssh_toggle">Tunnel through SSH</string>
-    <string name="editor_ssh_description">Route VNC traffic through an SSH jump host. The VNC address is resolved from that host.</string>
     <string name="editor_ssh_host">SSH jump host</string>
-    <string name="editor_ssh_host_help">Leave empty to use the VNC host.</string>
     <string name="editor_ssh_username">SSH username</string>
     <string name="editor_ssh_password">SSH password</string>
     <string name="editor_ssh_password_optional">Leave empty to use a key agent.</string>
@@ -156,22 +155,18 @@
     <string name="editor_wireguard_loaded">Imported WireGuard config</string>
     <string name="editor_wireguard_remove">Remove</string>
     <string name="editor_wireguard_import_failed">Couldn’t read the file. Choose a UTF-8 .conf file under 64 KiB.</string>
-    <string name="editor_wireguard_conflict">Turn off SSH and OpenVPN to use WireGuard.</string>
     <string name="editor_openvpn_title">OpenVPN</string>
     <string name="editor_openvpn_description">Import an .ovpn profile with embedded certificates.</string>
     <string name="editor_openvpn_import">Import .ovpn profile</string>
     <string name="editor_openvpn_loaded">Imported OpenVPN profile</string>
     <string name="editor_openvpn_remove">Remove</string>
     <string name="editor_openvpn_import_failed">Couldn’t read the file. Choose a UTF-8 .ovpn profile under 256 KiB.</string>
-    <string name="editor_openvpn_conflict">Turn off SSH and WireGuard to use OpenVPN.</string>
-    <string name="editor_tunnel_conflict">Use only one tunnel: SSH, WireGuard or OpenVPN.</string>
     <string name="editor_error_required">This field is required.</string>
     <string name="editor_error_host">Use a hostname or IP address without spaces.</string>
     <string name="editor_error_port">Enter a port from 1 to 65535.</string>
 
     <!-- Session -->
     <string name="session_status_connecting">Connecting to server</string>
-    <string name="session_status_connected">Connected</string>
     <string name="session_status_disconnected">Disconnected</string>
     <string name="session_status_error">Connection failed</string>
     <string name="session_open_in_new_window">Open in New Window</string>
@@ -183,8 +178,6 @@
     <string name="session_waiting_title">Connected · Waiting for first frame</string>
     <string name="session_stage_elapsed">Time in this stage · %1$d s</string>
     <string name="session_last_stage">Last stage · %1$s (%2$d s)</string>
-    <string name="session_waiting_body">The remote desktop will appear here as soon as the first frame arrives.</string>
-    <string name="session_resolution">%1$d × %2$d</string>
     <string name="session_keyboard">Show Keyboard</string>
     <string name="session_keyboard_hide">Hide keyboard</string>
     <string name="session_key_ctrl">Ctrl</string>
@@ -202,13 +195,8 @@
     <string name="session_more_actions">More</string>
     <string name="session_hide_controls">Hide Toolbar</string>
     <string name="session_show_controls">Show Toolbar</string>
-    <string name="session_scroll_up">scroll up</string>
-    <string name="session_scroll_down">scroll down</string>
-    <string name="session_scroll_left">scroll left</string>
-    <string name="session_scroll_right">scroll right</string>
     <string name="session_clipboard">Clipboard</string>
     <string name="session_observe_mode">Observe Mode</string>
-    <string name="session_status_observing">%1$s · Observe mode</string>
     <string name="session_pointer_direct">Touch</string>
     <string name="session_displays">Select Display</string>
     <string name="session_all_displays">All Displays</string>
@@ -235,7 +223,6 @@
     <string name="session_download_hint">Remote file path</string>
     <string name="session_download_start">Download</string>
     <string name="session_download_preparing">Preparing download…</string>
-    <string name="session_download_saved">Saved to %1$s</string>
     <string name="session_download_failed">Download failed: %1$s</string>
     <string name="session_download_progress_fallback">Download</string>
     <string name="session_error_ssh_key_missing">SSH key not found. Choose a key in the connection settings.</string>
@@ -256,7 +243,6 @@
     <string name="session_failure_ssh_tunnel">The SSH tunnel failed.</string>
     <string name="session_failure_closed">The connection was closed.</string>
     <string name="session_failure_invalid_input">The connection settings are invalid.</string>
-    <string name="session_clipboard_received">Remote clipboard</string>
     <string name="session_pointer_trackpad">Trackpad</string>
     <string name="editor_shared_clipboard">Use Shared Clipboard</string>
     <string name="editor_shared_clipboard_hint">Automatically exchange clipboard text, including when the remote computer requests it. Manual transfers are always available.</string>
@@ -267,14 +253,15 @@
     <string name="session_typing">Typing…</string>
     <string name="session_type_hint">Review the text and check the focused remote field. Some consoles support only US keyboard layouts.</string>
     <string name="session_type_warning">Line breaks press Enter and may run commands. Tabs may move focus to another field.</string>
-    <string name="session_type_too_long">Use at most %1$d characters. Nothing was typed.</string>
+    <plurals name="session_type_too_long">
+        <item quantity="one">Use at most %1$d character. Nothing was typed.</item>
+        <item quantity="other">Use at most %1$d characters. Nothing was typed.</item>
+    </plurals>
     <string name="session_type_invalid">Remove unsupported control or invalid characters before typing.</string>
     <string name="session_type_failed">Typing stopped. Check the remote field before trying again. Some text may already have been typed.</string>
     <string name="session_clipboard_copy_remote">Copy Remote Clipboard</string>
     <string name="session_clipboard_empty">Local clipboard has no text.</string>
-    <string name="session_clipboard_requesting">Requesting remote clipboard…</string>
     <string name="session_clipboard_no_reply">No clipboard text received.</string>
-    <string name="session_clipboard_copied_latest">Copied the last text received from this server.</string>
     <string name="session_clipboard_copy_first">Copy text on the remote computer first.</string>
     <string name="session_clipboard_fetch_failed">Could not request remote clipboard.</string>
     <string name="session_clipboard_invalid_text">Check the text size and encoding. Classic VNC clipboards only support Latin-1.</string>
@@ -284,20 +271,13 @@
     <string name="session_quality">Picture Quality</string>
     <string name="session_send_file">Send Files…</string>
     <string name="session_upload_preparing">Preparing transfer…</string>
-    <string name="session_upload_done">Sent %1$d file(s)</string>
+    <plurals name="session_upload_done">
+        <item quantity="one">Sent %1$d file</item>
+        <item quantity="other">Sent %1$d files</item>
+    </plurals>
     <string name="session_upload_failed">Transfer failed: %1$s</string>
     <string name="session_enter_fullscreen">Enter fullscreen</string>
     <string name="session_exit_fullscreen">Exit fullscreen</string>
-    <string name="session_action_prefix">Input: %1$s</string>
-    <string name="session_key_sent">key “%1$s”</string>
-    <plurals name="session_clipboard_sent">
-        <item quantity="one">clipboard sent (%1$d character)</item>
-        <item quantity="other">clipboard sent (%1$d characters)</item>
-    </plurals>
-    <plurals name="session_region_copied">
-        <item quantity="one">region copied (%1$d byte)</item>
-        <item quantity="other">region copied (%1$d bytes)</item>
-    </plurals>
 
     <!-- Quality presets -->
     <string name="quality_low">Low</string>
@@ -327,7 +307,10 @@
     <string name="settings_discover_nearby">Discover nearby devices</string>
     <string name="settings_discover_nearby_hint">Find available devices on your local network.</string>
     <string name="settings_ssh_keys">SSH keys</string>
-    <string name="settings_ssh_keys_count">%1$d saved</string>
+    <plurals name="settings_ssh_keys_count">
+        <item quantity="one">%1$d saved key</item>
+        <item quantity="other">%1$d saved keys</item>
+    </plurals>
     <string name="settings_manage">Manage</string>
     <string name="settings_updates">App updates</string>
     <string name="settings_update_channel">Update channel</string>
@@ -400,7 +383,6 @@
     <string name="session_mac_personal">Open my desktop</string>
     <string name="session_mac_share">Join the current desktop</string>
     <string name="session_pointer_hybrid">Hybrid Mode</string>
-    <string name="session_reset_zoom">Reset Zoom</string>
     <string name="session_display_options">Display Settings</string>
     <string name="session_pointer_mode">Cursor Mode</string>
     <string name="session_hot_corners">Hot Corners</string>
@@ -418,7 +400,6 @@
     <string name="editor_remote_system_scale">Remote System Scale</string>
     <string name="session_actual_size">Actual Size (1:1)</string>
     <string name="editor_scale_percent">%1$d%%</string>
-    <string name="iphone_back">Back</string>
     <string name="iphone_refresh">Refresh iPhones</string>
     <string name="iphone_pair">Pair an iPhone over Wi-Fi</string>
     <string name="iphone_cancel">Cancel</string>
@@ -502,7 +483,6 @@
     <string name="tunnel_legacy">This connection only</string>
     <string name="tunnel_missing">Unavailable tunnel</string>
     <string name="tunnel_create">New tunnel…</string>
-    <string name="tunnel_selection">Tunnel · %1$s</string>
     <string name="tunnel_failed">Could not save changes. Check the name and connections using this tunnel.</string>
     <string name="tunnel_delete_confirm">Delete this tunnel and its saved settings?</string>
     <string name="tunnel_empty">Create a tunnel to share it across connections.</string>

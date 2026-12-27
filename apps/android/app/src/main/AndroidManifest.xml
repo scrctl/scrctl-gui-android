@@ -57,12 +57,14 @@
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:host="*" />
+                <data android:scheme="content" />
+                <data android:host="*" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="text/plain" />
                 <data android:pathPattern=".*\\.vv" />
                 <data android:pathPattern=".*\\..*\\.vv" />
                 <data android:pathPattern=".*\\.VV" />
+                <data android:pathPattern=".*\\..*\\.VV" />
                 <data android:pathSuffix=".vv" />
                 <data android:pathSuffix=".VV" />
             </intent-filter>

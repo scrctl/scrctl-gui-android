@@ -3,11 +3,9 @@
     <string name="hp_address">Enter a private IPv4 address</string>
     <string name="hp_quick">Use a private IPv4 address. You can also paste user@host.</string>
     <string name="hp_trust">Use a trusted network only. This mode cannot verify the Mac’s identity. Its display may go dark.</string>
-    <string name="hp_password">Mac password</string>
     <string name="hp_remember">Remember password for this connection</string>
     <string name="hp_store">Stored in the encrypted connection library</string>
     <string name="hp_invalid">Enter an account and password of up to 63 UTF-8 bytes each.</string>
-    <string name="hp_connect">Connect</string>
     <string name="hp_error_tunnel">Could not open the selected tunnel. Check its settings and try again.</string>
     <string name="hp_error_login">Could not start Mac screen sharing. Check the address, account and Screen Sharing settings.</string>
     <string name="hp_error_stream">The Mac returned an unexpected video format.</string>
@@ -22,11 +20,7 @@
     <string name="hp_commit_failed">Cannot send this text. Release modifiers and try a shorter message.</string>
     <string name="hp_key_unsupported">Choose Local input method to send composed text, or type phonetic keys for the remote Mac.</string>
     <string name="hp_switch_input">Switch Mac input source</string>
-    <string name="hp_control">Control</string>
-    <string name="hp_waiting">Waiting for the Mac display…</string>
     <string name="hp_stale">Connection or tunnel changed. Open the card again.</string>
-    <string name="hp_input">Send keystrokes (US keyboard)</string>
-    <string name="hp_send">Send</string>
     <string name="hp_refresh_picture">Refresh picture</string>
     <string name="hp_scroll">Two-finger scrolling</string>
     <string name="hp_scroll_slow">Slow</string>

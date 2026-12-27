@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.ui.session
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,7 +68,7 @@ internal fun KeyboardTypingDialog(preview: KeyboardPreview, onDismiss: () -> Uni
                 when {
                     failed -> Text(stringResource(R.string.session_type_failed), color = MaterialTheme.colorScheme.error)
                     issue == TypingIssue.TooLong -> Text(
-                        stringResource(R.string.session_type_too_long, TYPING_LIMIT),
+                        pluralStringResource(R.plurals.session_type_too_long, TYPING_LIMIT, TYPING_LIMIT),
                         color = MaterialTheme.colorScheme.error,
                     )
                     unsupported -> Text(stringResource(R.string.spice_keyboard_unsupported), color = MaterialTheme.colorScheme.error)

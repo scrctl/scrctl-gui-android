@@ -27,16 +27,16 @@
     <string name="library_delete_group_action">刪除</string>
     <string name="library_move_up">上移</string>
     <string name="library_move_down">下移</string>
-    <string name="library_count">%1$d 臺裝置</string>
+    <plurals name="library_count">
+        <item quantity="other">%1$d 臺裝置</item>
+    </plurals>
     <string name="library_no_results">沒有匹配的連線</string>
     <string name="library_empty_title">連線庫為空</string>
     <string name="library_empty_body">儲存一個 VNC 伺服器，下次即可一鍵打開。</string>
     <string name="library_empty_action">新增第一個連線</string>
     <string name="library_connect_in_observe_mode">以觀察模式連線</string>
     <string name="library_edit_connection">編輯連線</string>
-    <string name="library_connection_thumbnail">伺服器縮略圖</string>
     <string name="library_quick_connect">快速連線</string>
-    <string name="library_quick_connect_subtitle">輸入 URL 以啟動連線。</string>
     <string name="library_quick_connect_url">連線位址</string>
     <string name="library_quick_connect_hint">例如 vnc://user@host:5900</string>
     <string name="library_quick_connect_invalid">請輸入有效的 vnc:// 位址。</string>
@@ -49,7 +49,9 @@
     <string name="library_tab_nearby">附近</string>
     <string name="library_tab_library">連線庫</string>
     <string name="library_nearby_title">附近</string>
-    <string name="library_nearby_count">附近 %1$d 臺</string>
+    <plurals name="library_nearby_count">
+        <item quantity="other">附近 %1$d 臺</item>
+    </plurals>
     <string name="library_nearby_empty_title">附近沒有裝置</string>
     <string name="library_nearby_empty_body">在此網路中共享螢幕的裝置會顯示在這裡。</string>
     <string name="library_nearby_off_title">附近發現已關閉</string>
@@ -120,8 +122,6 @@
     <string name="editor_username_optional">選填。Apple 螢幕共享需要填寫。</string>
     <string name="editor_group">群組</string>
     <string name="editor_group_none">無</string>
-    <string name="editor_vnc_password">VNC 密碼</string>
-    <string name="editor_optional">選填</string>
     <string name="editor_color">顏色</string>
     <string name="accent_teal">青綠</string>
     <string name="accent_rose">玫瑰</string>
@@ -140,10 +140,7 @@
     <string name="editor_zoom_toggle">允許雙指縮放</string>
     <string name="editor_observe_description">查看遠端桌面，禁用遠端輸入。</string>
     <string name="editor_zoom_description">雙指可放大遠端螢幕；關閉後雙指手勢只用於捲動。</string>
-    <string name="editor_ssh_toggle">透過 SSH 通道連線</string>
-    <string name="editor_ssh_description">透過 SSH 跳板機轉發 VNC 流量，VNC 位址從跳板機側解析。</string>
     <string name="editor_ssh_host">SSH 跳板機位址</string>
-    <string name="editor_ssh_host_help">留空則使用 VNC 主機位址。</string>
     <string name="editor_ssh_username">SSH 使用者名稱</string>
     <string name="editor_ssh_password">SSH 密碼</string>
     <string name="editor_ssh_password_optional">留空則使用金鑰代理。</string>
@@ -156,22 +153,18 @@
     <string name="editor_wireguard_loaded">已匯入的 WireGuard 設定</string>
     <string name="editor_wireguard_remove">移除</string>
     <string name="editor_wireguard_import_failed">無法讀取檔案，請選擇不超過 64 KiB 的 UTF-8 .conf 檔案。</string>
-    <string name="editor_wireguard_conflict">關閉 SSH 和 OpenVPN 後才能使用 WireGuard。</string>
     <string name="editor_openvpn_title">OpenVPN</string>
     <string name="editor_openvpn_description">匯入內嵌憑證的 .ovpn 設定檔案。</string>
     <string name="editor_openvpn_import">匯入 .ovpn 設定</string>
     <string name="editor_openvpn_loaded">已匯入的 OpenVPN 設定</string>
     <string name="editor_openvpn_remove">移除</string>
     <string name="editor_openvpn_import_failed">無法讀取檔案，請選擇不超過 256 KiB 的 UTF-8 .ovpn 設定。</string>
-    <string name="editor_openvpn_conflict">關閉 SSH 和 WireGuard 後才能使用 OpenVPN。</string>
-    <string name="editor_tunnel_conflict">SSH、WireGuard 與 OpenVPN 只能啟用一種通道。</string>
     <string name="editor_error_required">此字段為必填項。</string>
     <string name="editor_error_host">請輸入不含空白的主機名稱或 IP 位址。</string>
     <string name="editor_error_port">請輸入 1 到 65535 之間的連接埠。</string>
 
     <!-- 工作階段 -->
     <string name="session_status_connecting">正在連線伺服器</string>
-    <string name="session_status_connected">已連線</string>
     <string name="session_status_disconnected">已中斷</string>
     <string name="session_status_error">連線失敗</string>
     <string name="session_open_in_new_window">在新視窗打開</string>
@@ -183,8 +176,6 @@
     <string name="session_waiting_title">已連線，等待首影格</string>
     <string name="session_stage_elapsed">目前階段已等待 %1$d 秒</string>
     <string name="session_last_stage">最後階段 · %1$s（%2$d 秒）</string>
-    <string name="session_waiting_body">遠端桌面畫面將在這裡顯示。</string>
-    <string name="session_resolution">%1$d × %2$d</string>
     <string name="session_keyboard">顯示鍵盤</string>
     <string name="session_keyboard_hide">收起鍵盤</string>
     <string name="session_key_ctrl">Ctrl</string>
@@ -202,13 +193,8 @@
     <string name="session_more_actions">更多</string>
     <string name="session_hide_controls">隱藏工具欄</string>
     <string name="session_show_controls">顯示工具欄</string>
-    <string name="session_scroll_up">向上捲動</string>
-    <string name="session_scroll_down">向下捲動</string>
-    <string name="session_scroll_left">向左捲動</string>
-    <string name="session_scroll_right">向右捲動</string>
     <string name="session_clipboard">剪貼簿</string>
     <string name="session_observe_mode">查看模式</string>
-    <string name="session_status_observing">%1$s · 觀察模式</string>
     <string name="session_pointer_direct">觸控</string>
     <string name="session_displays">選擇顯示器</string>
     <string name="session_all_displays">所有顯示器</string>
@@ -235,7 +221,6 @@
     <string name="session_download_hint">遠端檔案路徑</string>
     <string name="session_download_start">下載</string>
     <string name="session_download_preparing">正在準備下載…</string>
-    <string name="session_download_saved">已儲存到 %1$s</string>
     <string name="session_download_failed">下載失敗：%1$s</string>
     <string name="session_download_progress_fallback">下載</string>
     <string name="session_error_ssh_key_missing">找不到此連線使用的 SSH 金鑰，請在連線設定中選擇金鑰。</string>
@@ -256,7 +241,6 @@
     <string name="session_failure_ssh_tunnel">SSH 通道連線失敗。</string>
     <string name="session_failure_closed">連線已關閉。</string>
     <string name="session_failure_invalid_input">連線設定無效。</string>
-    <string name="session_clipboard_received">遠端剪貼簿</string>
     <string name="session_pointer_trackpad">觸控板</string>
     <string name="editor_shared_clipboard">使用共享剪貼簿</string>
     <string name="editor_shared_clipboard_hint">自動同步文字，並允許遠端電腦請求本機剪貼簿。關閉後仍可手動傳送和取得。</string>
@@ -267,14 +251,14 @@
     <string name="session_typing">正在輸入…</string>
     <string name="session_type_hint">請確認遠端輸入焦點和鍵盤設定，再檢查下方文字。部分控制檯僅支援美式鍵盤。</string>
     <string name="session_type_warning">換行會按下Return，可能執行命令。製表符會按下 Tab，可能切換輸入焦點。</string>
-    <string name="session_type_too_long">最多輸入 %1$d 個字元。未傳送任何按鍵。</string>
+    <plurals name="session_type_too_long">
+        <item quantity="other">最多輸入 %1$d 個字元。未傳送任何按鍵。</item>
+    </plurals>
     <string name="session_type_invalid">請先移除不支援的控制字元或無效字元。</string>
     <string name="session_type_failed">輸入已停止。部分文字可能已輸入，請先檢查遠端內容再重試。</string>
     <string name="session_clipboard_copy_remote">拷貝遠端剪貼簿</string>
     <string name="session_clipboard_empty">本機剪貼簿中沒有文字。</string>
-    <string name="session_clipboard_requesting">正在請求遠端剪貼簿…</string>
     <string name="session_clipboard_no_reply">未收到剪貼簿文字。</string>
-    <string name="session_clipboard_copied_latest">已拷貝本次連線最近收到的文字。</string>
     <string name="session_clipboard_copy_first">請先在遠端電腦上覆制文字。</string>
     <string name="session_clipboard_fetch_failed">無法請求遠端剪貼簿。</string>
     <string name="session_clipboard_invalid_text">請檢查文字大小和編碼。傳統 VNC 剪貼簿只支援 Latin-1 字元。</string>
@@ -284,18 +268,12 @@
     <string name="session_quality">畫質</string>
     <string name="session_send_file">傳送檔案…</string>
     <string name="session_upload_preparing">正在準備傳輸…</string>
-    <string name="session_upload_done">已傳送 %1$d 個檔案</string>
+    <plurals name="session_upload_done">
+        <item quantity="other">已傳送 %1$d 個檔案</item>
+    </plurals>
     <string name="session_upload_failed">傳輸失敗：%1$s</string>
     <string name="session_enter_fullscreen">進入全螢幕</string>
     <string name="session_exit_fullscreen">結束全螢幕</string>
-    <string name="session_action_prefix">輸入：%1$s</string>
-    <string name="session_key_sent">按鍵「%1$s」</string>
-    <plurals name="session_clipboard_sent">
-        <item quantity="other">剪貼簿已傳送（%1$d 個字元）</item>
-    </plurals>
-    <plurals name="session_region_copied">
-        <item quantity="other">區域已拷貝（%1$d 位元組）</item>
-    </plurals>
 
     <!-- 畫質預設 -->
     <string name="quality_low">低</string>
@@ -325,7 +303,9 @@
     <string name="settings_discover_nearby">自動發現附近裝置</string>
     <string name="settings_discover_nearby_hint">尋找本機網路中可連線的裝置。</string>
     <string name="settings_ssh_keys">SSH 金鑰</string>
-    <string name="settings_ssh_keys_count">已儲存 %1$d 個</string>
+    <plurals name="settings_ssh_keys_count">
+        <item quantity="other">已儲存 %1$d 個</item>
+    </plurals>
     <string name="settings_manage">管理</string>
     <string name="settings_updates">應用程式更新</string>
     <string name="settings_update_channel">更新頻道</string>
@@ -398,7 +378,6 @@
     <string name="session_mac_personal">打開自己的桌面</string>
     <string name="session_mac_share">加入目前桌面</string>
     <string name="session_pointer_hybrid">混合模式</string>
-    <string name="session_reset_zoom">重置縮放</string>
     <string name="session_display_options">畫面設定</string>
     <string name="session_pointer_mode">指標模式</string>
     <string name="session_hot_corners">觸發角</string>
@@ -416,7 +395,6 @@
     <string name="editor_remote_system_scale">遠端系統縮放</string>
     <string name="session_actual_size">實際大小（1:1）</string>
     <string name="editor_scale_percent">%1$d%%</string>
-    <string name="iphone_back">返回</string>
     <string name="iphone_refresh">重新整理 iPhone</string>
     <string name="iphone_pair">透過 Wi-Fi 配對 iPhone</string>
     <string name="iphone_cancel">取消</string>
@@ -500,7 +478,6 @@
     <string name="tunnel_legacy">僅此連線</string>
     <string name="tunnel_missing">通道不可用</string>
     <string name="tunnel_create">新增通道…</string>
-    <string name="tunnel_selection">通道 · %1$s</string>
     <string name="tunnel_failed">無法儲存更改。請檢查名稱和使用此通道的連線。</string>
     <string name="tunnel_delete_confirm">刪除此通道及其已儲存的設定？</string>
     <string name="tunnel_empty">新增通道後，可在多個連線中選用。</string>
