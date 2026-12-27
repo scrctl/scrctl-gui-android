@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.ui.editor
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,7 +121,7 @@ fun ConnectionEditorScreen(
     val hp = protocol == ConnectionProtocol.MacHighPerformance
     val hpSeed = seed?.takeIf { it.isHp }
     var hpUser by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.username.orEmpty()) }
-    var hpBandwidth by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.hpBandwidth ?: 0) }
+    var hpBandwidth by rememberSaveable(editorKey) { mutableIntStateOf(hpSeed?.hpBandwidth ?: 0) }
     var hpSize by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.hpSize ?: "fit") }
     val pve = protocol == ConnectionProtocol.Proxmox
     val directSpice = protocol == ConnectionProtocol.SpiceTls
@@ -172,7 +173,7 @@ fun ConnectionEditorScreen(
         mutableStateOf(seed?.zoomEnabled ?: true)
     }
     var remoteScalePercent by rememberSaveable(editorKey) {
-        mutableStateOf(seed?.remoteScalePercent ?: 100)
+        mutableIntStateOf(seed?.remoteScalePercent ?: 100)
     }
     var username by rememberSaveable(editorKey) {
         mutableStateOf(vncSeed?.username.orEmpty())

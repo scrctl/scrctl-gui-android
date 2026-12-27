@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.ui.session
 
+import androidx.core.content.edit
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
@@ -37,8 +38,12 @@ internal fun rememberGestureSettings(): MutableState<GestureSettings> {
             override var value: GestureSettings
                 get() = state.value
                 set(next) {
-                    prefs.edit().putString("speed", next.speed.name).putBoolean("accelerate", next.accelerate)
-                        .putString("pointer", next.pointer.name).putBoolean("pointerAccelerate", next.pointerAccelerate).apply()
+                    prefs.edit {
+                        putString("speed", next.speed.name)
+                        putBoolean("accelerate", next.accelerate)
+                        putString("pointer", next.pointer.name)
+                        putBoolean("pointerAccelerate", next.pointerAccelerate)
+                    }
                 }
         }
     }

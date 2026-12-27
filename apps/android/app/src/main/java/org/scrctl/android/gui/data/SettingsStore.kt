@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.data
 
+import androidx.core.content.edit
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.channels.awaitClose
@@ -15,11 +16,14 @@ class SettingsStore(context: Context) {
 
     fun toolbarDock() = enumValueOrDefault(preferences.getString("toolbarDock", null), ToolbarDock.Bottom)
     fun observeToolbarDock() = observePreference("toolbarDock", ::toolbarDock)
-    fun setToolbarDock(edge: ToolbarDock) = preferences.edit().putString("toolbarDock", edge.name).apply()
+    fun setToolbarDock(edge: ToolbarDock) = preferences.edit { putString("toolbarDock", edge.name) }
 
     fun restorePosition() = preferences.getFloat("restoreX", 1f) to preferences.getFloat("restoreY", 1f)
     fun setRestorePosition(x: Float, y: Float) =
-        preferences.edit().putFloat("restoreX", x).putFloat("restoreY", y).apply()
+        preferences.edit {
+            putFloat("restoreX", x)
+            putFloat("restoreY", y)
+        }
 
     private fun toolbarItems() = SessionToolbarItem.decode(preferences.getString("toolbarItems", null))
 
@@ -56,16 +60,16 @@ class SettingsStore(context: Context) {
     )
 
     fun save(settings: AppSettings) {
-        preferences.edit()
-            .putString("themeMode", settings.themeMode.name)
-            .putString("updateChannel", settings.updateChannel.name)
-            .putString("librarySort", settings.librarySort.name)
-            .putBoolean("discoverNearby", settings.discoverNearby)
-            .putBoolean("showSessionPreviews", settings.showSessionPreviews)
-            .putBoolean("showRemoteCursor", settings.showRemoteCursor)
-            .putString("frameRenderer", settings.frameRenderer.name)
-            .putString("toolbarItems", settings.toolbarItems.joinToString(",") { it.id })
-            .apply()
+        preferences.edit {
+            putString("themeMode", settings.themeMode.name)
+            putString("updateChannel", settings.updateChannel.name)
+            putString("librarySort", settings.librarySort.name)
+            putBoolean("discoverNearby", settings.discoverNearby)
+            putBoolean("showSessionPreviews", settings.showSessionPreviews)
+            putBoolean("showRemoteCursor", settings.showRemoteCursor)
+            putString("frameRenderer", settings.frameRenderer.name)
+            putString("toolbarItems", settings.toolbarItems.joinToString(",") { it.id })
+        }
     }
 
     private inline fun <reified T : Enum<T>> enumValueOrDefault(value: String?, default: T): T =

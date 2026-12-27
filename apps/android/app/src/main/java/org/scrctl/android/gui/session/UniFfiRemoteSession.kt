@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.session
 
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -1418,7 +1419,7 @@ internal class UniFfiRemoteSession(
             val scale = minOf(1f, 640f / source.width, 360f / source.height)
             val width = (source.width * scale).roundToInt().coerceAtLeast(1)
             val height = (source.height * scale).roundToInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(width, height)
             Canvas(bitmap).drawBitmap(source, null, BitmapRect(0, 0, width, height), previewPaint)
             previewDirty = false
             capture to bitmap
@@ -1612,10 +1613,10 @@ internal class UniFfiRemoteSession(
         (value + divisor - 1) / divisor
 
     private fun allocate(width: Int, height: Int) {
-        val a = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+        val a = createBitmap(width, height).apply {
             eraseColor(Color.BLACK)
         }
-        val b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+        val b = createBitmap(width, height).apply {
             eraseColor(Color.BLACK)
         }
         diagnosticBackSequence = null

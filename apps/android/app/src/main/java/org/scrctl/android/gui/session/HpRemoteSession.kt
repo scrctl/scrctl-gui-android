@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.session
 
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.view.Surface
 import kotlinx.coroutines.*
@@ -38,7 +39,7 @@ internal class HpRemoteSession(
 
     suspend fun screenshotBitmap(): android.graphics.Bitmap? {
         val surface = output.value?.takeIf { ready && it.isValid } ?: return null
-        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         return suspendCancellableCoroutine { result ->
             try {
                 android.view.PixelCopy.request(surface, bitmap, { status ->

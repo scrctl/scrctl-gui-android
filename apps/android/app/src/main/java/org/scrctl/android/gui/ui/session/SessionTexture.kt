@@ -18,7 +18,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.scrctl.android.gui.session.UniFfiRemoteSession
 
 @Composable
-internal fun SessionTexture(
+internal fun sessionTexture(
     session: org.scrctl.android.gui.session.RemoteSession,
     destination: Rect,
     modifier: Modifier,

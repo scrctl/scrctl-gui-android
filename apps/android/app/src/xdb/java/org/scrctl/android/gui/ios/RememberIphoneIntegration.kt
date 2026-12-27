@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.ios
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,7 +100,7 @@ private fun IphoneSession(
     var showTraffic by remember(device.id) { mutableStateOf(false) }
     var fullscreen by rememberSaveable { mutableStateOf(true) }
     var controls by rememberSaveable { mutableStateOf(true) }
-    var attempt by remember { mutableStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
     SessionSystemBars(fullscreen)
     LaunchedEffect(device, active, attempt) {
         if (active) {

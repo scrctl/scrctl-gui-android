@@ -101,7 +101,6 @@ private data class SessionAction(
 
 @Composable
 internal fun SessionToolbar(
-    highPerformance: Boolean = false,
     onRefreshPicture: () -> Unit,
     toolbarItems: List<SessionToolbarItem>,
     spice: Boolean,
@@ -165,6 +164,7 @@ internal fun SessionToolbar(
     onHideChrome: () -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
+    highPerformance: Boolean = false,
 ) {
     val disconnect = SessionAction(
         stringResource(R.string.session_disconnect),

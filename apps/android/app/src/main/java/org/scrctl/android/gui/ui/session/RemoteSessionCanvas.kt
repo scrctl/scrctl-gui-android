@@ -105,7 +105,7 @@ internal fun BoxScope.RemoteSessionCanvas(
             scaleY = target.height / size.height.coerceAtLeast(1f)
         }
         val bounds = Size(canvasSize.width.toFloat(), canvasSize.height.toFloat())
-        val ready = SessionTexture(
+        val ready = sessionTexture(
             renderer,
             when {
                 live == null -> Rect.Zero

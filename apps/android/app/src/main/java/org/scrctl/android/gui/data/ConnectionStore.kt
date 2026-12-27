@@ -1,5 +1,6 @@
 package org.scrctl.android.gui.data
 
+import androidx.core.content.edit
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -61,11 +62,11 @@ class ConnectionStore(
         runCatching {
             val recent = globalHistory().filterNot { it == name }
             val hidden = recentUsers("hidden").filterNot { it == name }
-            val editor = usernames.edit()
-                .putString("global", encodeUsers((if (remove) recent else listOf(name) + recent).take(30)))
-                .putString("hidden", encodeUsers(if (remove) hidden + name else hidden))
-            legacyKeys.forEach { editor.remove(it) }
-            editor.apply()
+            usernames.edit {
+                putString("global", encodeUsers((if (remove) recent else listOf(name) + recent).take(30)))
+                putString("hidden", encodeUsers(if (remove) hidden + name else hidden))
+                legacyKeys.forEach { remove(it) }
+            }
         }.onFailure { Log.w(TAG, "Could not update recent usernames") }
     }
 
