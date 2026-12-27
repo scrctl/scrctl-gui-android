@@ -34,12 +34,12 @@ done
 cd "$CORE"
 cargo ndk -P 26 "${targets[@]}" -o "$stage/jniLibs" "${build[@]}"
 cargo run --locked -p rfb-ffi-bindgen -- generate \
-  --library "$stage/jniLibs/arm64-v8a/librfb_ffi.so" --language kotlin \
+  --library "$stage/jniLibs/arm64-v8a/librfb_ffi.so" --language kotlin --config "$ROOT/apps/android/uniffi.toml" \
   --out-dir "$stage/bindings" --no-format
 
 cargo ndk -P 26 -t arm64-v8a -o "$stage/jniLibs" build --locked -p xdb-ffi --features xdb --release
 cargo run --locked -p rfb-ffi-bindgen -- generate \
-  --library "$stage/jniLibs/arm64-v8a/libxdb_ffi.so" --language kotlin \
+  --library "$stage/jniLibs/arm64-v8a/libxdb_ffi.so" --language kotlin --config "$ROOT/apps/android/uniffi.toml" \
   --out-dir "$stage/ios" --no-format
 test -s "$stage/ios/uniffi/xdb_ffi/xdb_ffi.kt"
 
