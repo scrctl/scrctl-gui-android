@@ -16,6 +16,7 @@ data class UpdateInfo(
     val notes: String,
     val pageUrl: String,
     val downloadUrl: String?,
+    val assetId: Long? = null,
 )
 
 sealed interface UpdateCheck {
@@ -110,6 +111,7 @@ object UpdateChecker {
         }
 
         var apkUrl: String? = null
+        var assetId: Long? = null
         var apkVersionCode: Int? = null
         val assets = root.optJSONArray("assets")
         if (assets != null) {
@@ -119,6 +121,7 @@ object UpdateChecker {
                 val url = asset.optString("browser_download_url")
                 if (!name.endsWith(".apk") || !url.startsWith("https://")) continue
                 apkUrl = url
+                assetId = asset.optLong("id").takeIf { it > 0 }
                 apkVersionCode = asset.optString("label").removePrefix(APK_BUILD_LABEL).toIntOrNull()
                 if (name.contains("android")) break
             }
@@ -136,6 +139,7 @@ object UpdateChecker {
                 notes = notes,
                 pageUrl = pageUrl,
                 downloadUrl = apkUrl,
+                assetId = assetId,
             ),
         )
     }

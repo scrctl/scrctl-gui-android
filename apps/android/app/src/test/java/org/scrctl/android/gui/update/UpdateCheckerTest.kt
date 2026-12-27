@@ -37,6 +37,21 @@ class UpdateCheckerTest {
     private fun json(vararg releases: JSONObject): String = JSONArray(releases.toList()).toString()
 
     @Test
+    fun rollingSnapshotUsesAssetIdEvenWhenUrlIsUnchanged() {
+        val snapshot = release("snapshot")
+        fun candidate(id: Long): UpdateInfo {
+            snapshot.getJSONArray("assets").getJSONObject(0).put("id", id)
+            val result = UpdateChecker.parse(json(snapshot), "0.1.0", UpdateChannel.Snapshot, null)
+            return (result as UpdateCheck.Available).info
+        }
+        val first = candidate(100)
+        val second = candidate(101)
+        assertEquals(first.downloadUrl, second.downloadUrl)
+        assertEquals(100L, first.assetId)
+        assertEquals(101L, second.assetId)
+    }
+
+    @Test
     fun compares_versions() {
         assertTrue(UpdateChecker.isNewer("0.2.0", "0.1.9"))
         assertTrue(!UpdateChecker.isNewer("1.0", "1.0.0"))
