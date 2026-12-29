@@ -782,6 +782,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_remotesession_set_frame_updates_paused(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_remotesession_set_quality(
@@ -1020,6 +1022,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_diagnostics_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_rfb_ffi_fn_method_remotesession_set_frame_updates_paused(`ptr`: Long,`paused`: Byte,
+    ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_on_demand_updates(`ptr`: Long,`enabled`: Byte,
     ): Long
     external fun uniffi_rfb_ffi_fn_method_remotesession_set_quality(`ptr`: Long,`level`: Byte,
@@ -1440,6 +1444,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_frame_diagnostics_enabled() and 0xFFFF) != 51971) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_frame_updates_paused() and 0xFFFF) != 46552) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_method_remotesession_set_on_demand_updates() and 0xFFFF) != 22380) {
@@ -4446,6 +4453,12 @@ public interface RemoteSessionInterface {
     fun `setFrameDiagnosticsEnabled`(`enabled`: kotlin.Boolean)
 
     /**
+     * Suspend VNC pixel requests without closing the transport. Keep polling events.
+     * Resuming requests a complete refresh of the latest viewport.
+     */
+    suspend fun `setFrameUpdatesPaused`(`paused`: kotlin.Boolean)
+
+    /**
      * Selects manual delivery without reconnecting.
      */
     suspend fun `setOnDemandUpdates`(`enabled`: kotlin.Boolean)
@@ -5288,6 +5301,33 @@ open class RemoteSession: Disposable, AutoCloseable, RemoteSessionInterface
     }
     
     
+
+
+    /**
+     * Suspend VNC pixel requests without closing the transport. Keep polling events.
+     * Resuming requests a complete refresh of the latest viewport.
+     */
+    @Throws(SessionFailure::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setFrameUpdatesPaused`(`paused`: kotlin.Boolean) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_rfb_ffi_fn_method_remotesession_set_frame_updates_paused(
+                uniffiHandle,
+
+        FfiConverterBoolean.lower(`paused`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_rfb_ffi_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_rfb_ffi_rust_future_free_void(future) },
+        // lift function
+        { },
+
+        // Error FFI converter
+        SessionFailure.ErrorHandler,
+    )
+    }
 
     
     /**
