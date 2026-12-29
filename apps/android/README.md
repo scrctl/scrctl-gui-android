@@ -7,6 +7,8 @@ viewer file.
 
 Select Sunshine, enter the host and base port (default 47989), then approve the PIN on the host to launch or resume an app. Up to four gamepads are supported with a compatible virtual gamepad driver on the host.
 
+When the session is no longer visible, VNC pauses pixel requests on the existing connection and refreshes the viewport on return. Mac High Performance, Sunshine, direct SPICE, Proxmox and XDB can stop streaming and reopen the transport for the same session. Returning may require authentication or recreate virtual devices. Sunshine only resumes the original running app on the paired host. One-use viewer tickets and active transfers can prevent suspension. Android can still reclaim the app or close its sockets.
+
 Use JDK 17, Android SDK 36, NDK 29.0.14206865, Rust with cargo-ndk, CMake,
 Ninja and Python 3. Install the Rust targets aarch64-linux-android,
 armv7-linux-androideabi and x86_64-linux-android. Run from the repository root.
