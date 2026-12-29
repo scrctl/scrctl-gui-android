@@ -1,7 +1,6 @@
 package org.scrctl.android.gui
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,7 +19,7 @@ import org.scrctl.android.gui.ui.theme.ScrctlGuiTheme
 
 /// A single remote session hosted in its own task, so freeform/desktop mode
 /// can show several sessions side by side.
-class SessionWindowActivity : ComponentActivity() {
+class SessionWindowActivity : SessionInputActivity() {
     companion object {
         const val EXTRA_CONNECTION_ID = "connectionId"
     }

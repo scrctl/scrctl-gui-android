@@ -3,12 +3,11 @@ package org.scrctl.android.gui
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import org.scrctl.android.gui.ui.library.parseQuickConnectUrl
 
-class MainActivity : ComponentActivity() {
+class MainActivity : SessionInputActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {

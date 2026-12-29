@@ -165,6 +165,7 @@ internal fun SessionToolbar(
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
     highPerformance: Boolean = false,
+    sunshine: Boolean = false,
 ) {
     val disconnect = SessionAction(
         stringResource(R.string.session_disconnect),
@@ -288,21 +289,21 @@ internal fun SessionToolbar(
                 if (connected && !observing) add(SessionAction(
                     stringResource(R.string.gesture_controls), onClick = { showControls = true },
                 ))
-                if (spice && audioSupported) add(SessionAction(
-                    stringResource(R.string.spice_playback),
+                if ((spice || sunshine) && audioSupported) add(SessionAction(
+                    stringResource(if (sunshine) R.string.sunshine_audio else R.string.spice_playback),
                     checked = playAudio,
                     enabled = connected,
                     onClick = onTogglePlayback,
                 ))
                 add(SessionAction(stringResource(R.string.session_info), checked = showTraffic,
-                    enabled = connected, onClick = onTraffic))
-                if (!spice && !highPerformance) add(SessionAction(
+                    enabled = connected && !sunshine, onClick = onTraffic))
+                if (!spice && !highPerformance && !sunshine) add(SessionAction(
                     stringResource(R.string.session_debug_info),
                     checked = showDiagnostics,
                     enabled = connected,
                     onClick = onToggleDiagnostics,
                 ))
-                add(SessionAction(
+                if (!sunshine) add(SessionAction(
                     stringResource(R.string.remote_resolution),
                     enabled = resolutionBlock == null,
                     supportingText = resolutionBlock?.let { stringResource(it) },
@@ -312,7 +313,7 @@ internal fun SessionToolbar(
                 add(SessionAction(stringResource(R.string.session_scale_fit), onClick = onFit))
                 add(SessionAction(stringResource(R.string.session_scale_fill), onClick = onFill))
                 onActualSize?.let { add(SessionAction(stringResource(R.string.session_actual_size), onClick = it)) }
-                if (spice || highPerformance) return@buildList
+                if (spice || highPerformance || sunshine) return@buildList
                 add(SessionAction(stringResource(R.string.session_quality), sectionHeader = true))
                 addAll(QualityPreset.entries.map { preset ->
                     SessionAction(preset.label(), enabled = connected && !changingQuality, checked = preset == quality, onClick = { onQualitySelected(preset) })

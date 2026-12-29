@@ -4,10 +4,18 @@ import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.ConnectionProtocol
 import org.scrctl.android.gui.data.RemotePlatform
 import org.scrctl.android.gui.data.privateMacAddress
+import org.scrctl.android.gui.data.parseSunshineEndpoint
 import org.scrctl.android.gui.data.validHpField
 import java.net.URI
 
 internal data class QuickConnectTarget(val host: String, val port: Int, val username: String?)
+
+internal fun parseQuickSunshine(raw: String): Connection? = parseSunshineEndpoint(raw)?.let {
+    Connection(
+        name = it.host, host = it.host, port = it.port, protocol = ConnectionProtocol.Sunshine,
+        sharedClipboard = false, rememberSelectedDisplay = false,
+    )
+}
 
 internal fun parseQuickConnectUrl(raw: String): QuickConnectTarget? {
     val trimmed = raw.trim()

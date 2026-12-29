@@ -1,0 +1,32 @@
+<resources>
+    <string name="sunshine_name">Sunshine</string>
+    <string name="sunshine_port">HTTP 連接埠</string>
+    <string name="sunshine_quick">輸入主機名稱或 IP，可加上連接埠。預設 HTTP 連接埠為 47989。</string>
+    <string name="sunshine_direct_only">Sunshine 僅支援直接連線，無法使用內建 SSH 或 VPN 通道。</string>
+    <string name="sunshine_bad_address">請輸入主機名稱或 IP 位址。IPv6 位址加上連接埠時，請用方括號括住位址。</string>
+    <string name="sunshine_pair_hint">首次連線時，請在主機的 Sunshine 網頁中輸入這裡顯示的 PIN 碼。配對金鑰儲存在本機。</string>
+    <string name="sunshine_pair">與 Sunshine 配對</string>
+    <string name="sunshine_enter_pin">在主機 %1$s 的 Sunshine 網頁中開啟 PIN 頁面，輸入下方代碼。配對期間請保留此對話框。</string>
+    <string name="sunshine_pair_again">重新配對</string>
+    <string name="sunshine_pin_rejected">配對失敗。請重試並在主機上確認新的 PIN 碼。</string>
+    <string name="sunshine_host_identity">無法驗證 Sunshine 主機身分。請確認位址和憑證後再重新配對。</string>
+    <string name="sunshine_unauthorized">主機拒絕了此裝置的配對憑證。請確認主機後重新配對。</string>
+    <string name="sunshine_key_error">無法在本機讀取或儲存配對憑證。請重新開啟連線後再試。</string>
+    <string name="sunshine_unreachable">無法連線至 Sunshine。請檢查主機和 HTTP 連接埠，預設為 47989。</string>
+    <string name="sunshine_apps">%1$s 上的應用程式</string>
+    <string name="sunshine_choose">選擇要啟動的應用程式。中斷連線後，應用程式會繼續執行。</string>
+    <string name="sunshine_running">主機上已有應用程式在執行。可繼續使用該程式，或在主機上將其關閉後重新整理清單。</string>
+    <string name="sunshine_no_apps">沒有可用的應用程式。請先在主機上新增應用程式，再重新整理。</string>
+    <string name="sunshine_app_id">應用程式 %1$s</string>
+    <string name="sunshine_resume">繼續使用 %1$s</string>
+    <string name="sunshine_refresh">重新整理清單</string>
+    <string name="sunshine_profile">%1$dp · %2$d 影格/秒 · %3$d Mb/s</string>
+    <string name="sunshine_codec">視訊編碼</string>
+    <string name="sunshine_hevc">優先使用 HEVC</string>
+    <string name="sunshine_avc_only">HEVC 無法使用，將使用 H.264。</string>
+    <string name="sunshine_audio">播放主機音訊</string>
+    <string name="sunshine_no_avc">此裝置沒有可用的 H.264 解碼器。</string>
+    <string name="sunshine_input_failed">無法傳送文字。請在恢復控制後重試。</string>
+    <string name="sunshine_decoder_failed">視訊解碼失敗。請改用 H.264 或降低解析度後重試。</string>
+    <string name="sunshine_stream_failed">Sunshine 串流失敗。請檢查主機和網路後重試。</string>
+</resources>

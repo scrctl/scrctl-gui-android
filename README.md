@@ -1,6 +1,8 @@
 # scrctl-android
 
-The [GUI in apps/android](apps/android/README.md) ships a single APK with VNC, Mac High Performance, SPICE and ARM64 iPhone mirroring via XDB. This root Gradle project is the standalone iPhone mirroring client.
+The [GUI in apps/android](apps/android/README.md) ships a single APK with VNC, Mac High Performance, Sunshine, SPICE and ARM64 iPhone mirroring via XDB. This root Gradle project is the standalone iPhone mirroring client.
+
+Select Sunshine, enter the host and base port (default 47989), then approve the PIN on the host to launch or resume an app. Up to four gamepads are supported with a compatible virtual gamepad driver on the host.
 
 A focused native Kotlin / Material 3 Android frontend for iPhone Wi-Fi mirroring
 and control, and an application-sandbox validation host for XDeviceBridge.

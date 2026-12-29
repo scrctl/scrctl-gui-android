@@ -300,7 +300,10 @@ object SessionProvider {
         startInObserveMode: Boolean = connection.startInObserveMode,
         enableVulkan: Boolean = false,
         viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
-    ): RemoteSession = if (connection.isHp) {
+    ): RemoteSession = if (connection.isSunshine) {
+        require(viewer == null)
+        SunshineRemoteSession(context.applicationContext, connection, startInObserveMode)
+    } else if (connection.isHp) {
         require(viewer == null)
         HpRemoteSession(context.applicationContext, connection, startInObserveMode)
     } else UniFfiRemoteSession(

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import org.scrctl.android.gui.session.DisplayScreen
+import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.SessionEvent
 import org.scrctl.android.gui.session.UniFfiRemoteSession
 
@@ -57,16 +58,16 @@ internal fun BoxScope.RemoteSessionCanvas(
     cursorShape: () -> SessionEvent.Cursor?,
     presentationMeter: FrameSubmissionMeter?,
     vulkan: UniFfiRemoteSession?,
-    hp: org.scrctl.android.gui.session.HpRemoteSession? = null,
+    video: RemoteSession? = null,
 ) {
-    // HP needs a surface before the first frame. Keep the same TextureView through
+    // Video decoders need a surface before the first frame. Keep the same TextureView through
     // authentication, decoding and presentation, including zoom and orientation changes.
     val live = frame()
-    if (live == null && hp == null) return
+    if (live == null && video == null) return
     val hardwareViewport = vulkan?.vulkanSubmission?.collectAsStateWithLifecycle()?.value?.viewport
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var hardwareActive = false
-    val renderer = hp ?: vulkan
+    val renderer = video ?: vulkan
     if (renderer != null) {
         val crop = live?.viewport ?: SessionEvent.Viewport(0, 0, 0, 0, 1)
         fun destination(size: Size): Rect {
@@ -114,7 +115,7 @@ internal fun BoxScope.RemoteSessionCanvas(
             },
             textureModifier,
         )
-        hardwareActive = ready && (hp != null || hardwareViewport == live?.viewport)
+        hardwareActive = ready && (video != null || hardwareViewport == live?.viewport)
     }
     val canvasModifier = Modifier.fillMaxSize()
     Canvas(modifier = if (renderer == null) canvasModifier else canvasModifier.onSizeChanged { canvasSize = it }) {

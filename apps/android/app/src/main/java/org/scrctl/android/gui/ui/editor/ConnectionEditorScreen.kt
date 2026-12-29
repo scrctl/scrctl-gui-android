@@ -70,6 +70,8 @@ import org.scrctl.android.gui.data.Connection
 import org.scrctl.android.gui.data.privateMacAddress
 import org.scrctl.android.gui.data.validHpField
 import org.scrctl.android.gui.data.ConnectionProtocol
+import org.scrctl.android.gui.data.SunshineProfile
+import org.scrctl.android.gui.data.sunshineAddress
 import org.scrctl.android.gui.data.looksLikeSpiceCa
 import org.scrctl.android.gui.data.DisconnectAction
 import org.scrctl.android.gui.data.RemotePlatform
@@ -118,6 +120,16 @@ fun ConnectionEditorScreen(
     var pveUser by rememberSaveable(editorKey) { mutableStateOf(pveSeed?.username.orEmpty()) }
     var choosingVm by remember(editorKey) { mutableStateOf(false) }
     var protocol by rememberSaveable(editorKey) { mutableStateOf(seed?.protocol ?: ConnectionProtocol.Vnc) }
+    val sunshine = protocol == ConnectionProtocol.Sunshine
+    val sunshineSeed = seed?.takeIf { it.isSunshine }
+    var sunshinePort by rememberSaveable(editorKey) {
+        mutableStateOf((sunshineSeed?.port ?: Connection.DEFAULT_SUNSHINE_PORT).toString())
+    }
+    var sunshineProfile by rememberSaveable(editorKey) {
+        mutableStateOf(sunshineSeed?.sunshineProfile ?: SunshineProfile.FullHd)
+    }
+    var sunshineAudio by rememberSaveable(editorKey) { mutableStateOf(sunshineSeed?.sunshineAudio ?: true) }
+    var sunshineHevc by rememberSaveable(editorKey) { mutableStateOf(sunshineSeed?.sunshineHevc ?: false) }
     val hp = protocol == ConnectionProtocol.MacHighPerformance
     val hpSeed = seed?.takeIf { it.isHp }
     var hpUser by rememberSaveable(editorKey) { mutableStateOf(hpSeed?.username.orEmpty()) }
@@ -137,6 +149,7 @@ fun ConnectionEditorScreen(
         mutableStateOf((spiceSeed?.port ?: Connection.DEFAULT_SPICE_TLS_PORT).toString())
     }
     val port = when {
+        sunshine -> sunshinePort
         hp -> "5900"
         pve -> pvePort
         directSpice -> tlsPort
@@ -232,8 +245,9 @@ fun ConnectionEditorScreen(
         hpUser = value
     }
     val hpInvalid = hp && (!validHpField(hpUser.trim()) || (hpRemember && !validHpField(hpPassword)))
-    val unsupportedTunnel = (keepInline && (hp || spice || tunnelId != null)) ||
+    val unsupportedTunnel = (keepInline && (hp || spice || sunshine || tunnelId != null)) ||
         (tunnelId != null && (selected == null || !protocol.accepts(selected.kind)))
+    val tunnelError = if (sunshine) R.string.sunshine_direct_only else R.string.spice_tunnel_unsupported
     var validate by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -244,6 +258,7 @@ fun ConnectionEditorScreen(
     val hostError = when {
         hp && !privateMacAddress(host.trim()) -> R.string.hp_address
         host.isBlank() -> R.string.editor_error_required
+        sunshine && sunshineAddress(host, Connection.DEFAULT_SUNSHINE_PORT) == null -> R.string.sunshine_bad_address
         host.any(Char::isWhitespace) || "://" in host || (pve && host.any { it in "/?#@" }) -> R.string.editor_error_host
         else -> null
     }
@@ -267,9 +282,7 @@ fun ConnectionEditorScreen(
         }
         if (unsupportedTunnel) {
             scope.launch {
-                snackbarHostState.showSnackbar(context.getString(
-                    R.string.spice_tunnel_unsupported,
-                ))
+                snackbarHostState.showSnackbar(context.getString(tunnelError))
             }
         }
         if (!hpInvalid && nameError == null && hostError == null && portError == null &&
@@ -283,21 +296,24 @@ fun ConnectionEditorScreen(
             val draft = (connection ?: initialDraft ?: Connection(name = "", host = "")).copy(
                 name = name.trim().ifBlank { machineName.orEmpty().ifBlank { "VM $vmId" } },
                 accent = accent,
-                host = host.trim(),
+                host = if (sunshine) host.trim().removeSurrounding("[", "]") else host.trim(),
                 protocol = protocol,
                 port = checkNotNull(portNumber),
                 username = when {
                     hp -> hpUser.trim()
                     pve -> account.username
-                    directSpice -> ""
+                    directSpice || sunshine -> ""
                     else -> username.trim()
                 },
                 hpPassword = if (hp && hpRemember) hpPassword else "",
                 hpTunnelRevision = selected?.revision.takeIf { hp },
                 hpBandwidth = hpBandwidth,
                 hpSize = hpSize,
+                sunshineProfile = sunshineProfile,
+                sunshineAudio = sunshineAudio,
+                sunshineHevc = sunshineHevc,
                 vncPassword = when {
-                    hp || pve -> ""
+                    hp || pve || sunshine -> ""
                     directSpice -> if (spiceRemember) spiceTicket else ""
                     else -> if (vncRemember) vncPassword else ""
                 },
@@ -306,14 +322,14 @@ fun ConnectionEditorScreen(
                 proxmoxFingerprint = fingerprint.takeIf { pve },
                 quality = quality,
                 frameUpdatePolicy = frameUpdatePolicy,
-                rememberSelectedDisplay = rememberSelectedDisplay,
+                rememberSelectedDisplay = !sunshine && rememberSelectedDisplay,
                 zoomEnabled = zoomEnabled,
                 remoteScalePercent = remoteScalePercent,
                 keepScreenAwake = keepScreenAwake,
                 startInObserveMode = startInObserveMode,
                 platform = if (hp) RemotePlatform.MacOS else platform,
-                disconnectAction = disconnectAction.takeIf { !hp && it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
-                sharedClipboard = !hp && sharing,
+                disconnectAction = disconnectAction.takeIf { !hp && !sunshine && it in DisconnectAction.options(platform) } ?: DisconnectAction.None,
+                sharedClipboard = !hp && !sunshine && sharing,
                 groupId = groupId,
                 tunnelId = tunnelId,
                 proxmoxPassword = if (pve && pveRemember) pvePassword else "",
@@ -413,12 +429,17 @@ fun ConnectionEditorScreen(
                                 val digits = value.filter(Char::isDigit)
                                 when {
                                     pve -> pvePort = digits
+                                    sunshine -> sunshinePort = digits
                                     directSpice -> tlsPort = digits
                                     else -> vncPort = digits
                                 }
                             },
                             modifier = Modifier.width(112.dp),
-                            label = { Text(stringResource(if (directSpice) R.string.editor_tls_port else R.string.editor_port)) },
+                            label = { Text(stringResource(when {
+                                sunshine -> R.string.sunshine_port
+                                directSpice -> R.string.editor_tls_port
+                                else -> R.string.editor_port
+                            })) },
                             singleLine = true,
                             isError = validate && portError != null,
                             supportingText = if (validate && portError != null) {
@@ -438,13 +459,15 @@ fun ConnectionEditorScreen(
                     }
                     if (protocol == ConnectionProtocol.Unsupported || unsupportedTunnel) {
                         Text(
-                            stringResource(if (unsupportedTunnel) R.string.spice_tunnel_unsupported else R.string.protocol_unsupported),
+                            stringResource(if (unsupportedTunnel) tunnelError else R.string.protocol_unsupported),
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
                     if (directSpice) {
                         Text(stringResource(R.string.editor_spice_scope), style = MaterialTheme.typography.bodySmall)
                     }
+                    if (sunshine && !unsupportedTunnel) Text(stringResource(R.string.sunshine_direct_only),
+                        style = MaterialTheme.typography.bodySmall)
                     if (!hp) RemotePlatformPicker(platform) {
                         platform = it
                         if (disconnectAction !in DisconnectAction.options(it)) disconnectAction = DisconnectAction.None
@@ -452,7 +475,9 @@ fun ConnectionEditorScreen(
                     if (hp) Text(stringResource(R.string.hp_trust), style = MaterialTheme.typography.bodySmall)
                 }
                 FormSection(R.string.editor_auth) {
-                    if (pve) {
+                    if (sunshine) {
+                        Text(stringResource(R.string.sunshine_pair_hint), style = MaterialTheme.typography.bodyMedium)
+                    } else if (pve) {
                         OutlinedTextField(
                             value = pveUser,
                             trailingIcon = { UsernameMenu(protocol, pveUser, host) { pveUser = it } },
@@ -528,7 +553,11 @@ fun ConnectionEditorScreen(
                         vncPassword, { vncPassword = it })
                 }
                 FormSection(R.string.editor_display) {
-                    if (hp) {
+                    if (sunshine) {
+                        SunshineOptions(sunshineProfile, { sunshineProfile = it }, sunshineHevc,
+                            { sunshineHevc = it }, sunshineAudio, { sunshineAudio = it })
+                        FormSwitch(zoomEnabled, R.string.editor_zoom_toggle) { zoomEnabled = it }
+                    } else if (hp) {
                         ResolutionPicker(hpSize) { hpSize = it }
                         HpBandwidthPicker(hpBandwidth) { hpBandwidth = it }
                     } else {
@@ -641,7 +670,7 @@ fun ConnectionEditorScreen(
                         Switch(checked = startInObserveMode, onCheckedChange = null)
                     }
 
-                    if (!hp) Row(
+                    if (!hp && !sunshine) Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .toggleable(value = sharing, role = Role.Switch, onValueChange = {
@@ -665,7 +694,7 @@ fun ConnectionEditorScreen(
                         Spacer(Modifier.width(12.dp))
                         Switch(checked = sharing, onCheckedChange = null)
                     }
-                    if (!hp && DisconnectAction.options(platform).size > 1) {
+                    if (!hp && !sunshine && DisconnectAction.options(platform).size > 1) {
                         DisconnectActionPicker(platform, disconnectAction) { disconnectAction = it }
                     }
                 }
@@ -744,7 +773,7 @@ fun ConnectionEditorScreen(
                         }
                     }
                 }
-                if (!hp && !spice) FormSection(R.string.editor_advanced, collapsible = true) {
+                if (!hp && !spice && !sunshine) FormSection(R.string.editor_advanced, collapsible = true) {
                     Text(
                         text = stringResource(R.string.settings_streaming),
                         style = MaterialTheme.typography.titleMedium,
@@ -851,6 +880,11 @@ internal fun PasswordField(
 
 @Composable
 internal fun RememberSecret(checked: Boolean, label: Int = R.string.hp_remember, change: (Boolean) -> Unit) {
+    FormSwitch(checked, label, change)
+}
+
+@Composable
+internal fun FormSwitch(checked: Boolean, label: Int, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f))

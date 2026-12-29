@@ -826,6 +826,38 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_spiceviewerfile_proxied(
     ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gshost_cancel(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gshost_catalog(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gshost_new_pin(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gshost_pair(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_disconnect(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_gamepad(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_key(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_mouse_absolute(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_mouse_button(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_mouse_relative(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_next_event(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_release_input(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_request_idr(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_scroll(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_set_view_only(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_method_gssession_text(
+    ): Int
     external fun uniffi_rfb_ffi_checksum_method_hpsession_disconnect(
     ): Int
     external fun uniffi_rfb_ffi_checksum_method_hpsession_next_event(
@@ -863,6 +895,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_rfb_ffi_checksum_constructor_remotesession_connect_requesting_mac_sharing(
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_spiceviewerfile_parse(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_constructor_gshost_new(
+    ): Int
+    external fun uniffi_rfb_ffi_checksum_constructor_gssession_open(
     ): Int
     external fun uniffi_rfb_ffi_checksum_constructor_hpsession_open(
     ): Int
@@ -1034,6 +1070,50 @@ internal object UniffiLib {
     ): Int
     external fun uniffi_rfb_ffi_fn_method_spiceviewerfile_proxied(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
+    external fun uniffi_rfb_ffi_fn_clone_gshost(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_free_gshost(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_constructor_gshost_new(`address`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_gshost_cancel(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gshost_catalog(`ptr`: Long,`identity`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_gshost_new_pin(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_gshost_pair(`ptr`: Long,`pin`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_clone_gssession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_free_gssession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_constructor_gssession_open(`config`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Long
+    external fun uniffi_rfb_ffi_fn_method_gssession_disconnect(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_gamepad(`ptr`: Long,`state`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_key(`ptr`: Long,`vk`: Short,`pressed`: Byte,`modifiers`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_mouse_absolute(`ptr`: Long,`x`: Short,`y`: Short,`width`: Short,`height`: Short,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_mouse_button(`ptr`: Long,`button`: Byte,`pressed`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_mouse_relative(`ptr`: Long,`dx`: Short,`dy`: Short,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_next_event(`ptr`: Long,`waitMs`: Int,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rfb_ffi_fn_method_gssession_release_input(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_request_idr(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_scroll(`ptr`: Long,`vertical`: Short,`horizontal`: Short,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_set_view_only(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
+    external fun uniffi_rfb_ffi_fn_method_gssession_text(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Unit
     external fun uniffi_rfb_ffi_fn_clone_hpsession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): Long
     external fun uniffi_rfb_ffi_fn_free_hpsession(`handle`: Long,uniffi_out_err: UniffiRustCallStatus,
@@ -1428,6 +1508,54 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rfb_ffi_checksum_method_spiceviewerfile_proxied() and 0xFFFF) != 53131) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gshost_cancel() and 0xFFFF) != 60414) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gshost_catalog() and 0xFFFF) != 5424) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gshost_new_pin() and 0xFFFF) != 49230) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gshost_pair() and 0xFFFF) != 20766) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_disconnect() and 0xFFFF) != 2682) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_gamepad() and 0xFFFF) != 18303) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_key() and 0xFFFF) != 41009) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_mouse_absolute() and 0xFFFF) != 34938) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_mouse_button() and 0xFFFF) != 16844) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_mouse_relative() and 0xFFFF) != 46486) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_next_event() and 0xFFFF) != 12379) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_release_input() and 0xFFFF) != 54212) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_request_idr() and 0xFFFF) != 57799) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_scroll() and 0xFFFF) != 6088) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_set_view_only() and 0xFFFF) != 16249) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_method_gssession_text() and 0xFFFF) != 51661) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_rfb_ffi_checksum_method_hpsession_disconnect() and 0xFFFF) != 7935) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1483,6 +1611,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_spiceviewerfile_parse() and 0xFFFF) != 51213) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_constructor_gshost_new() and 0xFFFF) != 1158) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rfb_ffi_checksum_constructor_gssession_open() and 0xFFFF) != 49990) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rfb_ffi_checksum_constructor_hpsession_open() and 0xFFFF) != 44987) {
@@ -1739,6 +1873,29 @@ public object FfiConverterUShort: FfiConverter<UShort, Short> {
 
     override fun write(value: UShort, buf: ByteBuffer) {
         buf.putShort(value.toShort())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterShort: FfiConverter<Short, Short> {
+    override fun lift(value: Short): Short {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Short {
+        return buf.getShort()
+    }
+
+    override fun lower(value: Short): Short {
+        return value
+    }
+
+    override fun allocationSize(value: Short) = 2UL
+
+    override fun write(value: Short, buf: ByteBuffer) {
+        buf.putShort(value)
     }
 }
 
@@ -2280,51 +2437,51 @@ open class ConnectionAttempt: Disposable, AutoCloseable, ConnectionAttemptInterf
 
 
 
-    
 
 
-    
+
+
     companion object {
          fun `withAutomaticFrameUpdates`(): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_automatic_frame_updates(
-    
+
         _status)
 }
     )
     }
-    
+
 
          fun `withFrameUpdates`(`onDemand`: kotlin.Boolean): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_frame_updates(
-    
-        
+
+
         FfiConverterBoolean.lower(`onDemand`),_status)
 }
     )
     }
-    
 
-        
+
+
     /**
      * Requests Apple framebuffer data at the rate the decoder can consume it.
      */ fun `withOnDemandUpdates`(): ConnectionAttempt {
             return FfiConverterTypeConnectionAttempt.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_rfb_ffi_fn_constructor_connectionattempt_with_on_demand_updates(
-    
+
         _status)
 }
     )
     }
-    
 
-        
+
+
     }
-    
+
 }
 
 
@@ -2347,6 +2504,768 @@ public object FfiConverterTypeConnectionAttempt: FfiConverter<ConnectionAttempt,
     override fun allocationSize(value: ConnectionAttempt) = 8UL
 
     override fun write(value: ConnectionAttempt, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+public interface GsHostInterface {
+
+    /**
+     * Terminal for this handle, including a request that has not yet started.
+     */
+    fun `cancel`()
+
+    fun `catalog`(`identity`: kotlin.ByteArray): GsCatalog
+
+    fun `newPin`(): kotlin.String
+
+    /**
+     * Store the opaque result in the platform's secure credential store.
+     */
+    fun `pair`(`pin`: kotlin.String): kotlin.ByteArray
+
+    companion object
+}
+
+open class GsHost: Disposable, AutoCloseable, GsHostInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    constructor(`address`: kotlin.String) :
+        this(UniffiWithHandle,
+    uniffiRustCallWithError(GsException) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_constructor_gshost_new(
+
+
+        FfiConverterString.lower(`address`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_rfb_ffi_fn_free_gshost(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_rfb_ffi_fn_clone_gshost(handle, status)
+        }
+    }
+
+
+    /**
+     * Terminal for this handle, including a request that has not yet started.
+     */override fun `cancel`()
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gshost_cancel(
+        it,
+        _status)
+}
+    }
+
+
+
+
+    @Throws(GsException::class)override fun `catalog`(`identity`: kotlin.ByteArray): GsCatalog {
+            return FfiConverterTypeGsCatalog.lift(
+    callWithHandle {
+    uniffiRustCallWithError(GsException) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gshost_catalog(
+        it,
+
+        FfiConverterByteArray.lower(`identity`),_status)
+}
+    }
+    )
+    }
+
+
+
+    @Throws(GsException::class)override fun `newPin`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(GsException) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gshost_new_pin(
+        it,
+        _status)
+}
+    }
+    )
+    }
+
+
+
+    /**
+     * Store the opaque result in the platform's secure credential store.
+     */
+    @Throws(GsException::class)override fun `pair`(`pin`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(GsException) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gshost_pair(
+        it,
+
+        FfiConverterString.lower(`pin`),_status)
+}
+    }
+    )
+    }
+
+
+
+
+
+
+
+
+
+    /**
+     * @suppress
+     */
+    companion object
+
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsHost: FfiConverter<GsHost, Long> {
+    override fun lower(value: GsHost): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): GsHost {
+        return GsHost(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): GsHost {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: GsHost) = 8UL
+
+    override fun write(value: GsHost, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+public interface GsSessionInterface {
+
+    fun `disconnect`()
+
+    fun `gamepad`(`state`: GsGamepad)
+
+    fun `key`(`vk`: kotlin.UShort, `pressed`: kotlin.Boolean, `modifiers`: kotlin.UByte)
+
+    fun `mouseAbsolute`(`x`: kotlin.UShort, `y`: kotlin.UShort, `width`: kotlin.UShort, `height`: kotlin.UShort)
+
+    fun `mouseButton`(`button`: kotlin.UByte, `pressed`: kotlin.Boolean)
+
+    fun `mouseRelative`(`dx`: kotlin.Short, `dy`: kotlin.Short)
+
+    fun `nextEvent`(`waitMs`: kotlin.UInt): GsEvent
+
+    fun `releaseInput`()
+
+    fun `requestIdr`()
+
+    fun `scroll`(`vertical`: kotlin.Short, `horizontal`: kotlin.Short)
+
+    fun `setViewOnly`(`enabled`: kotlin.Boolean)
+
+    fun `text`(`text`: kotlin.String)
+
+    companion object
+}
+
+open class GsSession: Disposable, AutoCloseable, GsSessionInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_rfb_ffi_fn_free_gssession(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_rfb_ffi_fn_clone_gssession(handle, status)
+        }
+    }
+
+    override fun `disconnect`()
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_disconnect(
+        it,
+        _status)
+}
+    }
+
+
+
+    override fun `gamepad`(`state`: GsGamepad)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_gamepad(
+        it,
+
+        FfiConverterTypeGsGamepad.lower(`state`),_status)
+}
+    }
+
+
+
+    override fun `key`(`vk`: kotlin.UShort, `pressed`: kotlin.Boolean, `modifiers`: kotlin.UByte)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_key(
+        it,
+
+        FfiConverterUShort.lower(`vk`),
+        FfiConverterBoolean.lower(`pressed`),
+        FfiConverterUByte.lower(`modifiers`),_status)
+}
+    }
+
+
+
+    override fun `mouseAbsolute`(`x`: kotlin.UShort, `y`: kotlin.UShort, `width`: kotlin.UShort, `height`: kotlin.UShort)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_mouse_absolute(
+        it,
+
+        FfiConverterUShort.lower(`x`),
+        FfiConverterUShort.lower(`y`),
+        FfiConverterUShort.lower(`width`),
+        FfiConverterUShort.lower(`height`),_status)
+}
+    }
+
+
+
+    override fun `mouseButton`(`button`: kotlin.UByte, `pressed`: kotlin.Boolean)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_mouse_button(
+        it,
+
+        FfiConverterUByte.lower(`button`),
+        FfiConverterBoolean.lower(`pressed`),_status)
+}
+    }
+
+
+
+    override fun `mouseRelative`(`dx`: kotlin.Short, `dy`: kotlin.Short)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_mouse_relative(
+        it,
+
+        FfiConverterShort.lower(`dx`),
+        FfiConverterShort.lower(`dy`),_status)
+}
+    }
+
+
+
+    override fun `nextEvent`(`waitMs`: kotlin.UInt): GsEvent {
+            return FfiConverterTypeGsEvent.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_next_event(
+        it,
+
+        FfiConverterUInt.lower(`waitMs`),_status)
+}
+    }
+    )
+    }
+
+
+    override fun `releaseInput`()
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_release_input(
+        it,
+        _status)
+}
+    }
+
+
+
+    override fun `requestIdr`()
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_request_idr(
+        it,
+        _status)
+}
+    }
+
+
+
+    override fun `scroll`(`vertical`: kotlin.Short, `horizontal`: kotlin.Short)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_scroll(
+        it,
+
+        FfiConverterShort.lower(`vertical`),
+        FfiConverterShort.lower(`horizontal`),_status)
+}
+    }
+
+
+
+    override fun `setViewOnly`(`enabled`: kotlin.Boolean)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_set_view_only(
+        it,
+
+        FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+
+
+
+    override fun `text`(`text`: kotlin.String)
+        =
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_method_gssession_text(
+        it,
+
+        FfiConverterString.lower(`text`),_status)
+}
+    }
+
+
+
+
+
+
+
+
+
+    companion object {
+
+    @Throws(GsException::class) fun `open`(`config`: GsConfig): GsSession {
+            return FfiConverterTypeGsSession.lift(
+    uniffiRustCallWithError(GsException) { _status ->
+    UniffiLib.uniffi_rfb_ffi_fn_constructor_gssession_open(
+
+
+        FfiConverterTypeGsConfig.lower(`config`),_status)
+}
+    )
+    }
+
+
+
+    }
+
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsSession: FfiConverter<GsSession, Long> {
+    override fun lower(value: GsSession): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): GsSession {
+        return GsSession(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): GsSession {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: GsSession) = 8UL
+
+    override fun write(value: GsSession, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -5294,17 +6213,17 @@ public object FfiConverterTypeFrameDiagnostics: FfiConverterRustBuffer<FrameDiag
  */
 data class GeneratedSshKey (
     var `privateKeyPem`: kotlin.String
-    , 
+    ,
     var `publicKeyOpenssh`: kotlin.String
-    , 
+    ,
     var `fingerprint`: kotlin.String
-    
+
 ){
-    
 
-    
 
-    
+
+
+
     companion object
 }
 
@@ -5330,6 +6249,262 @@ public object FfiConverterTypeGeneratedSshKey: FfiConverterRustBuffer<GeneratedS
             FfiConverterString.write(value.`privateKeyPem`, buf)
             FfiConverterString.write(value.`publicKeyOpenssh`, buf)
             FfiConverterString.write(value.`fingerprint`, buf)
+    }
+}
+
+
+
+data class GsApp (
+    var `id`: kotlin.UInt
+    ,
+    var `title`: kotlin.String
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsApp: FfiConverterRustBuffer<GsApp> {
+    override fun read(buf: ByteBuffer): GsApp {
+        return GsApp(
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GsApp) = (
+            FfiConverterUInt.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`title`)
+    )
+
+    override fun write(value: GsApp, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+    }
+}
+
+
+
+data class GsCatalog (
+    var `name`: kotlin.String
+    ,
+    var `hostId`: kotlin.String
+    ,
+    var `fingerprint`: kotlin.String
+    ,
+    var `currentGame`: kotlin.UInt
+    ,
+    var `hevc`: kotlin.Boolean
+    ,
+    var `apps`: List<GsApp>
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsCatalog: FfiConverterRustBuffer<GsCatalog> {
+    override fun read(buf: ByteBuffer): GsCatalog {
+        return GsCatalog(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeGsApp.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GsCatalog) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`hostId`) +
+            FfiConverterString.allocationSize(value.`fingerprint`) +
+            FfiConverterUInt.allocationSize(value.`currentGame`) +
+            FfiConverterBoolean.allocationSize(value.`hevc`) +
+            FfiConverterSequenceTypeGsApp.allocationSize(value.`apps`)
+    )
+
+    override fun write(value: GsCatalog, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`hostId`, buf)
+            FfiConverterString.write(value.`fingerprint`, buf)
+            FfiConverterUInt.write(value.`currentGame`, buf)
+            FfiConverterBoolean.write(value.`hevc`, buf)
+            FfiConverterSequenceTypeGsApp.write(value.`apps`, buf)
+    }
+}
+
+
+
+data class GsConfig (
+    var `address`: kotlin.String
+    ,
+    var `identity`: kotlin.ByteArray
+    ,
+    var `appId`: kotlin.UInt
+    ,
+    var `resume`: kotlin.Boolean
+    ,
+    var `width`: kotlin.UInt
+    ,
+    var `height`: kotlin.UInt
+    ,
+    var `fps`: kotlin.UInt
+    ,
+    var `bitrateKbps`: kotlin.UInt
+    ,
+    var `preferHevc`: kotlin.Boolean
+    ,
+    var `audio`: kotlin.Boolean
+    ,
+    var `viewOnly`: kotlin.Boolean
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsConfig: FfiConverterRustBuffer<GsConfig> {
+    override fun read(buf: ByteBuffer): GsConfig {
+        return GsConfig(
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GsConfig) = (
+            FfiConverterString.allocationSize(value.`address`) +
+            FfiConverterByteArray.allocationSize(value.`identity`) +
+            FfiConverterUInt.allocationSize(value.`appId`) +
+            FfiConverterBoolean.allocationSize(value.`resume`) +
+            FfiConverterUInt.allocationSize(value.`width`) +
+            FfiConverterUInt.allocationSize(value.`height`) +
+            FfiConverterUInt.allocationSize(value.`fps`) +
+            FfiConverterUInt.allocationSize(value.`bitrateKbps`) +
+            FfiConverterBoolean.allocationSize(value.`preferHevc`) +
+            FfiConverterBoolean.allocationSize(value.`audio`) +
+            FfiConverterBoolean.allocationSize(value.`viewOnly`)
+    )
+
+    override fun write(value: GsConfig, buf: ByteBuffer) {
+            FfiConverterString.write(value.`address`, buf)
+            FfiConverterByteArray.write(value.`identity`, buf)
+            FfiConverterUInt.write(value.`appId`, buf)
+            FfiConverterBoolean.write(value.`resume`, buf)
+            FfiConverterUInt.write(value.`width`, buf)
+            FfiConverterUInt.write(value.`height`, buf)
+            FfiConverterUInt.write(value.`fps`, buf)
+            FfiConverterUInt.write(value.`bitrateKbps`, buf)
+            FfiConverterBoolean.write(value.`preferHevc`, buf)
+            FfiConverterBoolean.write(value.`audio`, buf)
+            FfiConverterBoolean.write(value.`viewOnly`, buf)
+    }
+}
+
+
+
+/**
+ * A full snapshot in XInput coordinates. Positive Y is up. Slot indices
+ * are 0..=3; a disconnected snapshot ignores every field except the index.
+ */
+data class GsGamepad (
+    var `index`: kotlin.UByte
+    ,
+    var `connected`: kotlin.Boolean
+    ,
+    var `buttons`: kotlin.UInt
+    ,
+    var `leftTrigger`: kotlin.UByte
+    ,
+    var `rightTrigger`: kotlin.UByte
+    ,
+    var `leftX`: kotlin.Short
+    ,
+    var `leftY`: kotlin.Short
+    ,
+    var `rightX`: kotlin.Short
+    ,
+    var `rightY`: kotlin.Short
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsGamepad: FfiConverterRustBuffer<GsGamepad> {
+    override fun read(buf: ByteBuffer): GsGamepad {
+        return GsGamepad(
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterShort.read(buf),
+            FfiConverterShort.read(buf),
+            FfiConverterShort.read(buf),
+            FfiConverterShort.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GsGamepad) = (
+            FfiConverterUByte.allocationSize(value.`index`) +
+            FfiConverterBoolean.allocationSize(value.`connected`) +
+            FfiConverterUInt.allocationSize(value.`buttons`) +
+            FfiConverterUByte.allocationSize(value.`leftTrigger`) +
+            FfiConverterUByte.allocationSize(value.`rightTrigger`) +
+            FfiConverterShort.allocationSize(value.`leftX`) +
+            FfiConverterShort.allocationSize(value.`leftY`) +
+            FfiConverterShort.allocationSize(value.`rightX`) +
+            FfiConverterShort.allocationSize(value.`rightY`)
+    )
+
+    override fun write(value: GsGamepad, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`index`, buf)
+            FfiConverterBoolean.write(value.`connected`, buf)
+            FfiConverterUInt.write(value.`buttons`, buf)
+            FfiConverterUByte.write(value.`leftTrigger`, buf)
+            FfiConverterUByte.write(value.`rightTrigger`, buf)
+            FfiConverterShort.write(value.`leftX`, buf)
+            FfiConverterShort.write(value.`leftY`, buf)
+            FfiConverterShort.write(value.`rightX`, buf)
+            FfiConverterShort.write(value.`rightY`, buf)
     }
 }
 
@@ -5779,35 +6954,35 @@ public object FfiConverterTypeTrafficTotals: FfiConverterRustBuffer<TrafficTotal
 
 data class TransferEntry (
     var `kind`: TransferEntryKind
-    , 
+    ,
     var `name`: kotlin.String
-    , 
+    ,
     var `dataSize`: kotlin.ULong
-    , 
+    ,
     var `resourceSize`: kotlin.ULong
-    , 
+    ,
     var `mode`: kotlin.UShort
-    , 
+    ,
     var `nesting`: kotlin.UShort
-    , 
+    ,
     var `created`: kotlin.UInt
-    , 
+    ,
     var `accessed`: kotlin.UInt
-    , 
+    ,
     var `changed`: kotlin.UInt
-    , 
+    ,
     var `modified`: kotlin.UInt
-    , 
+    ,
     var `finderInfo`: kotlin.ByteArray
-    , 
+    ,
     var `linkTarget`: kotlin.String?
-    
+
 ){
-    
 
-    
 
-    
+
+
+
     companion object
 }
 
@@ -5862,6 +7037,258 @@ public object FfiConverterTypeTransferEntry: FfiConverterRustBuffer<TransferEntr
             FfiConverterOptionalString.write(value.`linkTarget`, buf)
     }
 }
+
+
+
+
+
+sealed class GsException: kotlin.Exception() {
+
+    class Failed(
+
+        val `code`: kotlin.String,
+
+        val `reason`: kotlin.String
+        ) : GsException() {
+        override val message
+            get() = "code=${ `code` }, reason=${ `reason` }"
+    }
+
+
+
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<GsException> {
+        override fun lift(error_buf: RustBuffer.ByValue): GsException = FfiConverterTypeGsError.lift(error_buf)
+    }
+
+
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsError : FfiConverterRustBuffer<GsException> {
+    override fun read(buf: ByteBuffer): GsException {
+
+
+        return when(buf.getInt()) {
+            1 -> GsException.Failed(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: GsException): ULong {
+        return when(value) {
+            is GsException.Failed -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`code`)
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+    }
+
+    override fun write(value: GsException, buf: ByteBuffer) {
+        when(value) {
+            is GsException.Failed -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`code`, buf)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+sealed class GsEvent {
+
+    data class Ready(
+        val `width`: kotlin.UInt,
+        val `height`: kotlin.UInt,
+        val `hevc`: kotlin.Boolean) : GsEvent()
+
+    {
+
+
+        companion object
+    }
+
+    data class Video(
+        val `data`: kotlin.ByteArray,
+        val `ptsUs`: kotlin.ULong,
+        val `keyframe`: kotlin.Boolean) : GsEvent()
+
+    {
+
+
+        companion object
+    }
+
+    data class Audio(
+        val `pcm`: kotlin.ByteArray) : GsEvent()
+
+    {
+
+
+        companion object
+    }
+
+    data class InputPaused(
+        val `paused`: kotlin.Boolean) : GsEvent()
+
+    {
+
+
+        companion object
+    }
+
+    data class Closed(
+        val `reason`: kotlin.String) : GsEvent()
+
+    {
+
+
+        companion object
+    }
+
+    object Idle : GsEvent()
+
+
+
+
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGsEvent : FfiConverterRustBuffer<GsEvent>{
+    override fun read(buf: ByteBuffer): GsEvent {
+        return when(buf.getInt()) {
+            1 -> GsEvent.Ready(
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            2 -> GsEvent.Video(
+                FfiConverterByteArray.read(buf),
+                FfiConverterULong.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            3 -> GsEvent.Audio(
+                FfiConverterByteArray.read(buf),
+                )
+            4 -> GsEvent.InputPaused(
+                FfiConverterBoolean.read(buf),
+                )
+            5 -> GsEvent.Closed(
+                FfiConverterString.read(buf),
+                )
+            6 -> GsEvent.Idle
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: GsEvent): ULong = when(value) {
+        is GsEvent.Ready -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`width`)
+                + FfiConverterUInt.allocationSize(value.`height`)
+                + FfiConverterBoolean.allocationSize(value.`hevc`)
+            )
+        }
+        is GsEvent.Video -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`data`)
+                + FfiConverterULong.allocationSize(value.`ptsUs`)
+                + FfiConverterBoolean.allocationSize(value.`keyframe`)
+            )
+        }
+        is GsEvent.Audio -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`pcm`)
+            )
+        }
+        is GsEvent.InputPaused -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`paused`)
+            )
+        }
+        is GsEvent.Closed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is GsEvent.Idle -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: GsEvent, buf: ByteBuffer) {
+        when(value) {
+            is GsEvent.Ready -> {
+                buf.putInt(1)
+                FfiConverterUInt.write(value.`width`, buf)
+                FfiConverterUInt.write(value.`height`, buf)
+                FfiConverterBoolean.write(value.`hevc`, buf)
+                Unit
+            }
+            is GsEvent.Video -> {
+                buf.putInt(2)
+                FfiConverterByteArray.write(value.`data`, buf)
+                FfiConverterULong.write(value.`ptsUs`, buf)
+                FfiConverterBoolean.write(value.`keyframe`, buf)
+                Unit
+            }
+            is GsEvent.Audio -> {
+                buf.putInt(3)
+                FfiConverterByteArray.write(value.`pcm`, buf)
+                Unit
+            }
+            is GsEvent.InputPaused -> {
+                buf.putInt(4)
+                FfiConverterBoolean.write(value.`paused`, buf)
+                Unit
+            }
+            is GsEvent.Closed -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is GsEvent.Idle -> {
+                buf.putInt(6)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 
@@ -7738,6 +9165,34 @@ public object FfiConverterSequenceTypeDisplayScreen: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeDisplayScreen.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeGsApp: FfiConverterRustBuffer<List<GsApp>> {
+    override fun read(buf: ByteBuffer): List<GsApp> {
+        val len = buf.getInt()
+        return List<GsApp>(len) {
+            FfiConverterTypeGsApp.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<GsApp>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeGsApp.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<GsApp>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeGsApp.write(it, buf)
         }
     }
 }

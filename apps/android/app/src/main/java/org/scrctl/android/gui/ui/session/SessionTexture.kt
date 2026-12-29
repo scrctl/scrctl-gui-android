@@ -27,6 +27,7 @@ internal fun sessionTexture(
         when (session) {
             is UniFfiRemoteSession -> session.setVulkanSurface(surface)
             is org.scrctl.android.gui.session.HpRemoteSession -> session.setSurface(surface)
+            is org.scrctl.android.gui.session.SunshineRemoteSession -> session.setSurface(surface)
             else -> error("Session has no texture renderer")
         }
     }

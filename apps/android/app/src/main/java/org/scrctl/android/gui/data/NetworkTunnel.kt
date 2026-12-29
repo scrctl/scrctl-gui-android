@@ -10,7 +10,7 @@ internal fun ConnectionProtocol.accepts(capabilities: Collection<NetworkCapabili
     Engine.Vnc, Engine.Spice -> NetworkCapability.TCP_STREAM in capabilities
     Engine.MacHighPerformance -> NetworkCapability.TCP_STREAM in capabilities &&
         NetworkCapability.UDP_DATAGRAMS in capabilities
-    Engine.Xdb, null -> false
+    Engine.Sunshine, Engine.Xdb, null -> false
 }
 
 internal fun ConnectionProtocol.accepts(kind: NetworkTunnelKind): Boolean =

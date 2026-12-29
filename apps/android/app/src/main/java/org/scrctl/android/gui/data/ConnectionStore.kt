@@ -32,6 +32,7 @@ class ConnectionStore(
     initial: List<Connection>? = null,
 ) {
     private val file = AtomicFile(File(context.applicationContext.filesDir, "connections.enc"))
+    private val pairings = SunshinePairings(context.applicationContext.noBackupFilesDir, ::encrypt, ::decrypt)
     private val usernames by lazy {
         context.applicationContext.getSharedPreferences("recent-users", Context.MODE_PRIVATE)
     }
@@ -75,7 +76,8 @@ class ConnectionStore(
     internal fun rememberUsername(protocol: ConnectionProtocol, value: String) {
         val name = value.trim()
         if (name.isEmpty() || name.length > 256 || name.any { it.isISOControl() } ||
-            protocol == ConnectionProtocol.SpiceTls || protocol == ConnectionProtocol.Unsupported) return
+            protocol == ConnectionProtocol.SpiceTls || protocol == ConnectionProtocol.Sunshine ||
+            protocol == ConnectionProtocol.Unsupported) return
         updateHistory(name, false)
     }
 
@@ -136,6 +138,7 @@ class ConnectionStore(
 
     @Synchronized
     fun save(connection: Connection) {
+        val previousEndpoint = find(connection.id)?.sunshineEndpoint
         _connections.update { current ->
             val index = current.indexOfFirst { it.id == connection.id }
             if (index == -1) {
@@ -146,7 +149,7 @@ class ConnectionStore(
                 }
             }
         }
-        persist()
+        if (persist()) removeUnusedPairing(previousEndpoint)
     }
 
     @Synchronized
@@ -156,8 +159,33 @@ class ConnectionStore(
         if (next.size == current.size) return true
         if (!persist(next)) return false
         _connections.value = next
+        removeUnusedPairing(current.firstOrNull { it.id == id }?.sunshineEndpoint)
         previews.delete(id)
         return true
+    }
+
+    private fun removeUnusedPairing(endpoint: String?) {
+        if (endpoint != null && connections.value.none { it.sunshineEndpoint == endpoint }) {
+            pairings.delete(endpoint)
+        }
+    }
+
+    @Synchronized
+    internal fun sunshinePairing(source: Connection): SunshinePairings.Snapshot {
+        val endpoint = checkNotNull(source.sunshineEndpoint)
+        check(find(source.id)?.sunshineEndpoint == endpoint)
+        return pairings.read(endpoint)
+    }
+
+    @Synchronized
+    internal fun saveSunshinePairing(
+        source: Connection,
+        previous: SunshinePairings.Snapshot,
+        identity: ByteArray,
+    ): Boolean {
+        val endpoint = source.sunshineEndpoint ?: return false
+        if (find(source.id)?.sunshineEndpoint != endpoint) return false
+        return pairings.save(endpoint, previous, identity)
     }
 
     @Synchronized
@@ -178,7 +206,7 @@ class ConnectionStore(
 
     @Synchronized
     fun rememberLogin(source: Connection): Boolean {
-        if (source.isProxmox) return false
+        if (source.isProxmox || source.isSunshine) return false
         val current = find(source.id) ?: _connections.value.matchingEndpoint(source) ?: source
         if (!current.sameEndpoint(source)) return false
         val updated = if (source.isHp) {
@@ -226,7 +254,8 @@ class ConnectionStore(
     }
 
     private fun Connection.cursorModeKey(): String =
-        if (isProxmox) "pve:$id" else (if (isSpice) "spice+tls:" else "") + "${host.trim().removeSuffix(".").lowercase()}:$port"
+        if (isSunshine) "sunshine:$sunshineEndpoint"
+        else if (isProxmox) "pve:$id" else (if (isSpice) "spice+tls:" else "") + "${host.trim().removeSuffix(".").lowercase()}:$port"
 
     fun setPreferredDisplay(id: String, displayId: Int?) {
         updateConnection(id) { connection ->
@@ -331,7 +360,7 @@ class ConnectionStore(
                 .put("id", connection.id)
                 .put("name", connection.name)
                 .put("host", connection.host)
-                .put("protocol", connection.protocol.name)
+                .put("protocol", connection.protocol.storedName)
                 .put("port", connection.port)
                 .put("username", connection.username)
                 .put("quality", connection.quality.name)
@@ -395,14 +424,21 @@ class ConnectionStore(
                         port = item.optInt("port", when (protocol) {
                             ConnectionProtocol.Proxmox -> Connection.DEFAULT_PROXMOX_PORT
                             ConnectionProtocol.SpiceTls -> Connection.DEFAULT_SPICE_TLS_PORT
+                            ConnectionProtocol.Sunshine -> Connection.DEFAULT_SUNSHINE_PORT
                             else -> Connection.DEFAULT_VNC_PORT
                         }),
-                        username = item.optString("username"),
+                        username = if (protocol == ConnectionProtocol.Sunshine) "" else item.optString("username"),
+                        sunshineProfile = SunshineProfile.entries.firstOrNull {
+                            it.name == item.optString("sunshineProfile")
+                        } ?: SunshineProfile.FullHd,
+                        sunshineAudio = item.optBoolean("sunshineAudio", true),
+                        sunshineHevc = item.optBoolean("sunshineHevc", false),
                         hpBandwidth = item.optInt("hpBandwidth", 0).takeIf { it in 0..2 || it in 1000..60000 } ?: 0,
                         hpSize = item.optString("hpSize").takeIf { HpDisplay.parse(it) != null } ?: "1080p",
                         hpPassword = if (protocol == ConnectionProtocol.MacHighPerformance) item.optString("hpPassword") else "",
                         hpTunnelRevision = item.optString("hpTunnelRevision").takeIf { it.isNotBlank() && protocol == ConnectionProtocol.MacHighPerformance },
-                        vncPassword = if (protocol == ConnectionProtocol.Proxmox || protocol == ConnectionProtocol.MacHighPerformance) "" else item.optString("vncPassword"),
+                        vncPassword = if (protocol == ConnectionProtocol.Vnc || protocol == ConnectionProtocol.SpiceTls)
+                            item.optString("vncPassword") else "",
                         wireGuardConfig = item.optString("wireGuardConfig").takeIf { it.isNotBlank() },
                         openVpnConfig = item.optString("openVpnConfig").takeIf { it.isNotBlank() },
                         quality = QualityPreset.fromStored(item.optString("quality")),
@@ -417,7 +453,7 @@ class ConnectionStore(
                         rememberSelectedDisplay = item.optBoolean("rememberSelectedDisplay", true),
                         preferredDisplayId = item.opt("preferredDisplayId") as? Int,
                         // Legacy connections never granted automatic reads of local text.
-                        sharedClipboard = item.optBoolean("sharedClipboard", false),
+                        sharedClipboard = protocol != ConnectionProtocol.Sunshine && item.optBoolean("sharedClipboard", false),
                         ssh = ssh,
                         tunnelId = if (item.has("tunnelId")) item.getString("tunnelId") else null,
                         proxmoxPassword = if (protocol == ConnectionProtocol.Proxmox) item.optString("proxmoxPassword") else "",
@@ -476,14 +512,15 @@ class ConnectionStore(
         return generator.generateKey()
     }
 
-    private fun encrypt(plain: ByteArray): ByteArray {
+    private fun encrypt(plain: ByteArray, associatedData: ByteArray? = null): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        associatedData?.let { cipher.updateAAD(it) }
         val iv = cipher.iv
         return byteArrayOf(iv.size.toByte()) + iv + cipher.doFinal(plain)
     }
 
-    private fun decrypt(payload: ByteArray): ByteArray {
+    private fun decrypt(payload: ByteArray, associatedData: ByteArray? = null): ByteArray {
         require(payload.isNotEmpty()) { "empty payload" }
         val ivLength = payload[0].toInt() and 0xFF
         val ivEnd = 1 + ivLength
@@ -493,6 +530,7 @@ class ConnectionStore(
             secretKey(),
             GCMParameterSpec(128, payload.copyOfRange(1, ivEnd)),
         )
+        associatedData?.let { cipher.updateAAD(it) }
         return cipher.doFinal(payload.copyOfRange(ivEnd, payload.size))
     }
 
@@ -541,7 +579,11 @@ private fun sampleConnections(now: Long = System.currentTimeMillis()): List<Conn
 
 /** PVE accounts and console tickets never use the saved VNC/SPICE secret field. */
 internal fun JSONObject.putProtocolFields(connection: Connection) {
-    if (connection.isHp) {
+    if (connection.isSunshine) {
+        put("sunshineProfile", connection.sunshineProfile.name)
+        put("sunshineAudio", connection.sunshineAudio)
+        put("sunshineHevc", connection.sunshineHevc)
+    } else if (connection.isHp) {
         put("hpBandwidth", connection.hpBandwidth)
         put("hpSize", connection.hpSize)
         connection.hpTunnelRevision?.let { put("hpTunnelRevision", it) }

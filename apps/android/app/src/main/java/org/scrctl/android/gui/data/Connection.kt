@@ -16,29 +16,33 @@ enum class ConnectionAccent {
 
 /** Account/profile types stay stable. Multiple sources can open the same engine. */
 internal enum class Engine {
-    Vnc, MacHighPerformance, Spice, Xdb;
+    Vnc, MacHighPerformance, Spice, Sunshine, Xdb;
 
     val available: Boolean
         get() = when (this) {
             Vnc, MacHighPerformance, Spice -> true
+            Sunshine -> SunshineDecoders.avc
             Xdb -> android.os.Process.is64Bit() && android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
         }
 }
 
 enum class ConnectionProtocol {
-    Vnc, SpiceTls, Proxmox, MacHighPerformance, Unsupported;
+    Vnc, SpiceTls, Proxmox, MacHighPerformance, Sunshine, Unsupported;
+
+    val storedName: String get() = if (this == Sunshine) "sunshine" else name
 
     internal val engine: Engine?
         get() = when (this) {
             Vnc -> Engine.Vnc
             MacHighPerformance -> Engine.MacHighPerformance
             SpiceTls, Proxmox -> Engine.Spice
+            Sunshine -> Engine.Sunshine
             Unsupported -> null
         }
 
     companion object {
         fun fromStored(value: String): ConnectionProtocol =
-            if (value.isBlank()) Vnc else entries.firstOrNull { it.name == value } ?: Unsupported
+            if (value.isBlank()) Vnc else entries.firstOrNull { it.storedName == value || it.name == value } ?: Unsupported
     }
 }
 
@@ -81,6 +85,9 @@ data class Connection(
     val hpSize: String = "fit",
     val hpPassword: String = "",
     val hpTunnelRevision: String? = null,
+    val sunshineProfile: SunshineProfile = SunshineProfile.FullHd,
+    val sunshineAudio: Boolean = true,
+    val sunshineHevc: Boolean = false,
 ) {
     // Keep the selected route, including legacy inline VPN profiles. Never reuse login passwords.
     internal fun duplicate(copyName: String) = copy(
@@ -94,6 +101,7 @@ data class Connection(
     )
 
     val isHp: Boolean get() = protocol.engine == Engine.MacHighPerformance
+    val isSunshine: Boolean get() = protocol == ConnectionProtocol.Sunshine
     val isProxmox: Boolean get() = protocol == ConnectionProtocol.Proxmox
     val isSpice: Boolean get() = protocol.engine == Engine.Spice
 
@@ -104,6 +112,7 @@ data class Connection(
 
     val address: String
         get() = when {
+            isSunshine -> "Sunshine · ${sunshineAddress(host, port) ?: host}"
             isHp -> "Mac HP · $host"
             isProxmox -> "PVE · VM $proxmoxVmId · $host:$port"
             isSpice -> "SPICE TLS · $host:$port"
@@ -111,6 +120,7 @@ data class Connection(
         }
 
     companion object {
+        const val DEFAULT_SUNSHINE_PORT = 47989
         const val DEFAULT_VNC_PORT = 5900
         const val DEFAULT_SPICE_TLS_PORT = 5901
         const val DEFAULT_PROXMOX_PORT = 8006
@@ -125,6 +135,7 @@ internal fun looksLikeSpiceCa(text: String): Boolean {
 
 internal fun Connection.sameEndpoint(other: Connection): Boolean =
     protocol == other.protocol && port == other.port &&
+        (!isSunshine || (sunshineEndpoint != null && sunshineEndpoint == other.sunshineEndpoint)) &&
         (!isHp || (username == other.username && tunnelId == other.tunnelId &&
             hpTunnelRevision == other.hpTunnelRevision)) &&
         (!isProxmox || (proxmoxVmId == other.proxmoxVmId && username == other.username &&

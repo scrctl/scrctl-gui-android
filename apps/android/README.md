@@ -1,9 +1,11 @@
 # scrctl GUI for Android
 
-Build one GUI APK for VNC, Mac High Performance, SPICE and XDB. Proxmox VE
+Build one GUI APK for VNC, Mac High Performance, Sunshine, SPICE and XDB. Proxmox VE
 requests a SPICE console for the selected VM. It has its own login and saved
 profile, and uses the same SPICE engine as a direct connection or imported
 viewer file.
+
+Select Sunshine, enter the host and base port (default 47989), then approve the PIN on the host to launch or resume an app. Up to four gamepads are supported with a compatible virtual gamepad driver on the host.
 
 Use JDK 17, Android SDK 36, NDK 29.0.14206865, Rust with cargo-ndk, CMake,
 Ninja and Python 3. Install the Rust targets aarch64-linux-android,

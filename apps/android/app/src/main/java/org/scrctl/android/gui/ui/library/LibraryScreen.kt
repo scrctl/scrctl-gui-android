@@ -187,7 +187,7 @@ internal fun LibraryScreen(
     onEditConnection: (Connection) -> Unit,
     onCloneConnection: (Connection) -> Unit,
     onOpenSettings: () -> Unit,
-    onQuickHp: (Connection) -> Unit,
+    onQuickEndpoint: (Connection) -> Unit,
     onQuickConnect: (host: String, port: Int, username: String?) -> Unit,
     onOpenNearby: (NearbyDevice) -> Unit,
     onConnectNearbyAsGuest: (NearbyServer) -> Unit,
@@ -583,7 +583,7 @@ internal fun LibraryScreen(
 
     if (quickConnectOpen) {
         QuickConnectDialog(
-            onHp = { quickConnectOpen = false; onQuickHp(it) },
+            onEndpoint = { quickConnectOpen = false; onQuickEndpoint(it) },
             onDismiss = { quickConnectOpen = false },
             onConnect = { target ->
                 quickConnectOpen = false
@@ -889,7 +889,7 @@ private fun MenuLead(selected: Boolean, icon: ImageVector? = null) {
 
 @Composable
 private fun QuickConnectDialog(
-    onHp: (Connection) -> Unit,
+    onEndpoint: (Connection) -> Unit,
     onDismiss: () -> Unit,
     onConnect: (QuickConnectTarget) -> Unit,
 ) {
@@ -906,16 +906,20 @@ private fun QuickConnectDialog(
     var mac by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(QuickDraft()) }
     var visitedMac by rememberSaveable { mutableStateOf(false) }
     var editedVnc by rememberSaveable { mutableStateOf(false) }
-    var hp by rememberSaveable { mutableStateOf(false) }
+    var protocol by rememberSaveable { mutableStateOf(ConnectionProtocol.Vnc) }
+    val hp = protocol == ConnectionProtocol.MacHighPerformance
+    val sunshine = protocol == ConnectionProtocol.Sunshine
+    var sunshineHost by remember { mutableStateOf("") }
     var hpBandwidth by rememberSaveable { mutableIntStateOf(0) }
     var hpSize by rememberSaveable { mutableStateOf("fit") }
     var tunnelId by rememberSaveable { mutableStateOf<String?>(null) }
     val tunnels by ConnectionStore.shared(LocalContext.current).tunnels.collectAsStateWithLifecycle()
     val tunnel = tunnels.singleOrNull { it.id == tunnelId && ConnectionProtocol.MacHighPerformance.accepts(it.kind) }
     val rawDraft = if (hp) mac else vnc
-    val url = rawDraft.address
+    val url = if (sunshine) sunshineHost else rawDraft.address
     val draft = remember(rawDraft, hp) { rawDraft.resolved(hp) }
     fun finishAddress() {
+        if (sunshine) return
         if (hp) mac = mac.resolved(true) else vnc = vnc.resolved(false)
     }
     fun update(next: QuickDraft) {
@@ -928,8 +932,15 @@ private fun QuickConnectDialog(
         if (!hp || (tunnelId != null && tunnel == null)) null
         else draft.hp()?.copy(hpBandwidth = hpBandwidth, hpSize = hpSize, tunnelId = tunnelId, hpTunnelRevision = tunnel?.revision)
     }
-    val target = remember(vnc, hp) { if (hp) null else vnc.vnc() }
-    val invalid = url.isNotBlank() && if (hp) !org.scrctl.android.gui.data.privateMacAddress(draft.address.trim()) else target == null
+    val target = remember(vnc, protocol) { if (hp || sunshine) null else vnc.vnc() }
+    val sunshineTarget = remember(sunshineHost, protocol) {
+        if (sunshine && protocol.engine?.available == true) parseQuickSunshine(sunshineHost) else null
+    }
+    val invalid = url.isNotBlank() && when {
+        sunshine -> sunshineTarget == null
+        hp -> !org.scrctl.android.gui.data.privateMacAddress(draft.address.trim())
+        else -> target == null
+    }
     val context = LocalContext.current
     val pickViewer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -948,10 +959,14 @@ private fun QuickConnectDialog(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val userFocus = remember { FocusRequester() }
     fun connect() {
+        if (sunshine) {
+            if (tunnelId == null) sunshineTarget?.let(onEndpoint)
+            return
+        }
         val store = ConnectionStore.shared(context)
         if (hp) hpTarget?.let {
             store.rememberUsername(it.protocol, it.username)
-            onHp(it)
+            onEndpoint(it)
         } else target?.let {
             store.rememberUsername(ConnectionProtocol.Vnc, it.username.orEmpty())
             onConnect(it)
@@ -964,19 +979,19 @@ private fun QuickConnectDialog(
         title = { Text(stringResource(R.string.library_quick_connect)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ProtocolPicker(if (hp) ConnectionProtocol.MacHighPerformance else ConnectionProtocol.Vnc, quick = true) {
+                ProtocolPicker(protocol, quick = true) {
                     val next = it == ConnectionProtocol.MacHighPerformance
-                    if (next != hp) {
+                    if (it != protocol) {
                         finishAddress()
                         if (next && !visitedMac) {
                             mac = vnc.toHp()
                             visitedMac = true
-                        } else if (!next && !editedVnc) {
+                        } else if (it == ConnectionProtocol.Vnc && hp && !editedVnc) {
                             vnc = mac
                             editedVnc = true
                         }
                         keyboard?.hide()
-                        hp = next
+                        protocol = it
                     }
                 }
                 if (hp) Text(
@@ -987,15 +1002,21 @@ private fun QuickConnectDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { update(rawDraft.copy(address = it)) },
+                    onValueChange = { if (sunshine) sunshineHost = it else update(rawDraft.copy(address = it)) },
                     singleLine = true,
-                    label = { Text(stringResource(if (hp) R.string.editor_host else R.string.library_quick_connect_url)) },
-                    placeholder = { Text(if (hp) "192.168.1.10" else "vnc://user@host:5900") },
+                    label = { Text(stringResource(if (hp || sunshine) R.string.editor_host else R.string.library_quick_connect_url)) },
+                    placeholder = { Text(when {
+                        sunshine -> "192.168.1.10:47989"
+                        hp -> "192.168.1.10"
+                        else -> "vnc://user@host:5900"
+                    }) },
                     isError = invalid,
                     supportingText = {
                         Text(
                             stringResource(
-                                if (hp) R.string.hp_quick else if (invalid) {
+                                if (sunshine) {
+                                    if (invalid) R.string.sunshine_bad_address else R.string.sunshine_quick
+                                } else if (hp) R.string.hp_quick else if (invalid) {
                                     R.string.library_quick_connect_invalid
                                 } else {
                                     R.string.library_quick_connect_hint
@@ -1006,10 +1027,11 @@ private fun QuickConnectDialog(
                     keyboardOptions = KeyboardOptions(
                         autoCorrectEnabled = false,
                         keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
+                        imeAction = if (sunshine) ImeAction.Go else ImeAction.Next,
                     ),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                        onNext = { userFocus.requestFocus() },
+                        onNext = { if (!sunshine) userFocus.requestFocus() },
+                        onGo = { connect() },
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1017,7 +1039,7 @@ private fun QuickConnectDialog(
                         .onFocusChanged { if (!it.isFocused) finishAddress() },
                 )
                 fun setAccount(value: String) = update(draft.copy(user = value))
-                OutlinedTextField(
+                if (!sunshine) OutlinedTextField(
                     value = draft.user, onValueChange = ::setAccount, singleLine = true,
                     label = { Text(stringResource(R.string.editor_username)) },
                     trailingIcon = {
@@ -1031,14 +1053,19 @@ private fun QuickConnectDialog(
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { connect() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(userFocus),
                 )
-                if (hp) TunnelPicker(ConnectionProtocol.MacHighPerformance, tunnels, tunnelId, false, null, emptyList()) {
+                if (hp || sunshine) TunnelPicker(protocol, tunnels, tunnelId, false, null, emptyList()) {
                     id, _ -> tunnelId = id
                 }
+                if (sunshine) Text(
+                    stringResource(R.string.sunshine_direct_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (tunnelId != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (hp) {
                     ResolutionPicker(hpSize) { hpSize = it }
                     HpBandwidthPicker(hpBandwidth) { hpBandwidth = it }
                 }
-                if (!hp) TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
+                if (!hp && !sunshine) TextButton(onClick = { pickViewer.launch(arrayOf("*/*")) }) {
                     Text(stringResource(R.string.spice_file_open))
                 }
             }
@@ -1046,7 +1073,7 @@ private fun QuickConnectDialog(
         confirmButton = {
             TextButton(
                 onClick = ::connect,
-                enabled = target != null || hpTarget != null,
+                enabled = target != null || hpTarget != null || (sunshineTarget != null && tunnelId == null),
             ) {
                 Text(stringResource(R.string.library_quick_connect_action))
             }

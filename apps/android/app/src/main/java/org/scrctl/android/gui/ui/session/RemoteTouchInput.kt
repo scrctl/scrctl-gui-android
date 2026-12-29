@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -31,6 +32,7 @@ import org.scrctl.android.gui.data.SessionPointerMode
 import org.scrctl.android.gui.session.DisplayScreen
 import org.scrctl.android.gui.session.HpRemoteSession
 import org.scrctl.android.gui.session.RemoteSession
+import org.scrctl.android.gui.session.SunshineRemoteSession
 import org.scrctl.android.gui.session.WheelStep
 import org.scrctl.android.gui.session.sendChord
 
@@ -170,6 +172,7 @@ internal fun Modifier.remoteTouchInput(
 
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        if (session is SunshineRemoteSession && down.type == PointerType.Mouse) return@awaitEachGesture
         val startedOnImage = trackpadMode || isInsideContent(down.position)
         val previousTap = taps.pending
         val dragTap = previousTap?.takeIf {

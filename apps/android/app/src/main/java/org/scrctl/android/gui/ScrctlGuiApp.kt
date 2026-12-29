@@ -92,7 +92,7 @@ fun ScrctlGuiApp(viewModel: MainViewModel = viewModel()) {
                             viewModel.saveConnection(source.duplicate(name))
                         },
                         onOpenSettings = { viewModel.navigate(Route.Settings) },
-                        onQuickHp = { viewModel.openEndpoint(it) },
+                        onQuickEndpoint = { viewModel.openEndpoint(it) },
                         onQuickConnect = viewModel::quickConnect,
                         onConnectNearbyAsGuest = { server ->
                             viewModel.openEndpoint(

@@ -12,7 +12,7 @@ internal class DisconnectRequest private constructor(
 ) {
     companion object {
         fun create(connection: Connection, inControl: Boolean, interruptsTransfers: Boolean): DisconnectRequest? {
-            val action = if (inControl && connection.disconnectAction in DisconnectAction.options(connection.platform)) {
+            val action = if (!connection.isSunshine && inControl && connection.disconnectAction in DisconnectAction.options(connection.platform)) {
                 connection.disconnectAction
             } else DisconnectAction.None
             if (action == DisconnectAction.None && !interruptsTransfers) return null

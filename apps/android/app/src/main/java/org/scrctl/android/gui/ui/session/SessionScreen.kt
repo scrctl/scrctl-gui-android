@@ -144,6 +144,8 @@ import org.scrctl.android.gui.ui.common.ProxmoxLoginDialog
 import org.scrctl.android.gui.session.SessionClipboard
 import org.scrctl.android.gui.session.MacSessionChoice
 import org.scrctl.android.gui.session.HpRemoteSession
+import org.scrctl.android.gui.session.SunshineRemoteSession
+import org.scrctl.android.gui.data.sunshineEndpoint
 import org.scrctl.android.gui.data.sameEndpoint
 import org.scrctl.android.gui.session.RemoteSession
 import org.scrctl.android.gui.session.sendChord
@@ -201,6 +203,8 @@ fun SessionScreen(
     viewer: uniffi.rfb_ffi.SpiceViewerFile? = null,
 ) {
     val hp = connection.isHp
+    val sunshine = remember(connection.id) { connection.isSunshine }
+    val video = hp || sunshine
     var pinchStartedAtFit by remember(connection.id) { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     var gestureSettings by rememberGestureSettings()
@@ -218,13 +222,13 @@ fun SessionScreen(
 
     val spice = remember(connection.id) { connection.isSpice }
     var clipboardSharing by rememberSaveable(connection.id) {
-        mutableStateOf(!hp && viewer == null && connection.sharedClipboard)
+        mutableStateOf(!video && viewer == null && connection.sharedClipboard)
     }
     var observing by rememberSaveable(connection.id, observeOnly) {
         mutableStateOf(observeOnly || connection.startInObserveMode)
     }
     var frameUpdatePolicy by rememberSaveable(connection.id) { mutableStateOf(connection.frameUpdatePolicy) }
-    val login = remember(connection.id) { SessionLogin(connection, !hp && !spice && asGuest) }
+    val login = remember(connection.id) { SessionLogin(connection, !video && !spice && asGuest) }
     val session: RemoteSession = remember(connection.id, observeOnly, login.generation, frameRenderer) {
         val attempt = login.attempt.copy(sharedClipboard = clipboardSharing, frameUpdatePolicy = frameUpdatePolicy)
         SessionProvider.create(
@@ -234,7 +238,8 @@ fun SessionScreen(
         )
     }
 
-    val spiceReadOnly = remember(session) { (spice && observing) || (hp && observeOnly) }
+    val spiceReadOnly = remember(session) { (spice && observing) || (video && observeOnly) }
+    val sunshinePrompt = (session as? SunshineRemoteSession)?.setup?.prompt?.collectAsStateWithLifecycle()?.value
     var hpFallback by remember(session) { mutableStateOf(false) }
     var hpReenter by remember(session) { mutableStateOf(false) }
     val recovery = remember(session) { SessionRecovery(singleUseViewer = viewer != null) }
@@ -253,7 +258,7 @@ fun SessionScreen(
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
     var agent by remember(session) { mutableStateOf(SessionEvent.SpiceAgent()) }
-    fun clipboardAvailable() = if (hp) !observing else !spice || (agent.clipboard && !observing)
+    fun clipboardAvailable() = !sunshine && (if (hp) !observing else !spice || (agent.clipboard && !observing))
     val manager = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val clipboard = remember(session) {
         SessionClipboard(
@@ -319,6 +324,12 @@ fun SessionScreen(
     var audioSupported by remember(session) { mutableStateOf(false) }
     var playAudio by remember(session) { mutableStateOf(false) }
     LaunchedEffect(session, playAudio, foreground, isExiting, audioSupported, status) {
+        if (session is SunshineRemoteSession) {
+            if (status == SessionStatus.Connected) {
+                session.setAudioEnabled(playAudio && audioSupported && foreground && !isExiting)
+            }
+            return@LaunchedEffect
+        }
         if (!playAudio) return@LaunchedEffect
         if (!audioSupported || !foreground || isExiting || status != SessionStatus.Connected) {
             playAudio = false
@@ -672,7 +683,7 @@ fun SessionScreen(
                     supportsFileDownload = false
                     agent = SessionEvent.SpiceAgent()
                     resetClipboard()
-                    if (spice) {
+                    if (spice || sunshine) {
                         keyboardActive = false
                         resetDisplayPointer()
                     }
@@ -710,7 +721,8 @@ fun SessionScreen(
                     isAppleRemote = event.appleRemote
                     frameUpdateMode = event.frameUpdateMode
                     liveUpdatesAvailable = event.appleRemote
-                    audioSupported = event.spiceAudio
+                    audioSupported = if (sunshine) login.attempt.sunshineAudio else event.spiceAudio
+                    if (sunshine) playAudio = audioSupported
                     supportsFileUpload = event.fileUpload
                     supportsFileDownload = event.fileDownload
                     status = SessionStatus.Connected
@@ -784,7 +796,7 @@ fun SessionScreen(
                 is SessionEvent.Frame -> {
                     status = SessionStatus.Connected
                     frame = event
-                    if (!hp) inputState = inputState.suspendInput(false)
+                    if (!video) inputState = inputState.suspendInput(false)
                     if (event.fromRemote) {
                         if (lastRemoteSequence == 0L) connectionProgress.receivedRemoteFrame()
                         lastRemoteSequence = event.sequence
@@ -899,6 +911,11 @@ fun SessionScreen(
                 -> Unit
                 is SessionEvent.Disconnected -> {
                     dismissTyping()
+                    if (sunshine) {
+                        keyboardActive = false
+                        held.clear()
+                        frame = null
+                    }
                     connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
                     agent = SessionEvent.SpiceAgent()
@@ -908,7 +925,7 @@ fun SessionScreen(
                     scope.launch { discardDownload(unfinished) }
                     recovery.failed(
                         event.message ?: context.getString(R.string.session_status_disconnected),
-                        retryable = !login.usingGuestAccess,
+                        retryable = !sunshine && !login.usingGuestAccess,
                     )
                 }
                 is SessionEvent.Failed -> {
@@ -922,14 +939,14 @@ fun SessionScreen(
                     scope.launch { discardDownload(unfinished) }
                     hpFallback = event.hpFallback
                     hpReenter = event.hpReenter
-                    if (hp) {
+                    if (video) {
                         keyboardActive = false
                         held.clear()
                         frame = null
                     }
                     login.failed(event.challenge)
                     if (event.challenge == null) recovery.failed(
-                        event.reason, event.retryable && !login.usingGuestAccess, event.ticketRejected,
+                        event.reason, event.retryable && !sunshine && !login.usingGuestAccess, event.ticketRejected,
                     )
                 }
             }
@@ -982,7 +999,17 @@ fun SessionScreen(
     // A popup owns its own window. Wait for the session to regain focus before
     // requesting the clipboard so an immediate reply can be copied.
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(session, windowFocused) { if (!windowFocused) held.clear() }
+    LaunchedEffect(session, windowFocused) {
+        if (!windowFocused) {
+            held.clear()
+            if (sunshine) {
+                inputState = inputState.invalidate()
+                taps.cancel()
+                twoFingerTaps.cancel()
+                session.releaseHeldInput()
+            }
+        }
+    }
     LaunchedEffect(session, typingRequested, windowFocused) {
         if (!typingRequested || !windowFocused || !view.hasWindowFocus()) return@LaunchedEffect
         typingRequested = false
@@ -1030,6 +1057,17 @@ fun SessionScreen(
         }
     }
 
+    if (session is SunshineRemoteSession) {
+        val library = remember(context) { org.scrctl.android.gui.data.ConnectionStore.shared(context) }
+        val cards by library.connections.collectAsStateWithLifecycle()
+        val card = cards.firstOrNull { it.id == login.attempt.id }
+        LaunchedEffect(session, card) {
+            if (card == null || login.attempt.sunshineEndpoint != card.sunshineEndpoint) exitSession()
+        }
+        if (!isExiting && sunshinePrompt != null) SunshineDialog(
+            prompt = sunshinePrompt, connection = login.attempt, onDismiss = exitSession,
+        )
+    }
     if (session is HpRemoteSession) {
         val store = remember(context) { org.scrctl.android.gui.data.ConnectionStore.shared(context) }
         val tunnels by store.tunnels.collectAsStateWithLifecycle()
@@ -1056,7 +1094,7 @@ fun SessionScreen(
                     twoFingerTaps.cancel()
                     held.clear()
                     session.releaseHeldInput()
-                    if (session is HpRemoteSession) keyboardActive = false
+                    if (video) keyboardActive = false
                     dismissTyping()
                     clipboardFetchRequested = false
                     clipboardSendRequested = false
@@ -1064,6 +1102,8 @@ fun SessionScreen(
                 }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
+                    // The user may switch to a browser to enter the displayed PIN.
+                    if (session is SunshineRemoteSession && !session.setup.active) session.interrupt()
                     if (session is HpRemoteSession && !session.choosingUpload) {
                         session.interrupt()
                         login.failed(CredentialChallenge.MissingPassword)
@@ -1115,7 +1155,7 @@ fun SessionScreen(
     LaunchedEffect(session, status, foreground, isExiting, disconnectRequest, login.usingGuestAccess) {
         // SPICE pushes damage and cannot answer RFB refresh probes. A quiet desktop
         // must not start the stale-transport recovery timer.
-        if (hp || spice || status != SessionStatus.Connected || !foreground || isExiting ||
+        if (video || spice || status != SessionStatus.Connected || !foreground || isExiting ||
             disconnectRequest != null || login.usingGuestAccess
         ) {
             if (frameRecovery.probing) probeRequested = true
@@ -1287,7 +1327,7 @@ fun SessionScreen(
     val wait = connectionProgress.waiting
     val waitingForScreen = status == SessionStatus.Connecting ||
         (status == SessionStatus.Connected && wait != null)
-    val showControls = !waitingForScreen && chromeVisible && (!hp || status == SessionStatus.Connected)
+    val showControls = !waitingForScreen && chromeVisible && (!video || status == SessionStatus.Connected)
 
     val sendKeysym: (Int) -> Unit = { keysym ->
         if (!inputState.suspended && !observing && status == SessionStatus.Connected) {
@@ -1498,7 +1538,7 @@ fun SessionScreen(
             ) {
                 return@LaunchedEffect
             }
-            if (frame == null) return@LaunchedEffect
+            if (frame == null || sunshine) return@LaunchedEffect
             // Keep up with sustained pans, coalescing intermediate positions
             // without losing the final viewport when the gesture stops.
             snapshotFlow { zoom to pan }.conflate().collect { (currentZoom, currentPan) ->
@@ -1531,6 +1571,13 @@ fun SessionScreen(
                 allowCommit = { text ->
                     when {
                         status != SessionStatus.Connected || isExiting || observing || inputState.suspended || !foreground -> false
+                        session is SunshineRemoteSession && held.active == 0 && text.isNotEmpty() &&
+                            text !in listOf("\n", "\r", "\t") -> {
+                            if (!session.sendText(text)) scope.launch {
+                                snackbarHostState.showSnackbar(context.getString(R.string.sunshine_input_failed))
+                            }
+                            false
+                        }
                         hp && hpLocalIME && text.isNotEmpty() && text !in listOf("\n", "\r", "\t") &&
                             (held.active == 0 || !supportsSpiceKeys(text)) -> {
                             val sent = held.active == 0 && (session as? HpRemoteSession)?.pasteCommit(text) == true
@@ -1570,6 +1617,14 @@ fun SessionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .absolutePadding(leftGap, topGap, sideInset - leftGap, bottomInset - topGap)
+                .sunshineHardware(
+                    (session as? SunshineRemoteSession)?.takeIf {
+                        foreground && windowFocused && !observing && !inputState.suspended &&
+                            frame != null && status == SessionStatus.Connected && !isExiting
+                    },
+                    inputState.generation, !keyboardActive, screenSizePx, bandSizePx,
+                    remoteWidth, remoteHeight, viewport, trackPointer,
+                )
                 // Gesture coordinates use the safe layout. The desktop draw
                 // can overflow it into the remaining window area.
                 .remoteTouchInput(
@@ -1595,12 +1650,12 @@ fun SessionScreen(
                 cursorPosition = { cursorPosition },
                 cursorShape = { cursorShape },
                 presentationMeter = presentationMeter,
-                hp = session as? HpRemoteSession,
+                video = session.takeIf { it is HpRemoteSession || it is SunshineRemoteSession },
                 vulkan = (session as? UniFfiRemoteSession)?.takeIf { it.usesVulkanTexture(localDisplay) },
             )
         }
 
-        if (waitingForScreen && wait != null && login.challenge == null && !isExiting) {
+        if (waitingForScreen && wait != null && login.challenge == null && sunshinePrompt == null && !isExiting) {
             SessionConnectingCard(
                 wait = wait,
                 endpoint = connection.address,
@@ -1685,13 +1740,14 @@ fun SessionScreen(
         } else if (showControls) {
             SessionToolbar(
                 highPerformance = hp,
+                sunshine = sunshine,
                 onRefreshPicture = { (session as? HpRemoteSession)?.refreshPicture() },
                 toolbarItems = toolbarItems,
                 spice = spice,
                 spiceReadOnly = spiceReadOnly,
                 platform = if (isAppleRemote) RemotePlatform.MacOS else connection.platform,
                 onCommand = { command ->
-                    if (!observing && status == SessionStatus.Connected) {
+                    if (!observing && !inputState.suspended && status == SessionStatus.Connected) {
                         held.clear()
                         sendChord(command.keysym, command.modifiers, session::sendKey)
                     }
@@ -1806,6 +1862,7 @@ fun SessionScreen(
                     captureScreenshot(context, scope, snackbarHostState) {
                         currentFrame?.bitmap?.copy(Bitmap.Config.ARGB_8888, false) ?:
                             (session as? HpRemoteSession)?.screenshotBitmap() ?:
+                            (session as? SunshineRemoteSession)?.screenshotBitmap() ?:
                             (session as? UniFfiRemoteSession)?.screenshotBitmap()
                     }
                 },
@@ -1842,7 +1899,7 @@ fun SessionScreen(
                     .padding(8.dp)
                     .touchBarrier(),
             )
-        } else if (!waitingForScreen && (!hp || status == SessionStatus.Connected)) {
+        } else if (!waitingForScreen && (!video || status == SessionStatus.Connected)) {
             ChromeRestoreButton(
                 onClick = { chromeVisible = true },
                 modifier = Modifier

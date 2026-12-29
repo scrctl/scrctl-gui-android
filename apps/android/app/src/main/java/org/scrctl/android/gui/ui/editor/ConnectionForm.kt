@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import org.scrctl.android.gui.data.HpDisplay
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.ConnectionProtocol
+import org.scrctl.android.gui.data.SunshineDecoders
+import org.scrctl.android.gui.data.SunshineProfile
 
 @Composable
 internal fun FormSection(title: Int, collapsible: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -60,7 +62,8 @@ internal fun ChoiceAnchor(label: String, value: String, onClick: () -> Unit) {
 
 @Composable
 internal fun <T> ChoiceRow(label: String, selected: T, options: List<T>,
-    title: @Composable (T) -> String, currentTitle: String? = null, onSelect: (T) -> Unit) {
+    title: @Composable (T) -> String, currentTitle: String? = null,
+    enabled: (T) -> Boolean = { true }, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ChoiceAnchor(label, currentTitle ?: title(selected)) { expanded = true }
@@ -68,6 +71,7 @@ internal fun <T> ChoiceRow(label: String, selected: T, options: List<T>,
             options.forEach { option ->
                 DropdownMenuItem(
                     modifier = Modifier.semantics { this.selected = option == selected },
+                    enabled = enabled(option),
                     text = { Text(title(option)) },
                     trailingIcon = { if (option == selected) Icon(Icons.Default.Check, null) },
                     onClick = { expanded = false; onSelect(option) },
@@ -82,6 +86,7 @@ internal fun ProtocolPicker(selected: ConnectionProtocol, quick: Boolean = false
     val options = buildList {
         add(ConnectionProtocol.Vnc)
         add(ConnectionProtocol.MacHighPerformance)
+        add(ConnectionProtocol.Sunshine)
         if (!quick) {
             add(ConnectionProtocol.SpiceTls)
             add(ConnectionProtocol.Proxmox)
@@ -91,13 +96,30 @@ internal fun ProtocolPicker(selected: ConnectionProtocol, quick: Boolean = false
         when (it) {
             ConnectionProtocol.Vnc -> "VNC"
             ConnectionProtocol.MacHighPerformance -> stringResource(R.string.hp_name)
+            ConnectionProtocol.Sunshine -> stringResource(R.string.sunshine_name)
             ConnectionProtocol.SpiceTls -> stringResource(R.string.editor_spice_tls)
             ConnectionProtocol.Proxmox -> stringResource(R.string.pve_title)
             ConnectionProtocol.Unsupported -> stringResource(R.string.protocol_unsupported)
         }
     }, currentTitle = if (selected == ConnectionProtocol.MacHighPerformance) {
         stringResource(R.string.editor_hp_compact)
-    } else null, onSelect = onSelect)
+    } else null, enabled = { it.engine?.available == true }, onSelect = onSelect)
+}
+
+@Composable
+internal fun SunshineOptions(
+    profile: SunshineProfile, onProfile: (SunshineProfile) -> Unit,
+    hevc: Boolean, onHevc: (Boolean) -> Unit,
+    audio: Boolean, onAudio: (Boolean) -> Unit,
+) {
+    val available = remember(profile) { SunshineDecoders.hevc(profile) }
+    ChoiceRow(stringResource(R.string.editor_resolution), profile, SunshineProfile.entries, {
+        stringResource(R.string.sunshine_profile, it.height, it.fps, it.bitrateKbps / 1000)
+    }, onSelect = onProfile)
+    ChoiceRow(stringResource(R.string.sunshine_codec), hevc && available, listOf(false, true), {
+        if (it) stringResource(R.string.sunshine_hevc) else "H.264"
+    }, enabled = { !it || available }, onSelect = onHevc)
+    FormSwitch(audio, R.string.sunshine_audio, onAudio)
 }
 
 @Composable

@@ -80,7 +80,12 @@ internal fun TunnelPicker(
             keepInline -> stringResource(R.string.tunnel_legacy)
             else -> stringResource(R.string.tunnel_direct)
         }
-        ChoiceAnchor(stringResource(R.string.editor_tunnel), label) { expanded = true }
+        if (kinds.isEmpty() && selectedId == null && !keepInline) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.editor_tunnel), Modifier.weight(1f))
+                Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else ChoiceAnchor(stringResource(R.string.editor_tunnel), label) { expanded = true }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.tunnel_direct)) },
                 onClick = { expanded = false; onSelect(null, false) })

@@ -1,0 +1,32 @@
+<resources>
+    <string name="sunshine_name">Sunshine</string>
+    <string name="sunshine_port">HTTP 端口</string>
+    <string name="sunshine_quick">输入主机名或 IP，可附加端口。默认 HTTP 端口为 47989。</string>
+    <string name="sunshine_direct_only">Sunshine 仅支持直连，无法使用内置 SSH 或 VPN 隧道。</string>
+    <string name="sunshine_bad_address">请输入主机名或 IP 地址。IPv6 地址加端口时请用方括号括起地址。</string>
+    <string name="sunshine_pair_hint">首次连接时，请在主机的 Sunshine 网页中输入这里显示的 PIN 码。配对密钥保存在本机。</string>
+    <string name="sunshine_pair">与 Sunshine 配对</string>
+    <string name="sunshine_enter_pin">在主机 %1$s 的 Sunshine 网页中打开 PIN 页面，输入下方代码。配对期间请保留此对话框。</string>
+    <string name="sunshine_pair_again">重新配对</string>
+    <string name="sunshine_pin_rejected">配对失败。请重试并在主机上确认新的 PIN 码。</string>
+    <string name="sunshine_host_identity">无法验证 Sunshine 主机身份。请核实地址和证书后再重新配对。</string>
+    <string name="sunshine_unauthorized">主机拒绝了此设备的配对凭据。请核实主机后重新配对。</string>
+    <string name="sunshine_key_error">无法在本机读取或保存配对凭据。请重新打开连接后再试。</string>
+    <string name="sunshine_unreachable">无法连接 Sunshine。请检查主机和 HTTP 端口，默认端口为 47989。</string>
+    <string name="sunshine_apps">%1$s 上的应用</string>
+    <string name="sunshine_choose">选择要启动的应用。断开连接后，应用会继续运行。</string>
+    <string name="sunshine_running">主机上已有应用运行。可恢复该应用，或在主机上将其关闭后刷新列表。</string>
+    <string name="sunshine_no_apps">暂无可用应用。请先在主机上添加应用，再刷新列表。</string>
+    <string name="sunshine_app_id">应用 %1$s</string>
+    <string name="sunshine_resume">恢复 %1$s</string>
+    <string name="sunshine_refresh">刷新列表</string>
+    <string name="sunshine_profile">%1$dp · %2$d 帧/秒 · %3$d Mb/s</string>
+    <string name="sunshine_codec">视频编码</string>
+    <string name="sunshine_hevc">优先使用 HEVC</string>
+    <string name="sunshine_avc_only">HEVC 不可用，将使用 H.264。</string>
+    <string name="sunshine_audio">播放主机声音</string>
+    <string name="sunshine_no_avc">此设备没有可用的 H.264 解码器。</string>
+    <string name="sunshine_input_failed">无法发送文字。请在恢复控制后重试。</string>
+    <string name="sunshine_decoder_failed">视频解码失败。请改用 H.264 或降低分辨率后重试。</string>
+    <string name="sunshine_stream_failed">Sunshine 串流失败。请检查主机和网络后重试。</string>
+</resources>
