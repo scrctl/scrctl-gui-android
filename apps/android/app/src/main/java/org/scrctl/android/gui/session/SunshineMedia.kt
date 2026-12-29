@@ -100,23 +100,42 @@ private class SunshineDecoder(
     }
 }
 
+/** Start once, after enough actual writes, even if the device reports a larger buffer. */
+internal class SunshineAudioPrimer(format: SpicePcmFormat, capacityFrames: Int) {
+    companion object {
+        const val BUFFER_MS = 60
+    }
+
+    private var remaining = minOf(capacityFrames, format.rate * BUFFER_MS / 1000) * format.channels * 2
+
+    fun shouldStart(written: Int): Boolean {
+        if (remaining <= 0) return false
+        // Backpressure before play() can only clear once the device starts consuming.
+        remaining = if (written == 0) 0 else remaining - written
+        return remaining <= 0
+    }
+}
+
 /** Keep PCM writes out of the single video/event reader and cap queued audio on slow devices. */
 private class SunshineAudio(scope: CoroutineScope) : AutoCloseable {
-    private val packets = Channel<ByteArray>(8, BufferOverflow.DROP_OLDEST)
+    // Accept a burst of up to 100 ms of 5 ms packets without blocking video.
+    private val packets = Channel<ByteArray>(20, BufferOverflow.DROP_OLDEST)
     private val format = SpicePcmFormat(48_000, 2)
     private val playback = scope.launch {
         var track: AudioTrack? = null
         try {
-            val output = format.createTrack()
+            val output = format.createTrack(bufferMs = SunshineAudioPrimer.BUFFER_MS)
             track = output
-            output.play()
+            val primer = SunshineAudioPrimer(format, output.bufferSizeInFrames)
             for (pcm in packets) {
                 var offset = 0
                 while (offset < pcm.size) {
                     ensureActive()
                     val written = output.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_NON_BLOCKING)
                     check(written >= 0)
-                    if (written == 0) delay(2) else offset += written
+                    offset += written
+                    if (primer.shouldStart(written)) output.play()
+                    if (written == 0) delay(2)
                 }
             }
         } catch (cancelled: CancellationException) {

@@ -21,7 +21,7 @@ internal data class SpicePcmFormat(val rate: Int, val channels: Int) {
 
     fun accepts(bytes: Int) = bytes > 0 && bytes % (2 * channels) == 0
 
-    fun createTrack(): AudioTrack {
+    fun createTrack(bufferMs: Int = 40): AudioTrack {
         val mask = if (channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val minimum = AudioTrack.getMinBufferSize(rate, mask, encoding)
@@ -31,7 +31,7 @@ internal data class SpicePcmFormat(val rate: Int, val channels: Int) {
             .setAudioFormat(
                 AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask).setEncoding(encoding).build(),
             )
-            .setBufferSizeInBytes(maxOf(minimum, rate / 25 * channels * 2))
+            .setBufferSizeInBytes(maxOf(minimum, rate * bufferMs / 1000 * channels * 2))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
     }
