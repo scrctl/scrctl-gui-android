@@ -29,8 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import org.scrctl.android.gui.R
 import org.scrctl.android.gui.data.NearbyDevice
 import org.scrctl.android.gui.data.SessionToolbarItem
@@ -79,7 +83,7 @@ internal fun rememberIphoneIntegration(
         pair = { start(controller::pair) },
         prepare = { device -> start { controller.prepare(device) } },
         cancel = controller::cancel,
-        session = { device, onExit -> IphoneSession(controller, device, active, toolbarItems, onExit) },
+        session = { device, onExit -> IphoneSession(controller, device, toolbarItems, onExit) },
     )
 }
 
@@ -87,7 +91,6 @@ internal fun rememberIphoneIntegration(
 private fun IphoneSession(
     controller: IphoneController,
     device: NearbyDevice.Iphone,
-    active: Boolean,
     toolbarItems: List<SessionToolbarItem>,
     onExit: () -> Unit,
 ) {
@@ -102,8 +105,16 @@ private fun IphoneSession(
     var controls by rememberSaveable { mutableStateOf(true) }
     var attempt by remember { mutableIntStateOf(0) }
     SessionSystemBars(fullscreen)
-    LaunchedEffect(device, active, attempt) {
-        if (active) {
+    val owner = LocalLifecycleOwner.current
+    val lifecycleState by owner.lifecycle.currentStateAsState()
+    val visible = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    // A dialog can pause input while the mirror is still visible. Stop the
+    // native stream only when hidden, then reopen the same device on return.
+    LifecycleResumeEffect(device) {
+        onPauseOrDispose { mirror.get()?.releaseTouch() }
+    }
+    LaunchedEffect(owner, device, attempt) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             controller.mirror(device) { frame ->
                 val view = mirror.get()
                 if (view == null) frame.bitmap.recycle() else view.submit(frame)
@@ -112,7 +123,7 @@ private fun IphoneSession(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        if (active && state.mirroring) {
+        if (visible && state.mirroring) {
             AndroidView(
                 factory = { context ->
                     MirrorView(context).apply {
@@ -144,7 +155,7 @@ private fun IphoneSession(
         } else if (!state.hasFrame) {
             CircularProgressIndicator()
         }
-        if (showTraffic && active && state.mirroring) {
+        if (showTraffic && visible && state.mirroring) {
             org.scrctl.android.gui.ui.session.TrafficPanel(controller, true,
                 Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(8.dp), controller::trafficBytes)
         }
