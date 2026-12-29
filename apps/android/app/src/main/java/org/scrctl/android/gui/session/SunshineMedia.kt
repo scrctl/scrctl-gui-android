@@ -103,7 +103,7 @@ private class SunshineDecoder(
 /** Start once, after enough actual writes, even if the device reports a larger buffer. */
 internal class SunshineAudioPrimer(format: SpicePcmFormat, capacityFrames: Int) {
     companion object {
-        const val BUFFER_MS = 60
+        const val BUFFER_MS = 80
     }
 
     private var remaining = minOf(capacityFrames, format.rate * BUFFER_MS / 1000) * format.channels * 2

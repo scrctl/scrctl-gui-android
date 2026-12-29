@@ -7,9 +7,9 @@ import org.junit.Test
 class SunshineAudioPrimerTest {
     private val stereo = SpicePcmFormat(48_000, 2)
 
-    @Test fun startsOnceAfterTwelvePacketsEvenOnLargerTracks() {
+    @Test fun startsOnceAfterSixteenPacketsEvenOnLargerTracks() {
         val primer = SunshineAudioPrimer(stereo, 4800)
-        repeat(11) { assertFalse(primer.shouldStart(960)) }
+        repeat(15) { assertFalse(primer.shouldStart(960)) }
         assertTrue(primer.shouldStart(960))
         assertFalse(primer.shouldStart(0))
         assertFalse(primer.shouldStart(960))
