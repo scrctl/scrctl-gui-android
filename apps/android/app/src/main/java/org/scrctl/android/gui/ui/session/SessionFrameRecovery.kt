@@ -27,6 +27,13 @@ internal class SessionFrameRecovery {
         probeAt = null
     }
 
+    /** Core requests a complete VNC frame on resume, so don't send a second request here. */
+    fun refreshStarted(now: Long) {
+        if (lastFrameAt == null) return // initial connection has its own first-frame deadline
+        activeStream = false
+        probeAt = now
+    }
+
     fun recordFrame(now: Long, canArm: Boolean = true) {
         activeStream = canArm && !probing && lastFrameAt?.let { now - it <= ACTIVE_FRAME_INTERVAL_MS } == true
         lastFrameAt = now

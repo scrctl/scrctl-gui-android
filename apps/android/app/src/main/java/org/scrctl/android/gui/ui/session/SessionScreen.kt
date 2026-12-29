@@ -21,6 +21,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -167,6 +168,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -254,6 +256,8 @@ fun SessionScreen(
     var downloadBytes by remember(session) { mutableLongStateOf(0L) }
     var downloadProgressHandle by remember(session) { mutableStateOf<Int?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val activity = LocalActivity.current
+    var backgroundPaused by remember(session) { mutableStateOf(false) }
     var foreground by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
@@ -311,7 +315,6 @@ fun SessionScreen(
     var inputState by remember(session) { mutableStateOf(SessionInputState()) }
     val held = remember(session) { HeldModifiers(session::sendKey) }
     LaunchedEffect(keyboardActive, session) { if (!keyboardActive) held.clear() }
-    var backgroundedAt by remember { mutableLongStateOf(0L) }
     var cursorShape by remember(session) { mutableStateOf<SessionEvent.Cursor?>(null) }
     var cursorPosition by remember { mutableStateOf<IntOffset?>(null) }
     var pointerMode by rememberSaveable(connection.id) { mutableStateOf(initialPointerMode) }
@@ -323,15 +326,15 @@ fun SessionScreen(
     var supportsFileUpload by remember(session) { mutableStateOf(false) }
     var audioSupported by remember(session) { mutableStateOf(false) }
     var playAudio by remember(session) { mutableStateOf(false) }
-    LaunchedEffect(session, playAudio, foreground, isExiting, audioSupported, status) {
+    LaunchedEffect(session, playAudio, foreground, isExiting, audioSupported, status, backgroundPaused) {
         if (session is SunshineRemoteSession) {
             if (status == SessionStatus.Connected) {
                 session.setAudioEnabled(playAudio && audioSupported && foreground && !isExiting)
             }
             return@LaunchedEffect
         }
-        if (!playAudio) return@LaunchedEffect
-        if (!audioSupported || !foreground || isExiting || status != SessionStatus.Connected) {
+        if (!playAudio || !foreground || backgroundPaused) return@LaunchedEffect
+        if (!audioSupported || isExiting || status != SessionStatus.Connected) {
             playAudio = false
             return@LaunchedEffect
         }
@@ -644,8 +647,25 @@ fun SessionScreen(
     LaunchedEffect(session) {
         session.events.collect { event ->
             if (isExiting) return@collect
-            if (spice) resolution.spiceEvent(event)
+            if (spice && !(backgroundPaused && event == SessionEvent.Connecting)) resolution.spiceEvent(event)
             when (event) {
+                SessionEvent.BackgroundPaused -> {
+                    backgroundPaused = true
+                    inputState = inputState.suspendInput(true)
+                    status = SessionStatus.Connecting
+                    frame = null
+                    agent = SessionEvent.SpiceAgent()
+                    resetClipboard()
+                    frameRecovery.reset()
+                    lastRemoteSequence = 0L
+                    probeRequested = false
+                }
+                SessionEvent.RefreshOnResume -> {
+                    if (foreground && !login.usingGuestAccess) {
+                        probeRequested = false
+                        frameRecovery.refreshStarted(SystemClock.elapsedRealtime())
+                    }
+                }
                 SessionEvent.MacSessionChoiceRequired -> {
                     disconnectRequest = null
                     needsMacSessionChoice = true
@@ -670,6 +690,9 @@ fun SessionScreen(
                     pressIndicator = null
                     dismissTyping()
                     connectionProgress.start(login.usingGuestAccess, SystemClock.elapsedRealtime())
+                    // No picker or transfer is interrupted by a planned suspension. Retain the
+                    // viewport, audio preference and display selection on this same session.
+                    if (backgroundPaused && (spice || video)) return@collect
                     disconnectRequest = null
                     needsMacSessionChoice = false
                     supportsCurtainMode = false
@@ -722,7 +745,8 @@ fun SessionScreen(
                     frameUpdateMode = event.frameUpdateMode
                     liveUpdatesAvailable = event.appleRemote
                     audioSupported = if (sunshine) login.attempt.sunshineAudio else event.spiceAudio
-                    if (sunshine) playAudio = audioSupported
+                    if (sunshine && !backgroundPaused) playAudio = audioSupported
+                    backgroundPaused = false
                     supportsFileUpload = event.fileUpload
                     supportsFileDownload = event.fileDownload
                     status = SessionStatus.Connected
@@ -734,7 +758,7 @@ fun SessionScreen(
                     login.accepted()?.let { accepted ->
                         if (!onRemember(accepted.copy(frameUpdatePolicy = frameUpdatePolicy))) {
                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_remember_failed)) }
-                        }
+                        } else session.loginSaved()
                     }
                     onConnected()
                 }
@@ -910,6 +934,7 @@ fun SessionScreen(
                 is SessionEvent.FileTransfer,
                 -> Unit
                 is SessionEvent.Disconnected -> {
+                    backgroundPaused = false
                     dismissTyping()
                     if (sunshine) {
                         keyboardActive = false
@@ -929,6 +954,7 @@ fun SessionScreen(
                     )
                 }
                 is SessionEvent.Failed -> {
+                    backgroundPaused = false
                     dismissTyping()
                     connectionProgress.failed(SystemClock.elapsedRealtime())
                     disconnectRequest = null
@@ -1080,11 +1106,24 @@ fun SessionScreen(
         }
     }
     LaunchedEffect(session) {
+        snapshotFlow { foreground }.first { it }
+        if (isExiting) return@LaunchedEffect
         session.connect(if (login.usingGuestAccess) MacSessionChoice.Guest else null)
     }
 
-    // A socket suspended in the background may still appear connected. Check
-    // the existing transport first so a healthy session can keep its state.
+    fun transferActive() = pendingUpload != null || pendingDownload != null ||
+        spicePickerTarget != null || hpPicker?.isActive == true
+
+    // A completed background transfer can now release the connection even if no
+    // Compose frame is scheduled until the activity becomes visible again.
+    LaunchedEffect(session) {
+        snapshotFlow { transferActive() }.collect { active ->
+            if (!isExiting && activity?.isChangingConfigurations != true) {
+                session.setForeground(foreground, active)
+            }
+        }
+    }
+
     DisposableEffect(lifecycleOwner, session) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -1102,24 +1141,15 @@ fun SessionScreen(
                 }
                 Lifecycle.Event.ON_STOP -> {
                     foreground = false
-                    // The user may switch to a browser to enter the displayed PIN.
-                    if (session is SunshineRemoteSession && !session.setup.active) session.interrupt()
-                    if (session is HpRemoteSession && !session.choosingUpload) {
-                        session.interrupt()
-                        login.failed(CredentialChallenge.MissingPassword)
-                    }
-                    backgroundedAt = SystemClock.elapsedRealtime()
+                    if (isExiting || activity?.isChangingConfigurations == true) return@LifecycleEventObserver
+                    frameRecovery.suspendWatching()
+                    probeRequested = false
+                    session.setForeground(false, transferActive())
                     scope.launch { session.checkpointPreview() }
                 }
                 Lifecycle.Event.ON_START -> {
                     foreground = true
-                    val leftAt = backgroundedAt
-                    backgroundedAt = 0L
-                    if (leftAt == 0L || isExiting || login.challenge != null || needsMacSessionChoice || login.usingGuestAccess) return@LifecycleEventObserver
-                    val away = SystemClock.elapsedRealtime() - leftAt
-                    if (away >= RESUME_RECONNECT_MS && status == SessionStatus.Connected) {
-                        probeRequested = true
-                    }
+                    if (!isExiting) session.setForeground(true, transferActive())
                 }
                 else -> Unit
             }
@@ -1838,7 +1868,7 @@ fun SessionScreen(
                             spiceFilePicker.launch(arrayOf("*/*"))
                         }
                     } else if (session is HpRemoteSession) {
-                        val token = session.beginUploadPicker()
+                        val token = session.beginUploadPicker { hpPicker = null }
                         if (token == null) {
                             scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.session_transfer_open_failed)) }
                         } else {
@@ -2294,7 +2324,6 @@ private fun ClipboardComposeDialog(
 }
 
 private const val IME_OPEN_GRACE_MS = 1200L
-private const val RESUME_RECONNECT_MS = 5_000L
 private const val VIEWPORT_SETTLE_MS = 120L
 
 // Wheel scrolling: one RFB button press/release pair per step of finger travel.

@@ -29,6 +29,15 @@ internal sealed interface GsChoice {
     data class Start(val id: UInt, val hevc: Boolean) : GsChoice
 }
 
+/** Only the encrypted envelope and the user's choice survive a background disconnect. */
+internal class GsResumeChoice(
+    private val selected: GsChoice.Start,
+    private val envelope: ByteArray,
+) {
+    fun restore(latest: ByteArray?, running: UInt): GsChoice.Start? =
+        selected.takeIf { running != 0u && running == it.id && envelope.contentEquals(latest) }
+}
+
 internal fun GsChoice.Start.config(
     target: Connection, identity: ByteArray, apps: SunshineApps, hevcAvailable: Boolean, observing: Boolean,
 ): GsConfig {
@@ -70,32 +79,47 @@ internal class GsSetup(private val context: Context, private val target: Connect
     private val store = ConnectionStore.shared(context)
     private val current = MutableStateFlow<GsPrompt?>(null)
     val prompt = current.asStateFlow()
-    val active get() = current.value != null
+    private var lastChoice: GsResumeChoice? = null
 
-    suspend fun choose(observing: Boolean): GsConfig = withContext(Dispatchers.Main.immediate) {
+    suspend fun choose(
+        observing: Boolean,
+        restoring: Boolean,
+        awaitForeground: suspend () -> Unit,
+    ): GsConfig = withContext(Dispatchers.Main.immediate) {
         val address = target.sunshineEndpoint ?: error(context.getString(
             if (target.hasInlineTunnel || target.tunnelId != null) R.string.sunshine_direct_only
             else R.string.sunshine_bad_address,
         ))
         check(SunshineDecoders.avc) { context.getString(R.string.sunshine_no_avc) }
         try {
-            chooseApp(address, observing)
+            val preferred = lastChoice.takeIf { restoring }
+            lastChoice = null
+            chooseApp(address, observing, preferred, awaitForeground)
         } finally {
             current.value = null
         }
     }
 
-    private suspend fun chooseApp(address: String, observing: Boolean): GsConfig {
+    private suspend fun chooseApp(
+        address: String,
+        observing: Boolean,
+        preferred: GsResumeChoice?,
+        awaitForeground: suspend () -> Unit,
+    ): GsConfig {
         var pairAgain = false
+        var resume = preferred
         while (true) {
             currentCoroutineContext().ensureActive()
+            awaitForeground()
             current.value = null
             var saved = false
             var secret: ByteArray? = null
             val action = try {
                 val previous = withContext(Dispatchers.IO) { store.sunshinePairing(target) }
                 saved = previous.envelope != null
-                if (previous.unreadable && !pairAgain) {
+                if (resume != null && previous.identity == null && !pairAgain) {
+                    failure(context.getString(R.string.sunshine_unauthorized), true)
+                } else if (previous.unreadable && !pairAgain) {
                     failure(context.getString(R.string.sunshine_key_error), true)
                 } else {
                     val existing = previous.identity.takeUnless { pairAgain }
@@ -115,25 +139,33 @@ internal class GsSetup(private val context: Context, private val target: Connect
                             })
                             saved = true
                         }
+                        awaitForeground()
                         host.callHost { catalog(identity) }
                     }
                     val apps = SunshineApps(catalog.currentGame, catalog.apps.map { SunshineApp(it.id, it.title) })
                     val hevc = catalog.hevc && SunshineDecoders.hevc(target.sunshineProfile)
-                    val picker = GsPrompt.Apps(catalog.name, apps, hevc, hevc && target.sunshineHevc)
-                    current.value = picker
-                    val selected = picker.choice.await()
+                    // Never launch a stopped application or switch to another one automatically.
+                    val selected = resume?.restore(previous.envelope, apps.running) ?: run {
+                        val picker = GsPrompt.Apps(catalog.name, apps, hevc, hevc && target.sunshineHevc)
+                        current.value = picker
+                        picker.choice.await()
+                    }
                     if (selected is GsChoice.Start) {
                         current.value = null
+                        awaitForeground()
                         // Another window could have re-paired or edited the endpoint while the picker was open.
-                        val unchanged = withContext(Dispatchers.IO) {
-                            val latest = store.sunshinePairing(target).identity
+                        val envelope = withContext(Dispatchers.IO) {
+                            val latest = store.sunshinePairing(target)
                             try {
-                                latest.contentEquals(secret)
+                                latest.envelope.takeIf { latest.identity.contentEquals(secret) }
                             } finally {
-                                latest?.fill(0)
+                                latest.identity?.fill(0)
                             }
                         }
-                        if (unchanged) return selected.config(target, checkNotNull(secret), apps, hevc, observing)
+                        if (envelope != null) {
+                            lastChoice = GsResumeChoice(selected, envelope)
+                            return selected.config(target, checkNotNull(secret), apps, hevc, observing)
+                        }
                     }
                     selected
                 }
@@ -154,6 +186,7 @@ internal class GsSetup(private val context: Context, private val target: Connect
             } finally {
                 secret?.fill(0)
             }
+            resume = null
             pairAgain = action == GsChoice.PairAgain
         }
     }

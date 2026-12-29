@@ -49,6 +49,14 @@ internal class SunshineRemoteSession(
     private var pointer: SunshinePointer? = null
     private var worker: Job? = null
     private var current: GsSession? = null
+    private var selecting = false
+    private val background = VideoBackground(scope, stop = {
+        // A user may need the browser to authorize a PIN. No video runs during selection.
+        worker?.takeIf { it.isActive && !selecting }?.also {
+            stop()
+            post(SessionEvent.BackgroundPaused)
+        }
+    }, resume = { open(restoring = true) })
     internal val gamepads = SunshineGamepads { state -> current?.gamepad(state) }
     internal val acceptsGamepads get() = input() != null
     private var width = 0
@@ -102,16 +110,21 @@ internal class SunshineRemoteSession(
 
     override suspend fun connect(macSessionChoice: MacSessionChoice?) {
         check(macSessionChoice == null)
+        open(restoring = false)
+    }
+
+    private fun open(restoring: Boolean) {
         if (!scope.isActive || worker?.isActive == true) return
         post(SessionEvent.Connecting)
         worker = scope.launch {
             width = 0
             height = 0
-            var choosing = true
+            selecting = true
             try {
-                val config = setup.choose(observing)
-                choosing = false
+                val config = setup.choose(observing, restoring, background::awaitForeground)
                 val reason = try {
+                    background.awaitForeground()
+                    selecting = false
                     // Pairing can outlive the view when the user switches to the host's PIN page.
                     checkNotNull(withTimeoutOrNull(10_000) { output.first { it?.isValid == true } })
                     stream(config)
@@ -127,7 +140,7 @@ internal class SunshineRemoteSession(
                 val message = when {
                     error is SunshineDecoderFailure -> context.getString(R.string.sunshine_decoder_failed)
                     error is GsException.Failed -> error.reason
-                    choosing && error is IllegalStateException -> error.message
+                    selecting && error is IllegalStateException -> error.message
                     else -> null
                 }
                 post(SessionEvent.Failed(message ?: context.getString(R.string.sunshine_stream_failed)))
@@ -171,10 +184,8 @@ internal class SunshineRemoteSession(
         }
     }
 
-    fun interrupt() {
-        if (worker?.isActive != true || setup.active) return
-        stop()
-        post(SessionEvent.Failed(context.getString(R.string.session_status_disconnected)))
+    override fun setForeground(visible: Boolean, transferring: Boolean) {
+        background.update(visible, false)
     }
 
     private fun stop() {
@@ -185,16 +196,20 @@ internal class SunshineRemoteSession(
     }
 
     override suspend fun disconnect() {
+        background.close()
         stop()
         worker?.join()
     }
 
     override suspend fun reconnect() {
-        disconnect()
+        stop()
+        worker?.join()
+        background.awaitForeground()
         connect()
     }
 
     override fun close() {
+        background.close()
         stop()
         setSurface(null)
         scope.cancel()

@@ -166,6 +166,7 @@
     <!-- 工作階段 -->
     <string name="session_status_connecting">正在連線伺服器</string>
     <string name="session_status_disconnected">已中斷</string>
+    <string name="session_profile_changed">已儲存的連線或登入憑證已變更。請從連線庫重新開啟。</string>
     <string name="session_status_error">連線失敗</string>
     <string name="session_open_in_new_window">在新視窗打開</string>
     <string name="session_screenshot">螢幕截圖</string>

@@ -6,6 +6,28 @@ import org.junit.Test
 
 class SessionFrameRecoveryTest {
     @Test
+    fun firstResumeFrameCanArriveBeforeTheAsyncUnpauseCompletes() {
+        val recovery = SessionFrameRecovery()
+        recovery.recordFrame(100)
+        recovery.suspendWatching()
+        recovery.refreshStarted(50_000)
+        assertNull(recovery.check(now = 50_001, pathCheck = true))
+        recovery.recordFrame(50_002)
+        assertNull(recovery.check(now = 90_000))
+    }
+
+    @Test
+    fun resumeWithoutAPictureTimesOutUnlessFileTransferStillAdvances() {
+        val recovery = SessionFrameRecovery()
+        recovery.refreshStarted(100)
+        assertNull(recovery.check(now = 40_000))
+        recovery.recordFrame(41_000)
+        recovery.refreshStarted(90_000)
+        assertNull(recovery.check(now = 120_000, transferProgressAt = 115_000))
+        assertEquals(FrameRecoveryAction.Expired, recovery.check(now = 145_000, transferProgressAt = 115_000))
+    }
+
+    @Test
     fun staticDesktopDoesNotProbeUntilNewInputAfterQuiet() {
         val recovery = SessionFrameRecovery()
         assertNull(recovery.check(now = 1_000, pathCheck = true))

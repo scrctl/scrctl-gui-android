@@ -24,6 +24,16 @@ class GsSetupTest {
     private val apps = listOf(SunshineApp(11u, "Work"), SunshineApp(21u, "Game"))
     private val choose = GsChoice.Start(21u, hevc = true)
 
+    @Test fun backgroundResumeRequiresTheSamePairingAndRunningApp() {
+        val envelope = byteArrayOf(5, 4, 3)
+        val resume = GsResumeChoice(choose, envelope)
+        assertEquals(choose, resume.restore(envelope.copyOf(), 21u))
+        assertEquals(null, resume.restore(envelope, 0u))
+        assertEquals(null, resume.restore(envelope, 11u))
+        assertEquals(null, resume.restore(byteArrayOf(1, 2, 3), 21u))
+        assertEquals(null, resume.restore(null, 21u))
+    }
+
     @Test fun explicitChoicePreservesOnlyNegotiatedCapabilitiesAndViewMode() {
         val key = byteArrayOf(1, 2, 3)
         val config = choose.config(host, key, SunshineApps(0u, apps), hevcAvailable = false, observing = true)

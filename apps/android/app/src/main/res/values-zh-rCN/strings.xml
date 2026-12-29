@@ -166,6 +166,7 @@
     <!-- 会话 -->
     <string name="session_status_connecting">正在连接服务器</string>
     <string name="session_status_disconnected">已断开</string>
+    <string name="session_profile_changed">已保存的连接或登录凭据已变更。请从连接库重新打开。</string>
     <string name="session_status_error">连接失败</string>
     <string name="session_open_in_new_window">在新窗口打开</string>
     <string name="session_screenshot">截图</string>

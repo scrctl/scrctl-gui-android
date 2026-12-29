@@ -118,10 +118,28 @@ internal class UniFfiRemoteSession(
     @Volatile private var frameUpdatePolicy = connection.frameUpdatePolicy
     private val disposed = AtomicBoolean(false)
     private val openMutex = Mutex()
+    private val policy = when {
+        viewer != null -> BackgroundPolicy.KeepTransport
+        spice -> BackgroundPolicy.ReleaseTransport
+        else -> BackgroundPolicy.PauseUpdates
+    }
+    private val resumeTarget = if (!connection.isHp && viewer == null) {
+        val store = ConnectionStore.shared(context)
+        ResumeTarget(connection, store.find(connection.id), store.tunnels.value.singleOrNull {
+            it.id == connection.tunnelId
+        }?.revision)
+    } else null
+    @Volatile private var pauseRequested = false
+    @Volatile private var transferActive = false
+    private val visibilityChanges = AtomicInteger()
+    // Protected by openMutex. Each new VNC transport starts with frame updates enabled.
+    private val framePause = VncFramePause()
+    private var parked = false
     // Protected by openMutex. Core consumes an imported file even on handshake failure.
     private var viewerConsumed = false
     private val attemptLock = Any()
     private var pendingAttempt: ConnectionAttempt? = null
+    @Volatile private var pausedAttempt: ConnectionAttempt? = null
     // Serializes viewport reallocation against frame rendering: the UI may
     // change the crop while the poller is painting the previous buffer.
     private val frameMutex = Mutex()
@@ -237,8 +255,71 @@ internal class UniFfiRemoteSession(
         open(selectedMacSession)
     }
 
+    override fun loginSaved() { resumeTarget?.loginSaved() }
+
+    override fun setForeground(visible: Boolean, transferring: Boolean) {
+        transferActive = transferring
+        val pause = policy.shouldPause(visible, transferring)
+        if (disposed.get() || pauseRequested == pause) return
+        pauseRequested = pause
+        visibilityChanges.incrementAndGet()
+        if (pause && spice) synchronized(attemptLock) {
+            pendingAttempt?.let {
+                pausedAttempt = it
+                it.cancel()
+            }
+        }
+        reconcileVisibility()
+    }
+
+    private fun reconcileVisibility() {
+        scope.launch {
+            val restore = openMutex.withLock {
+                if (disposed.get()) return@launch
+                if (!spice) {
+                    session?.let { syncFrameUpdates(it) }
+                } else if (pauseRequested && pollJob?.isActive == true) {
+                    detach()
+                    parkTransport()
+                }
+                parked && !pauseRequested
+            }
+            if (restore) open(selectedMacSession, restoring = true)
+        }
+    }
+
+    private suspend fun parkTransport() {
+        if (parked || disposed.get()) return
+        parked = true
+        _events.emit(SessionEvent.BackgroundPaused)
+    }
+
+    private suspend fun syncFrameUpdates(current: NativeSession) {
+        val pause = pauseRequested
+        if (pollJob?.isActive != true || disposed.get()) return
+        // Core acknowledges this command from its read loop. A full event queue requires the
+        // poller to keep draining it, including layout changes taking displaySubscriptionMutex.
+        val changed = framePause.sync(pause, { _events.emit(SessionEvent.RefreshOnResume) },
+            current::setFrameUpdatesPaused)
+        if (changed || disposed.get() || pollJob?.isActive != true) return
+        if (transferActive || selectedMacSession == MacSessionChoice.Guest) {
+            // Never interrupt a transfer or silently issue another guest access request.
+            // Keep polling the existing session and let its foreground watchdog detect loss.
+            if (!pause) try {
+                withTimeoutOrNull(5_000) { current.requestRefresh() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Log.w(TAG, "VNC refresh unavailable after foregrounding")
+            }
+            return
+        }
+        detach()
+        parkTransport()
+    }
+
     override suspend fun requestRecoveryFrame() {
-        if (spice) return
+        if (spice || pauseRequested) return
         displaySubscriptionMutex.withLock {
             val current = session ?: return
             current.requestRefresh()
@@ -251,7 +332,8 @@ internal class UniFfiRemoteSession(
     ): Boolean {
         val expected = session ?: return false
         return openMutex.withLock {
-            if (disposed.get() || session !== expected || pollJob?.isActive != true ||
+            if (disposed.get() || pauseRequested || transferActive ||
+                session !== expected || pollJob?.isActive != true ||
                 lastPublishedRemoteFrame != lastObservedFrame || !stillStalled()
             ) {
                 return@withLock false
@@ -268,23 +350,26 @@ internal class UniFfiRemoteSession(
         }
     }
 
-    private suspend fun requestProxmoxConsole(revision: String?): SpiceViewerFile? = try {
-        ProxmoxSessions.open(connection, revision, disposed::get)
+    private suspend fun requestProxmoxConsole(revision: String?, closed: () -> Boolean): SpiceViewerFile? = try {
+        ProxmoxSessions.open(connection, revision, closed)
     } catch (login: ProxmoxLoginRequired) {
         val challenge = if (login.expired) CredentialChallenge.Rejected else CredentialChallenge.MissingPassword
-        if (!disposed.get()) _events.emit(SessionEvent.Failed(context.getString(R.string.pve_login), challenge))
+        if (!closed()) _events.emit(SessionEvent.Failed(context.getString(R.string.pve_login), challenge))
         null
     } catch (error: SessionFailure.Session) {
         val network = error.kind == SessionFailureKind.NETWORK || error.kind == SessionFailureKind.CONNECTION_REFUSED
         val reason = if (network) R.string.pve_unreachable else R.string.pve_console_failed
-        if (!disposed.get()) _events.emit(SessionEvent.Failed(context.getString(reason), retryable = network))
+        if (!closed()) _events.emit(SessionEvent.Failed(context.getString(reason), retryable = network))
         null
     }
 
-    private suspend fun open(macSessionChoice: MacSessionChoice? = null) = openMutex.withLock {
-        if (disposed.get() || viewerConsumed) return@withLock
+    private suspend fun open(macSessionChoice: MacSessionChoice? = null, restoring: Boolean = false) = openMutex.withLock {
+        if (disposed.get() || viewerConsumed || restoring && !parked) return@withLock
+        if (pauseRequested) return@withLock parkTransport()
+        parked = false
         detach()
         if (disposed.get()) return
+        if (pauseRequested) return@withLock parkTransport()
         lastUserInputAt = null
         latestUploadProgress = null
         lastPublishedRemoteFrame = 0L
@@ -307,6 +392,12 @@ internal class UniFfiRemoteSession(
             return
         }
         val ssh = if (spice) null else tunnel?.ssh ?: connection.ssh
+        if ((spice || restoring) && resumeTarget != null &&
+            !resumeTarget.matches(ConnectionStore.shared(context).find(connection.id), tunnel?.revision)
+        ) {
+            _events.emit(SessionEvent.Failed(context.getString(R.string.session_profile_changed)))
+            return
+        }
         val sshAuth = try {
             ssh?.authentication(
                 if (tunnel != null && ssh.authMode == SshAuthMode.PrivateKey) SshKeyStore(context).find(ssh.keyId)
@@ -352,15 +443,19 @@ internal class UniFfiRemoteSession(
             candidate.also { pendingAttempt = it }
         }
         val connected = try {
+            if (pauseRequested) return@withLock parkTransport()
             if (spice) {
                 when {
                     viewer != null -> {
                         viewerConsumed = true
                         attempt.connectSpiceFile(viewer, spiceReadOnly)
                     }
-                    connection.isProxmox -> connectProxmoxConsole(disposed::get, { requestProxmoxConsole(tunnel?.revision) }) {
-                        attempt.connectSpiceFile(it, spiceReadOnly)
-                    } ?: return
+                    connection.isProxmox -> {
+                        val closed = { disposed.get() || pausedAttempt === attempt || pauseRequested }
+                        connectProxmoxConsole(closed, { requestProxmoxConsole(tunnel?.revision, closed) }) {
+                            attempt.connectSpiceFile(it, spiceReadOnly)
+                        } ?: if (closed()) return@withLock parkTransport() else return
+                    }
                     tunnel != null -> tunnel.openRoute(context).use { route ->
                         connection.connectSpiceTls(spiceReadOnly, routed = true) { host, port, ticket, ca, viewOnly ->
                             attempt.connectSpiceVia(route, host, port, ticket, ca, viewOnly)
@@ -372,9 +467,11 @@ internal class UniFfiRemoteSession(
                 attempt.connect(checkNotNull(config), target)
             }
         } catch (cancelled: CancellationException) {
+            if (pausedAttempt === attempt) return@withLock parkTransport()
             throw cancelled
         } catch (error: Exception) {
             if (disposed.get()) return
+            if (pausedAttempt === attempt) return@withLock parkTransport()
             if (!spice) Log.w(TAG, "connect to ${connection.address} failed", error)
             if (!spice && error is SessionFailure.Session && error.kind == SessionFailureKind.MAC_SESSION_CHOICE_REQUIRED) {
                 _events.emit(SessionEvent.MacSessionChoiceRequired)
@@ -383,12 +480,16 @@ internal class UniFfiRemoteSession(
             }
             return
         } finally {
-            synchronized(attemptLock) { pendingAttempt = null }
+            synchronized(attemptLock) {
+                pendingAttempt = null
+                pausedAttempt = null
+            }
             attempt.close()
         }
 
         try {
             if (disposed.get()) return
+            if (spice && pauseRequested) return@withLock parkTransport()
             val size = connected.size()
             if (size == null) {
                 _events.emit(
@@ -427,6 +528,7 @@ internal class UniFfiRemoteSession(
                 return
             }
             session = connected
+            framePause.attached()
             _events.emit(
                 SessionEvent.Connected(
                     width, height, !spice && connected.supportsCurtainMode(),
@@ -446,6 +548,7 @@ internal class UniFfiRemoteSession(
                     "$width x $height, sampling 1/$scale",
             )
             pollJob = scope.launch { poll(connected) }
+            if (pauseRequested) reconcileVisibility()
         } finally {
             // Ownership transfers to the poller only after setup has completed.
             if (pollJob == null) {
@@ -1066,13 +1169,14 @@ internal class UniFfiRemoteSession(
     private suspend fun poll(connected: NativeSession) {
         var terminal: SessionEvent = SessionEvent.Disconnected()
         var waitingForFirstFrame = true
-        val deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_MS
+        var deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_MS
+        var visibility = visibilityChanges.get()
         val refresh = scope.launch {
             if (spice) return@launch
             delay(FIRST_FRAME_REFRESH_MS)
             try {
                 displaySubscriptionMutex.withLock {
-                    connected.requestRefresh()
+                    if (!pauseRequested) connected.requestRefresh()
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -1090,6 +1194,11 @@ internal class UniFfiRemoteSession(
                         true
                     }
                     if (read == null) {
+                        if (!spice && (pauseRequested || visibility != visibilityChanges.get())) {
+                            visibility = visibilityChanges.get()
+                            deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_MS
+                            continue
+                        }
                         terminal = SessionEvent.Failed(
                             context.getString(R.string.session_error_no_picture),
                             retryable = hasReceivedFirstFrame,

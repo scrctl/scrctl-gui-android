@@ -98,6 +98,20 @@ internal class HpRemoteSession(
         }
     }
     private val store = ConnectionStore.shared(context)
+    private val resumeTarget = ResumeTarget(target, store.find(target.id), target.hpTunnelRevision)
+    private val background = VideoBackground(scope, stop = {
+        worker?.takeIf { it.isActive && !choosingUpload }?.also {
+            stop()
+            post(SessionEvent.BackgroundPaused)
+        }
+    }, resume = { connect() })
+
+    override fun setForeground(visible: Boolean, transferring: Boolean) {
+        background.update(visible, transferring || choosingUpload)
+    }
+
+    override fun loginSaved() = resumeTarget.loginSaved()
+
     private val keys = HpKeys()
     private var buttons = 0
 
@@ -113,12 +127,12 @@ internal class HpRemoteSession(
 
     private fun post(event: SessionEvent) { channel.trySend(event) }
 
-    // A system document picker can destroy the TextureView while the decoder
-    // is still producing frames. Retain its queue only for that bounded trip.
+    // The document picker or an in-flight transfer can outlive the TextureView.
+    // Preserve the decoder's queue until the transfer finishes or the view returns.
     private var retained: android.graphics.SurfaceTexture? = null
 
     fun retainForPicker(texture: android.graphics.SurfaceTexture): Boolean {
-        if (!choosingUpload || retained != null) return false
+        if ((!choosingUpload && !background.transferring) || retained != null) return false
         retained = texture
         return true
     }
@@ -133,7 +147,7 @@ internal class HpRemoteSession(
     private var picker: Job? = null
     val choosingUpload get() = picker?.isActive == true
 
-    fun beginUploadPicker(): Job? {
+    fun beginUploadPicker(onExpired: () -> Unit): Job? {
         if (!ready || observing || choosingUpload) return null
         val intent = android.content.Intent(context, HpPickerService::class.java)
         try {
@@ -146,7 +160,10 @@ internal class HpRemoteSession(
         return scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 delay(120_000)
-                interrupt()
+                // Let normal background policy take over when the picker token expires.
+                // A concurrent download still owns the live transport.
+                picker = null
+                onExpired()
             } finally {
                 context.stopService(intent)
             }
@@ -160,7 +177,7 @@ internal class HpRemoteSession(
         return ready && !observing
     }
 
-    fun interrupt() {
+    private fun interrupt() {
         if (worker?.isActive != true) return
         stop()
         post(SessionEvent.Failed(context.getString(R.string.session_status_disconnected)))
@@ -190,6 +207,10 @@ internal class HpRemoteSession(
             post(SessionEvent.Failed(context.getString(R.string.hp_stale)))
             return
         }
+        if (!resumeTarget.matches(store.find(target.id), tunnel?.revision)) {
+            post(SessionEvent.Failed(context.getString(R.string.hp_stale)))
+            return
+        }
         if (!validHpField(target.username) || !validHpField(target.hpPassword)) {
             post(SessionEvent.Failed("", CredentialChallenge.MissingPassword))
             return
@@ -198,7 +219,7 @@ internal class HpRemoteSession(
             var stage = HpStage.Surface
             var first = true
             try {
-                val surface = withTimeoutOrNull(5000) { output.filterNotNull().first() }
+                val surface = withTimeoutOrNull(5000) { output.filterNotNull().first { it.isValid } }
                     ?: throw HpFailure(stage)
                 stage = HpStage.Tunnel
                 val route = tunnel?.openRoute(context)
@@ -206,6 +227,7 @@ internal class HpRemoteSession(
                     ensureActive()
                     check((route == null) == (target.tunnelId == null))
                     check(tunnel == null || store.tunnels.value.contains(tunnel))
+                    check(resumeTarget.matches(store.find(target.id), tunnel?.revision))
                     stage = HpStage.Login
                     val metrics = context.resources.displayMetrics
                     val display = checkNotNull(HpDisplay.parse(size)).resolve(
@@ -276,7 +298,7 @@ internal class HpRemoteSession(
                     } finally {
                         ready = false
                         orientationJob?.cancel()
-        retained?.release()
+                        retained?.release()
                         retained = null
                         picker?.cancel()
                         picker = null
@@ -305,15 +327,18 @@ internal class HpRemoteSession(
     override suspend fun reconnect() {
         stop()
         worker?.join()
+        background.awaitForeground()
         connect()
     }
 
     override suspend fun disconnect() {
+        background.close()
         stop()
         worker?.join()
     }
 
     override fun close() {
+        background.close()
         stop()
         services.close()
         scope.cancel()

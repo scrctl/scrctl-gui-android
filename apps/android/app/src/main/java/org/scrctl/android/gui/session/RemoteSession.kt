@@ -38,6 +38,12 @@ interface RemoteSession {
      */
     suspend fun reconnect()
 
+    /** Called synchronously from the activity lifecycle, including while Compose is stopped. */
+    fun setForeground(visible: Boolean, transferring: Boolean) = Unit
+
+    /** Update the credential baseline only after this session's own opt-in save succeeded. */
+    fun loginSaved() = Unit
+
     /** Request a complete picture within the current display subscription. */
     suspend fun requestRecoveryFrame()
 
@@ -179,6 +185,10 @@ sealed interface SessionEvent {
     data class InputSuspended(val suspended: Boolean) : SessionEvent
     data object MacSessionChoiceRequired : SessionEvent
     data object Connecting : SessionEvent
+    /** The transport was intentionally released. Keep this session's preferences for resume. */
+    data object BackgroundPaused : SessionEvent
+    /** Core requests a fresh viewport during resume. Arm the watchdog before making that call. */
+    data object RefreshOnResume : SessionEvent
     data class Connected(
         val width: Int,
         val height: Int,
