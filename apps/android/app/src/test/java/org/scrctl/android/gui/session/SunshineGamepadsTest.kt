@@ -128,7 +128,56 @@ class SunshineGamepadsTest {
         assertEquals(3, packets.size)
     }
 
-    @Test fun focusLossAndObservationDisconnectAndDoNotReplayHeldInputs() {
+    @Test fun focusLossPausesWithoutUnpluggingAndHeldAxesMustRecenterIndependently() {
+        connect()
+        key(Key.KEYCODE_BUTTON_A)
+        val held = SunshinePadMotion(leftX = 4500, rightTrigger = 92, hat = 2)
+        pads.move(10, 115, held)
+        packets.clear()
+        pads.pause(120)
+        pads.pause(121)
+        pads.sync(devices.take(1), 122, active = false)
+        assertTrue(pads.hasSlot(10))
+        assertEquals(GsGamepad(0u, true, 0u, 0u, 0u, 0, 0, 0, 0), packets.single())
+        assertFalse(key(Key.KEYCODE_BUTTON_B, time = 130))
+        assertFalse(pads.move(10, 140, SunshinePadMotion()))
+        pads.sync(devices.take(1), 200, active = true)
+        key(Key.KEYCODE_BUTTON_B, time = 130)
+        pads.move(10, 180, SunshinePadMotion())
+        pads.move(10, 205, held)
+        assertEquals(1, packets.size)
+        key(Key.KEYCODE_BUTTON_X, time = 206)
+        pads.move(10, 207, held.copy(leftX = 0, rightY = 90))
+        pads.move(10, 208, held.copy(leftX = -101, rightY = 90))
+        assertEquals(GsGamepad(0u, true, 0x4000u, 0u, 0u, -101, 0, 0, 90), packets.last())
+        pads.move(10, 209, SunshinePadMotion())
+        pads.move(10, 210, held)
+        assertEquals(GsGamepad(0u, true, 0x4002u, 0u, 92u, 4500, 0, 0, 0), packets.last())
+        assertTrue(packets.all { it.connected })
+    }
+
+    @Test fun unplugWhilePausedRemovesOnlyThatSlotAndDefersNewDevicesUntilResume() {
+        pads.sync(devices.take(2), 100)
+        packets.clear()
+        pads.pause(120)
+        val remaining = devices.slice(1..2).reversed()
+        pads.sync(remaining, 130, active = false)
+        assertEquals(GsGamepad(0u, false, 0u, 0u, 0u, 0, 0, 0, 0), packets.single())
+        assertFalse(pads.hasSlot(10))
+        assertTrue(pads.hasSlot(11))
+        assertFalse(pads.hasSlot(12))
+        pads.sync(remaining, 160, active = true)
+        assertTrue(pads.hasSlot(12))
+        assertEquals(GsGamepad(0u, true, 0u, 0u, 0u, 0, 0, 0, 0), packets.last())
+        assertEquals(2, packets.size)
+        pads.pause(170)
+        pads.disconnect()
+        assertEquals(setOf(0, 1), packets.filterNot { it.connected }.takeLast(2).map { it.index.toInt() }.toSet())
+        assertFalse(pads.hasSlot(11))
+        assertFalse(pads.hasSlot(12))
+    }
+
+    @Test fun observationAndExitDisconnectAndDoNotReplayHeldInputs() {
         connect()
         key(Key.KEYCODE_BUTTON_X)
         pads.move(10, 120, SunshinePadMotion(leftX = 100, rightTrigger = 255))

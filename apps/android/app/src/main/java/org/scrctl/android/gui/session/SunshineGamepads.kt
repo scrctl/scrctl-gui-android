@@ -129,20 +129,27 @@ internal class SunshineGamepads(private val send: (GsGamepad) -> Unit) {
     }
 
     private val pads = mutableMapOf<Int, Pad>()
-    private val paused = mutableMapOf<SunshinePadDevice, Pair<UByte, Int>>()
+    private val detached = mutableMapOf<SunshinePadDevice, Pair<UByte, Int>>()
+    private var suspended = false
 
-    fun sync(devices: List<SunshinePadDevice>, now: Long) {
+    fun sync(devices: List<SunshinePadDevice>, now: Long, active: Boolean = true) {
         for (pad in pads.values.toList()) if (pad.device !in devices) {
             pads.remove(pad.device.id)
             send(neutral(pad.index, false))
         }
-        paused.keys.retainAll(devices.toSet())
+        detached.keys.retainAll(devices.toSet())
+        // Keep watching for physical removals while paused, but attach new pads only on resume.
+        if (!active) return pause(now)
+        if (suspended) {
+            suspended = false
+            pads.values.forEach { it.since = now }
+        }
         val free = (0..3).map { it.toUByte() }.toMutableSet()
         free.removeAll(pads.values.map { it.index }.toSet())
-        for (device in devices.sortedBy { paused[it] == null }) {
+        for (device in devices.sortedBy { detached[it] == null }) {
             if (free.isEmpty()) break
             if (device.id in pads) continue
-            val previous = paused.remove(device)
+            val previous = detached.remove(device)
             val index = previous?.first?.takeIf { it in free } ?: free.first()
             free.remove(index)
             val pad = Pad(device, index, now, previous?.second ?: 0)
@@ -161,16 +168,24 @@ internal class SunshineGamepads(private val send: (GsGamepad) -> Unit) {
         }
     }
 
-    /** Pause, observation, loss of window focus, and session exit all remove remote controllers. */
+    /** A popup or a temporary video interruption does not unplug a controller from the game. */
+    fun pause(now: Long) {
+        if (suspended) return
+        suspended = true
+        neutralize(now)
+    }
+
+    /** Entering observation mode or ending the session removes the remote controllers. */
     fun disconnect() {
         for (pad in pads.values) {
-            paused[pad.device] = pad.index to (pad.wait or pad.motion.active)
+            detached[pad.device] = pad.index to (pad.wait or pad.motion.active)
             send(neutral(pad.index, false))
         }
         pads.clear()
     }
 
     fun key(id: Int, source: Int, code: Int, pressed: Boolean, repeated: Boolean, downTime: Long): Boolean {
+        if (suspended) return false
         val pad = pads[id] ?: return false
         val button = gamepadButtons[code] ?: return false
         if (!isGamepadSource(source) && !(button in 1..15 && source.hasSource(InputDevice.SOURCE_DPAD))) return false
@@ -185,6 +200,7 @@ internal class SunshineGamepads(private val send: (GsGamepad) -> Unit) {
     }
 
     fun move(id: Int, time: Long, motion: SunshinePadMotion): Boolean {
+        if (suspended) return false
         val pad = pads[id] ?: return false
         if (time < pad.since) return true
         // Resume each stick/trigger independently. Keyboard and buttons never need to wait.

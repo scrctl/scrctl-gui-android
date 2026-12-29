@@ -70,8 +70,8 @@ internal class SunshineRemoteSession(
         old?.release()
     }
 
-    private fun suspendInput() {
-        gamepads.disconnect()
+    private fun suspendInput(ending: Boolean = false) {
+        if (ending) gamepads.disconnect() else gamepads.pause(SystemClock.uptimeMillis())
         if (pointer == null) return
         releaseHeldInput()
         pointer = null
@@ -161,7 +161,7 @@ internal class SunshineRemoteSession(
             } finally {
                 withContext(NonCancellable + Dispatchers.Main.immediate) {
                     if (current === session) {
-                        suspendInput()
+                        suspendInput(ending = true)
                         audioEnabled = false
                         current = null
                     }
@@ -178,7 +178,7 @@ internal class SunshineRemoteSession(
     }
 
     private fun stop() {
-        suspendInput()
+        suspendInput(ending = true)
         audioEnabled = false
         worker?.cancel()
         current?.disconnect()

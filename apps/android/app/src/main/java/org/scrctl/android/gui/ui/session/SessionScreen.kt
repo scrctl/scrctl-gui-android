@@ -1619,10 +1619,10 @@ fun SessionScreen(
                 .absolutePadding(leftGap, topGap, sideInset - leftGap, bottomInset - topGap)
                 .sunshineHardware(
                     (session as? SunshineRemoteSession)?.takeIf {
-                        foreground && windowFocused && !observing && !inputState.suspended &&
-                            frame != null && status == SessionStatus.Connected && !isExiting
+                        !observing && status == SessionStatus.Connected && !isExiting
                     },
-                    inputState.generation, !keyboardActive, screenSizePx, bandSizePx,
+                    inputState.generation, foreground && windowFocused && !inputState.suspended && frame != null,
+                    !keyboardActive, screenSizePx, bandSizePx,
                     remoteWidth, remoteHeight, viewport, trackPointer,
                 )
                 // Gesture coordinates use the safe layout. The desktop draw

@@ -36,6 +36,7 @@ import org.scrctl.android.gui.ui.theme.findActivity
 internal fun Modifier.sunshineHardware(
     session: SunshineRemoteSession?,
     inputGeneration: Long,
+    enabled: Boolean,
     keyboard: Boolean,
     screen: IntSize,
     band: IntSize,
@@ -44,12 +45,14 @@ internal fun Modifier.sunshineHardware(
     viewport: SessionViewport,
     trackPointer: (Int, Int) -> Unit,
 ): Modifier {
-    if (session == null || width <= 0 || height <= 0 || band.width <= 0 || band.height <= 0) return this
+    if (session == null) return this
+    val active = enabled && width > 0 && height > 0 && band.width > 0 && band.height > 0
     val activity = LocalContext.current.findActivity() as? SessionInputActivity
-    DisposableEffect(session, activity, inputGeneration) {
-        val binding = activity?.bindGamepads(session)
+    DisposableEffect(session, activity, inputGeneration, active) {
+        val binding = activity?.bindGamepads(session, active)
         onDispose { binding?.close() }
     }
+    if (!active) return this
     val focus = remember(session) { FocusRequester() }
     LaunchedEffect(session, keyboard) {
         if (keyboard) focus.requestFocus()

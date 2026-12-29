@@ -22,9 +22,9 @@ import org.scrctl.android.gui.session.isPhysicalGamepad
 abstract class SessionInputActivity : ComponentActivity() {
     private var gamepads: GamepadDispatcher? = null
 
-    internal fun bindGamepads(session: SunshineRemoteSession): AutoCloseable {
+    internal fun bindGamepads(session: SunshineRemoteSession, enabled: Boolean): AutoCloseable {
         gamepads?.close()
-        val dispatcher = GamepadDispatcher(this, session)
+        val dispatcher = GamepadDispatcher(this, session, enabled)
         gamepads = dispatcher
         lifecycle.addObserver(dispatcher)
         return AutoCloseable {
@@ -53,17 +53,23 @@ abstract class SessionInputActivity : ComponentActivity() {
 private class GamepadDispatcher(
     private val activity: SessionInputActivity,
     private val session: SunshineRemoteSession,
+    private val enabled: Boolean,
 ) : LifecycleEventObserver, InputManager.InputDeviceListener {
     private val manager = activity.getSystemService(InputManager::class.java)
     private val pads get() = session.gamepads
     private var listening = false
     private val profiles = mutableMapOf<Int, SunshinePadAxes>()
 
-    private fun active() = session.acceptsGamepads && activity.hasWindowFocus() &&
+    private fun active() = enabled && session.acceptsGamepads && activity.hasWindowFocus() &&
         activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
         when (event) {
+            Lifecycle.Event.ON_CREATE -> {
+                manager?.registerInputDeviceListener(this, Handler(Looper.getMainLooper()))
+                listening = manager != null
+                scan()
+            }
             Lifecycle.Event.ON_RESUME -> focus(activity.hasWindowFocus())
             Lifecycle.Event.ON_PAUSE -> focus(false)
             Lifecycle.Event.ON_DESTROY -> close()
@@ -72,21 +78,15 @@ private class GamepadDispatcher(
     }
 
     fun focus(focused: Boolean) {
-        val listen = focused && active() && manager != null
-        if (listening == listen) return
-        listening = listen
-        if (listen) {
-            manager?.registerInputDeviceListener(this, Handler(Looper.getMainLooper()))
-            scan()
-        } else {
-            manager?.unregisterInputDeviceListener(this)
-            profiles.clear()
-            pads.disconnect()
-        }
+        if (focused) scan() else pads.pause(SystemClock.uptimeMillis())
     }
 
     fun close() {
         activity.lifecycle.removeObserver(this)
+        if (!listening) return
+        listening = false
+        manager?.unregisterInputDeviceListener(this)
+        profiles.clear()
         focus(false)
     }
 
@@ -95,7 +95,7 @@ private class GamepadDispatcher(
     override fun onInputDeviceChanged(deviceId: Int) = scan()
 
     private fun scan() {
-        if (!listening || !active() || manager == null) return
+        if (!listening || manager == null) return
         profiles.clear()
         val devices = manager.inputDeviceIds.asIterable().mapNotNull { id ->
             val device = manager.getInputDevice(id) ?: return@mapNotNull null
@@ -112,7 +112,7 @@ private class GamepadDispatcher(
             profiles[id] = profile
             profile.device(id, device.descriptor)
         }
-        pads.sync(devices, SystemClock.uptimeMillis())
+        pads.sync(devices, SystemClock.uptimeMillis(), active())
     }
 
     fun key(event: KeyEvent): Boolean {
